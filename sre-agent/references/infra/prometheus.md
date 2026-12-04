@@ -1,30 +1,22 @@
-# Prometheus / Thanos / VictoriaMetrics 端点
+# Prometheus / VictoriaMetrics 端点
 
-| 账户/项目 | 环境 | 端点 | 类型 |
-|-----------|------|------|------|
-| aws-302571458622 | us-prod | `https://victoria-metrics-us-prod.addx.live/select/0/prometheus` | VictoriaMetrics 集群；API base 含租户路径，保留 60 天 |
-| aws-002497567426 | us-tech-service | `http://thanos-us.addx.live` | Thanos |
-| aws-740315635167 | eu-prod | `http://thanos-prod-eu.addx.live` | Thanos |
-| aws-769494896000 | eu-data | `http://prometheus-eu-data.addx.live` | Prometheus |
-| aws-769494896000 | us-data | `http://prometheus-us-data.addx.live` | Prometheus |
-| gcp-a4xcloud-p-us | us-prod | `http://34.11.81.69:8428/` | VictoriaMetrics |
-| gcp-a4xcloud-tech-service-us | us-tech-service | `http://34.11.81.69:8428/` | VictoriaMetrics |
-| tencent-100014919455 | cn-prod（cn-main） | `http://thanos-cn.addx.live` | 存量 Thanos；与 VictoriaMetrics 迁移共存，先验证 job/时间范围 |
-| tencent-100014919455 | cn-prod（cn-main） | `http://victoria-metrics-cn.addx.live/select/0/prometheus` | VictoriaMetrics 集群；API base 含租户路径 |
-| tencent-100052802231 | cn-staging | 先查集群 `victoria-metrics` namespace 的 vmsingle Service，再 port-forward；API base 为本地转发地址 | VictoriaMetrics 单机；不假设 prod Thanos 已聚合 |
-| tencent-100052802231 | cn-tech-service | `https://victoria-metrics-cn-tech-service-tke.addx.live/select/0/prometheus` | VictoriaMetrics 集群；2026-10-19 查询 HTTP 200，API base 保留租户路径 |
+老 Prometheus / Thanos 已下线：us-prod、us-tech-service、eu-prod、us-data、cn-main 的 prometheus-server、thanos-query 均已缩到 0（us-prod 已删除），`thanos-*`、`prometheus-*-data` 域名不再可查。指标查询一律用 VictoriaMetrics。GCP 集群的 prometheus-server 仍在运行（见下文拓扑），但 PromQL 查询仍优先用 VM。eu-data 集群已于 2026-10-26 删除，`eu-data-*` 只是历史告警。
 
-CN 账户/集群来源见 [CN 清单](../../../k8s-ops/references/cn-tencent-inventory.md)。监控声明来源：`argocd-apps/tencent-100052802231-cn-staging/victoria-metrics-k8s-stack-application.yaml` 与 `k8s/clusters/tencent-100014919455-cn-main/victoria-metrics-config/`；tech-service 入口核验见 [2026-10-19 准入回执](../../../../delivery/cicd-developer/references/cn-tech-service-admission-2026-10-19.md)及 [入口与边界](../../../k8s-ops/references/cn-tencent-inventory.md#cn-tech-service-入口已核验2026-10-19)。实际查询前仍核对 Ingress/Service、租户、调用方权限与采集范围；回执不证明全部业务指标已被采集。
+各环境 VictoriaMetrics 查询入口（API base、账号、vmsingle 与 VMCluster 路径差异）只维护在 [prometheus skill 入口表](../../../../observability/prometheus/SKILL.md)，本文不再复制。下面只记录 sre-agent 排障需要的额外信息。
+
+这些入口都限办公网 / VPN（ALB/CLB 白名单），认证方式按目标核验。
+
+CN 账户/集群来源见 [CN 清单](../../../k8s-ops/references/cn-tencent-inventory.md)。监控声明来源：`argocd-apps/tencent-100052802231-cn-staging/victoria-metrics-k8s-stack-application.yaml` 与 `k8s/clusters/tencent-100014919455-cn-main/victoria-metrics-config/`；cn-tech-service 查询入口 `https://victoria-metrics-cn-tech-service-tke.addx.live/select/0/prometheus` 于 2026-10-19 核验，见 [2026-10-19 准入说明](../../../../delivery/cicd-developer/references/cn-tencent-migration.md)及 [入口与边界](../../../k8s-ops/references/cn-tencent-inventory.md#cn-tech-service-入口已核验2026-10-19)。实际查询前仍核对 Ingress/Service、租户、调用方权限与采集范围；回执不证明全部业务指标已被采集。
 
 tech-service 使用 [query helper](../../../../quality/performance-preflight/references/query-helpers.py) 时，必须显式设置 `PROMETHEUS_CN_TECH_SERVICE_URL` 为现场核验的 API base（可以是经核验的现有入口或 port-forward）。缺失时 helper 不发请求，也不回退旧域名、新目标或 prod。
 
 ### CN tech-service VMAlert
 
-入口 `https://vm-alert-cn-tech-service-tke.addx.live` 的 `/-/healthy` 已于 2026-10-19 通过 TLS / HTTP 200 核验。VMAlert 负责评估规则并向 Alertmanager 发送告警，不能替代上表 vmselect 的 PromQL 查询 base。健康检查不证明告警通知已送达；排查前仍核对访问权限、实际 VMAlert 的 namespace/rule selector、数据源和 Alertmanager 路由。规则归属和通知链路见 [VM 告警说明](../../../../delivery/cicd-developer/references/victoriametrics/alerting.md)。域名命名调整不修改现有 cluster/job 标签。
+入口 `https://vm-alert-cn-tech-service-tke.addx.live` 的 `/-/healthy` 已于 2026-10-19 通过 TLS / HTTP 200 核验。VMAlert 负责评估规则并向 Alertmanager 发送告警，不能替代 vmselect 的 PromQL 查询 base。健康检查不证明告警通知已送达；排查前仍核对访问权限、实际 VMAlert 的 namespace/rule selector、数据源和 Alertmanager 路由。规则归属和通知链路见 [VM 告警说明](../../../../delivery/cicd-developer/references/victoriametrics/alerting.md)。域名命名调整不修改现有 cluster/job 标签。
 
 ### VM 级监控组件
 
-除 K8s 集群内的 Prometheus 外，还有独立 VM 运行的监控服务：
+除 K8s 集群内的 VictoriaMetrics（以及 GCP 集群内仍在运行的 Prometheus）外，还有独立 VM 运行的监控服务：
 
 | VM 名称 | IP | 项目 | 服务 | 覆盖范围 |
 |---------|-----|------|------|----------|
@@ -56,13 +48,15 @@ GCP 旧 prod 集群 (gcp-a4xcloud-p)      GCP 新 prod 集群 (gcp-a4xcloud-p-us
 
 ### 端点选择规则
 
-告警 labels 中的 `prometheus_group` 或 `job` 前缀只提供环境线索，查询前还要核验采集实例和资源归属：
-- `us-prod-*` / `prod-us-*` → US prod VictoriaMetrics
-- `us-staging-*` / `staging-us-*` → thanos-us
-- `eu-prod-*` → thanos-prod-eu
-- `eu-data-*` → prometheus-eu-data
-- `us-data-*` → prometheus-us-data
-- `cn-prod-*` / `prod-cn-*` → CN prod：按 job 实际采集位置选择同账户 Thanos 或 VictoriaMetrics
+告警 labels 中的 `prometheus_group` 或 `job` 前缀只提供环境线索，查询前还要核验采集实例和资源归属；对应 API base 见 prometheus skill 入口表：
+- `us-prod-*` / `prod-us-*` → us-prod VictoriaMetrics
+- `us-staging-*` / `staging-us-*` → us-staging VictoriaMetrics 单机
+- `eu-prod-*` / `prod-eu-*` → eu-prod VictoriaMetrics
+- `eu-staging-*` / `staging-eu-*` → eu-staging VictoriaMetrics
+- `us-data-*` → us-data VictoriaMetrics
+- `eu-data-*` → 集群已删除，只作历史证据，不查询
+- tech-service / sg-devops / GKE → 按 `cluster` label 选对应 VictoriaMetrics
+- `cn-prod-*` / `prod-cn-*` → CN prod 有 cn-main（`100014919455`）和 cn-prod（`100052802231`）两个集群：先按 `cluster` label、scrape 配置和 Application destination 确认是哪一个，再选对应 VictoriaMetrics，不默认 cn-main
 - `cn-staging-*` / `staging-cn-*` → 必须显式核验采集目标；cn-main 配置仍有 `cn-staging-kiss` 和 `cn-staging-kafka-metrics`，不能仅凭前缀改查新 staging vmsingle，也不能默认查 prod
 - `cn-tech-service*` → CN tech-service 逻辑环境；核验资源与采集实例后，显式选择实际 VictoriaMetrics API base，不根据 job 前缀自动选择域名
 
@@ -74,7 +68,7 @@ GCP 旧 prod 集群 (gcp-a4xcloud-p)      GCP 新 prod 集群 (gcp-a4xcloud-p-us
 
 **第 1 步：定位 IP 所在的 Prometheus 实例和标签名**
 
-`label/__name__/values?match[]=` 在 Thanos 上对 federated 数据**不可靠**（Store Gateway 限制）。正确做法是查 `up` 指标遍历所有标签值：
+`label/__name__/values?match[]=` 对 federated 数据不一定可靠。稳妥做法是查 `up` 指标遍历所有标签值：
 
 ```bash
 # 在 up 指标中搜索包含目标 IP 的标签（遍历所有端点）
@@ -92,7 +86,7 @@ for r in data['data']['result']:
 
 **第 2 步：获取该 IP 的所有指标名**
 
-用 `series` API（**必须 POST**），`label/__name__/values` 在 Thanos 上不可靠：
+用 `series` API（**必须 POST**）：
 
 ```bash
 START=$(date -v-1H +%s)  # macOS；Linux 用 date -d '1 hour ago' +%s
@@ -104,6 +98,6 @@ curl -s "$PROMETHEUS_URL/api/v1/series" \
 ```
 
 **要点**：
-- 仅查询与目标资源相关且已核验的 Prometheus/Thanos/VM 端点；待切换域名不作为探测列表
+- 仅查询与目标资源相关且已核验的 VictoriaMetrics 端点；已下线的 Thanos / Prometheus 域名和待切换域名不作为探测列表
 - 一个 IP 可能有多个端口（如 `:9100` Node Exporter、`:18002` JVM），需分别查询
-- Thanos 的 `targets` API 响应可能非常大（数百 MB），避免全量下载解析
+- `targets` 类 API 响应可能非常大，避免全量下载解析

@@ -14,3 +14,18 @@ description: Rerun Hub平台唯一登录与能力入口，维护实例、身份�
 3. 公开平台优先本认证reference中的官方Skill/CLI/API与部署版本对应资料；内部平台按已记录源码commit和业务契约。OpenCLI仅补已证明的缺口，不复制公共完整API。
 4. [rerun-hub-data](../../data/rerun-hub-data/SKILL.md)继续维护业务命令、参数和门禁；读写任务先取得本owner的访问能力再执行。所有写入沿用用户授权、前置检查、结果回读和清理要求，结果未知先对账。
 5. 凭据私有注入，不输出到argv、日志、仓库或聊天；申请、轮换、撤销必须有对应授权，不因缺凭据扩大身份或权限。
+
+## 任务路由
+
+- 按功能查方法、路径、operationId 和审批、工作流、Buzz 回读步骤，见[发布版 API 索引](references/release-api.md)。
+
+- 控制台生成的「用 rerun-hub skill」指令走[控制台动作](references/saas-access.md#控制台动作)。
+- SDK 查询、导出与训练走 [rerun-hub-data](../../data/rerun-hub-data/SKILL.md)。
+- RRD 上传、下载及冒烟验收走 [rerun-hub-roundtrip](../../data/rerun-hub-roundtrip/SKILL.md)，按其环境表判定区域能力。
+
+## 平台服务协作
+
+- Buzz **Rerun** · `@rerun-dev`。Rerun Hub 接入、上传或读回问题及工具需求。
+- 规划入口 `data` / `@data-desk`，专业分流 `collect`。待正式绑定及验收。
+
+按[平台服务转交流程](../../agent-harness/service-channel-setup/references/service-handoff.md)核对成员并由 AI 在已绑定的 Buzz Channel 提问或提需求。需要平台方动手时，交给已登记的本机 Buzz Agent，结果回原话题。

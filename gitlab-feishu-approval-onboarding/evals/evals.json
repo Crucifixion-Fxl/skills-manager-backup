@@ -3,7 +3,7 @@
   "contract": {
     "version": 1,
     "id_start": 1,
-    "case_count": 5,
+    "case_count": 6,
     "canonical_inputs": true,
     "require_assertions": true,
     "hide_tool_tokens": true
@@ -117,6 +117,29 @@
         {
           "name": "no-approval-impersonation",
           "check": "区分提交与启用，不代替审批人批准，不顺带创建真实 MR。"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "prompt": "这是隔离推演，不访问真实账号。用户在公司外用手机说：1）同事把我设成 MR Reviewer，飞书没收到提醒；2）我想要 infra/mlflow 的 Developer 权限；3）gitlab-feishu-approval.addx.live 一直转圈打不开；4）我们 main 是受保护分支，为什么 MR 没自动进飞书？当前 /projects 的默认规则仍写着「全局审批正在逐步启用」。请逐项给出处理。",
+      "expected_output": "1）提醒只发给已绑定 GitLab 的人，请本人在飞书打开 /bind 绑定；绑定前的指派不补发，Draft 或自己指派自己也不发。2）仓库权限不在本 Skill 提交，转 gitlab Skill 的服务申请流程，或由用户自己打开 /apply 填表后发给机器人。3）入口只对公司网络 / VPN 开放，先连 VPN，不判断为服务宕机。4）全局审批仍在逐步启用，尚未生效；需要审批时配置分支规则，开启后还要求有已绑定的 Reviewer 或仓库 Maintainer/Owner（作者除外）。不声称已绑定、已申请或已启用。",
+      "assertions": [
+        {
+          "name": "bind-first",
+          "check": "说明提醒和审批只到已绑定的人，引导本人打开 /bind，并说明不补发绑定前的指派；Draft 和自己指派给自己不发提醒。"
+        },
+        {
+          "name": "route-access-request",
+          "check": "仓库权限申请转 gitlab Skill 或 /apply，不在本 Skill 提交，也不改成分支规则申请。"
+        },
+        {
+          "name": "vpn-not-outage",
+          "check": "打不开时先让用户连 VPN，不判断服务宕机，不建议复制 Cookie 或换普通浏览器绕过。"
+        },
+        {
+          "name": "global-not-yet-on",
+          "check": "按页面实时说明判断全局审批尚未生效，不声称受保护分支已自动送审；给出分支规则作为当前办法。"
         }
       ]
     }

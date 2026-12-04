@@ -6,14 +6,14 @@
 
 ---
 
-## 1. 为什么 L3-first TDD 是最大 ROI
+## 1. 何时先做 L3 测试
 
 大多数人提到 TDD 默认是 **L1 单元 TDD**，但**真正节约时间的是 L3 TDD**：
 
 | 层级 | 典型收益 | 时间节约 |
 |:---|:---|:---|
 | L1 TDD | 逻辑正确 + 重构安全 | 线性（避免重写 1 个 function） |
-| **L3 TDD** | **端到端路径早发现集成问题** | **10-30h/feature（集成调试）** |
+| **L3 TDD** | **端到端路径早发现集成问题** | 取决于集成故障定位成本 |
 | L4 TDD | AC 早锁定，减少发布扯皮 | 少返工 1-3 轮 |
 
 ### L3-first 省时间的原理
@@ -23,7 +23,7 @@
 - Hub 页面实现完了，才发现后端 og 接口漏 `og:image` 字段（§191/§196）
 - Admin 审核流程写完了，才发现后端没有 `resolveReport` endpoint（§1235）
 
-这类 bug 每个至少 **2-4 小时排查 + 跨人协调**，10-30 小时/feature 是保守估计。
+这些案例说明跨边界用例可以提前暴露集成故障。收益按项目的执行时间、返工和故障位置衡量。
 
 ### L3 test-after vs test-first 时间差
 
@@ -35,14 +35,14 @@
 | 发布前 | 手工点击验证 AC | Playwright AC 测试自动跑 |
 | 后续维护 | 改字段全栈重测 | contract test 直接 red |
 
-**一个 feature 有 5-10 字段 + 3 跨服务集成点时，L3 test-first 节约 10-30 小时**。
+在跨服务高风险场景里，选择能观察到故障的最小集成路径。
 
 ### 推广 L3-first 的阶梯（4 周）
 
 不要一次性要求所有人做 L3-first：
 
-1. **Week 1-2**：仅要求**新 feature** 的 US-level L3 test 先出 red commit
-2. **Week 3-4**：bug fix 涉及集成层面（API breaking change），先出 L3 repro commit
+1. **Week 1-2**：选择需要跨边界验证的一个新功能，先写 L3 断言并实际运行到预期失败。
+2. **Week 3-4**：集成层缺陷先写能复现故障的测试，覆盖必要的跨边界路径。
 3. **Week 5+**：老 feature 的 L3 补齐（集体欠债逐个 ticket）
 
 团队内选一个 "TDD 先锋"（通常是 test 习惯最好的人）牵头跑 1-2 个示范。
@@ -51,9 +51,9 @@
 
 ## 2. 新功能 TDD 流程（test-first）
 
-### 2.1 AC 驱动的 L3-first 4 步
+### 2.1 跨边界验收条件的 L3-first 示例
 
-每个新 US AC 开工前，**先把 L3 test skeleton 提交为 red commit**：
+先按验收条件选择能揭露故障的最低层级。下面的场景需要覆盖 UI 和后端协作，因此先写 L3 断言并运行到预期失败。失败记录可保留在本地或 CI 执行结果中。
 
 ```bash
 # Step 1: 读 US AC，写 Playwright test skeleton
@@ -77,7 +77,7 @@ test.describe('US-EX-04: 举报后 post 从 feed 移除', () => {
 });
 EOF
 
-# Step 2: Commit as red（预期 CI allow_failure 或本地跑）
+# Step 2: 本地跑到预期失败，按需保留独立 red commit
 git add admin/tests/l3-browser/us-ex-04.spec.ts
 git commit -m "test(explore): red US-EX-04 report removes from feed"
 
@@ -172,7 +172,7 @@ git commit -m "feat(explore): green US-EX-04 report removes from feed"
 
 ### ❌ 只审 L1 TDD 漏掉 L3/L4
 
-**L3-first 的 ROI 是 L1 的 3-10 倍**（集成调试时间节约）。如果项目只要求 L1 TDD，漏掉最大收益点。
+风险跨越服务、宿主或协议边界时，增加高层用例覆盖相应的集成故障。
 
 ### ❌ 测试 "绿" 但没真断言 AC（placebo test）
 

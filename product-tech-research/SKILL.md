@@ -1,6 +1,6 @@
 ---
 name: product-tech-research
-description: AI Agent 驱动的产品技术调研。调研竞品产品体验、开源方案、技术趋势、用户反馈、合规标准，输出结构化报告到 docs/product-tech-research/。两种产出模式：默认 md（喂给 architect/US 的内部输入）；深度分享模式产出自包含单文件 HTML 报告（图表/inline引用/悬浮折叠目录，配合 gitlab-pages-html 发布成可分享链接）。当用户提到"竞品分析"、"行业调研"、"开源方案调研"、"技术选型调研"、"product research"、"competitive analysis"、"看看别人怎么做的"、"出一份调研报告/分析文档（要分享/发布）"时触发。
+description: AI Agent 驱动的产品技术调研。调研竞品产品体验、开源方案、技术趋势、用户反馈、合规标准，输出结构化报告到 docs/product-tech-research/。两种产出模式：默认 md（喂给 architect/US 的内部输入）；深度分享模式产出自包含单文件 HTML 报告（图表/inline引用/悬浮折叠目录，配合 gitlab-pages-html 发布成可分享链接）。当用户提到"竞品分析"、"行业调研"、"开源方案调研"、"技术选型调研"、"product research"、"competitive analysis"、"看看别人怎么做的"、"出一份调研报告/分析文档（要分享/发布）"、"替换旧系统 / legacy replacement 前的盘点"时触发。
 ---
 
 # Product Tech Research
@@ -91,6 +91,10 @@ Only standalone knowledge research, or a separate research-document action autho
 3. **子文档导航表**
 4. **"对我们的启示"综合章节** — 这是给 architect Step 1 (US) 的直接输入
 
+### 场景补充：替换现有内部系统
+
+调研目标是替换一个在用的内部系统时（属项目特定调研，仍先按 Rule 7 路由），除 5 个维度外还必须产出：经旧系统源码/配置核对的功能清单（Need=MVP/Later/No + 谁在用 + 证据）、痛点表（技术债/运维/安全/体验 + 证据 + 严重度）、自建/采购/开源对比与推荐；每条事实带来源或「未核实」及核查日期。模板与规则见 [`references/legacy-system-inventory.md`](references/legacy-system-inventory.md)。
+
 ### 产出目录
 
 ```
@@ -100,7 +104,9 @@ docs/product-tech-research/
 ├── open-source.md           # 开源方案
 ├── tech-trends.md           # 技术趋势
 ├── user-feedback.md         # 用户反馈/VOC
-└── compliance.md            # 合规标准
+├── compliance.md            # 合规标准
+├── legacy-inventory.md      # 仅替换内部系统时：旧系统功能清单
+└── pain-points.md           # 仅替换内部系统时：痛点表
 ```
 
 ---

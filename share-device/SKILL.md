@@ -215,3 +215,9 @@ python scripts/share_device.py --profile kb-prod-bird --action unshare --by-admi
 
 - **不做基站 (SS121/SS131) 邮箱邀请流**：v1.0 只覆盖摄像头主流（路径 A）。基站需要 `/device/share/invite/email` + IMAP 拉邮件，依赖更多，后续按需补。
 - **不做联动 create-pir 造 sharer 视角脏数据**：share 完后用户手动调 `create-pir --profile <sharer>` 即可。两个 skill 解耦，profile 互通。
+
+## 平台服务协作
+
+- 规划入口 `testing` / `@testing-desk`，专业分流 `fixture`。待正式绑定及验收。
+
+按[平台服务转交流程](../../agent-harness/service-channel-setup/references/service-handoff.md)核对成员并由 AI 在已绑定的 Buzz Channel 提问或提需求。需要平台方动手时，交给已登记的本机 Buzz Agent，结果回原话题。

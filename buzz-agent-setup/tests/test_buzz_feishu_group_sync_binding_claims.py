@@ -448,6 +448,19 @@ class ClaimRound(ClaimWorld):
         self.assertEqual(tuple(map(len, self.stop_notices(w))), (1, 1))
         self.assertEqual(self.synced(w), (False, False, False))
 
+    def test_opt_out_sends_conflict_notice_only_as_verified_desk(self):
+        w = self.world([entry(claimed_at=NOW_TS - 7200, heartbeat=NOW_TS - 120)])
+        w.bots.pop(base.OWNER_APP)
+        env = self.env(auto_add_owner_bot=False)
+        report = env.round(w)
+        self.assertEqual(report["claim_conflict"]["reason"], "same_channel")
+        _, buzz = self.stop_notices(w)
+        senders = [call["app"] for call in w.lark_sends() if "这边已停" in text_of(call)]
+        cfg = FGS.load_config(env.config)
+        self.assertEqual(senders, [cfg["agents"][cfg["desk_pubkey"]]["app_id"]])
+        self.assertEqual(len(buzz), 1)
+        self.assertNotIn(base.OWNER_APP, w.bots)
+
     def test_an_expired_rival_is_ignored_and_the_takeover_counted_once(self):
         """L2-1-FGS-913: 对手的心跳已超过 30 分钟：忽略它，本轮照常同步，报告 claim_takeovers=1；下一轮还是它，不再计。"""
         w = self.world([entry(claimed_at=NOW_TS - 7200, heartbeat=NOW_TS - 1801)])

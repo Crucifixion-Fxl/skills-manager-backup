@@ -9,7 +9,7 @@ Driver / Supervisor / Auditor 的完整提示词契约、状态文件规范、�
 路径：`/tmp/gitlab-mr-drive-<mr-iid>.json`
 
 **只有父会话和 Supervisor liveness 写**，恢复逻辑只读。Driver 不读不写（Driver 从 prompt 拿到当前 snapshot 即可，不应依赖外部状态）。
-所有写入都走共享写入口（`lib/drive_state_io.py`）：同一 sidecar 锁 `<state>.lock` 下重读、校验 MR/项目（及适用时的 HEAD）、只改自己的字段、fsync 后原子替换为 0600；不整体覆盖 state，不在持锁时做网络请求。`issue_sync`（submitted/revised）只由 `verify_issue_sync_receipt.py`、`issue_binding` 只由 `record_issue_binding.py` 生成；合并后 merged/final receipt 是非评审类 `issue_sync_postmerge`，只由 `drive_state.py postmerge` 按固定字段写入。通用 `event` 子命令拒绝这三类。
+所有写入都走共享写入口（`lib/drive_state_io.py`）：同一 sidecar 锁 `<state>.lock` 下重读、校验 MR/项目（及适用时的 HEAD）、只改自己的字段、文件 fsync 后原子替换（POSIX 为 0600 并 fsync 父目录；Windows 为当前用户私有 DACL，不承诺目录 fsync 级掉电持久化）；不整体覆盖 state，不在持锁时做网络请求。`issue_sync`（submitted/revised）只由 `verify_issue_sync_receipt.py`、`issue_binding` 只由 `record_issue_binding.py` 生成；合并后 merged/final receipt 是非评审类 `issue_sync_postmerge`，只由 `drive_state.py postmerge` 按固定字段写入。通用 `event` 子命令拒绝这三类。
 
 ```json
 {
@@ -538,3 +538,9 @@ glab api --method PUT "projects/:id/merge_requests/{{MR_IID}}/discussions/<discu
 ```
 
 Driver 只对 **AI bot** 留的 discussion 调 resolve；人工 discussion 即使已改，也只 reply，不 resolve（让用户或 reviewer 亲自点）。
+
+### 独立脚本的宿主兼容性
+
+`gitlab-mr` 独立 Python 入口支持 Python 3.10+；8 个入口的 PEP 723 元数据与该范围一致，仓库根开发与测试环境仍要求 Python >=3.11。Windows 使用系统自带 Windows PowerShell/.NET 校验 ACL、`msvcrt` 单字节排他锁；POSIX 使用 `flock`。新锁与临时文件以私有 DACL 原子创建并读回验证。已有 state/lock 的共享 ACL 或重解析点被拒绝，不自动修复或迁移。ACL 校验失败为 `state_acl_failed`，不能通过跳过审计继续写入。相关入口的 `PyYAML>=6.0` 为已有声明依赖，直接执行时由现有运行环境提供；此次兼容修复不安装依赖。
+
+可用标准库执行跨平台回归：`python -X utf8 skills/delivery/gitlab-mr/tests/test_state_portability_unittest.py -v`。Windows 沙箱可能虚拟化 ACL；应在允许真实 ACL 的本地主机测试环境验收，不能将沙箱拒绝解释为权限保护成功。

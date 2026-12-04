@@ -1,17 +1,30 @@
 stages:
-  - lint
-  - verify
+  - check
+
+variables:
+  PYTHON_IMAGE: python:3.9-slim
+  RUFF_VERSION: "0.7.4"
+  PIP_INDEX_URL: https://nexus-sg.addx.live/repository/pypi-proxy/simple/
+  PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
+
+default:
+  image: $PYTHON_IMAGE
+  tags:
+    - sonar-scanner-sg
+  interruptible: true
 
 ruff:
-  stage: lint
-  image: python:3.9-slim
+  stage: check
+  cache:
+    key: "pip-ruff-$RUFF_VERSION-python39"
+    paths:
+      - .cache/pip/
   script:
-    - python -m pip install --disable-pip-version-check --no-cache-dir ruff==0.7.4
+    - python -m pip install --disable-pip-version-check "ruff==$RUFF_VERSION"
     - python -m ruff check .
 
 verify:
-  stage: verify
-  image: python:3.9-slim
+  stage: check
   script:
     - python scripts/check_secrets.py
     - PYTHONPATH=src python -m unittest discover -s tests -v

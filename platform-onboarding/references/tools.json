@@ -119,8 +119,12 @@
       "runtimeVerification": "read-only-pilot-verified",
       "authDiscovery": "skills/observability/tracking-lifecycle/references/auth-discovery.json",
       "sourceDiscovery": "skills/observability/tracking-lifecycle/references/source-discovery.json",
-      "sourceDigest": "9f3154b8aac8186cff66540fd6b36003f5164d8c5a81bc8ed26abe9d0e907672",
+      "cliAccess": "skills/observability/tracking-lifecycle/references/cli-access.json",
+      "cliRuntimeVerification": "see-inventory",
+      "cliEvidence": "docs/requirements/485/saas-cli-inventory.json",
+      "sourceDigest": "ed2f6bfd289642e1466c6dfc278e4e2db580acd8206a36b91d09af8184d8a4b7",
       "domainCandidates": [
+        "...",
         "gitlab.addx.ai",
         "s1-imfile.feishucdn.com",
         "test",
@@ -138,10 +142,12 @@
       "runtimeVerification": "pending",
       "authDiscovery": "skills/observability/troubleshooting/references/auth-discovery.json",
       "sourceDiscovery": "skills/observability/troubleshooting/references/source-discovery.json",
-      "sourceDigest": "19935c69e453072e9c1c8a01db3c01fea62507475e75c587c8f28361fbd3e7f5",
+      "cliAccess": "skills/observability/troubleshooting/references/cli-access.json",
+      "cliRuntimeVerification": "see-inventory",
+      "cliEvidence": "docs/requirements/485/saas-cli-inventory.json",
+      "sourceDigest": "98d3db96b949ba71bcb6aa3cca1230d931bac68a32560cbf8f263ed9f3eff31f",
       "domainCandidates": [
         "gitlab.addx.ai",
-        "localhost",
         "micro-app-platform-us.addx.live",
         "troubleshooting-eu.addx.live",
         "troubleshooting-staging-eu.addx.live",
@@ -163,7 +169,10 @@
       "businessConsumers": [
         "micro-app-auth-integration"
       ],
-      "sourceDigest": "7a38949c16c2571f5ea9592a9defe474cafac4ca3d4ef23041aff245898c2bf4",
+      "cliAccess": "skills/development/micro-app/references/cli-access.json",
+      "cliRuntimeVerification": "see-inventory",
+      "cliEvidence": "docs/requirements/485/saas-cli-inventory.json",
+      "sourceDigest": "468438f0a76a3b1efc61db8f18be5b7c64f9c61b7f4c60c24c4a127270e18cde",
       "domainCandidates": [
         "gitlab.addx.ai",
         "micro-app-platform-us.addx.live"
@@ -180,7 +189,7 @@
       "runtimeVerification": "pending",
       "authDiscovery": "skills/development/feishu-auth/references/auth-discovery.json",
       "sourceDiscovery": "skills/development/feishu-auth/references/source-discovery.json",
-      "sourceDigest": "d34c02faf4cf643950a0a610aafb484c7a7f9eb0a8ba10843f9d8e2f5fc3756b",
+      "sourceDigest": "460c510727d456aa04c801a408e2e6878c56d092c68725ae11b168fc4bd0a5bd",
       "domainCandidates": [
         "gitlab.addx.ai"
       ]
@@ -199,10 +208,17 @@
       "businessConsumers": [
         "gitlab-mr"
       ],
-      "sourceDigest": "80d461f9b06bce596fa3353a459ef189e2f7c30aa62bae9d3e7e090399b6f2ce",
+      "cliAccess": "skills/delivery/gitlab/references/cli-access.json",
+      "cliRuntimeVerification": "see-inventory",
+      "cliEvidence": "docs/requirements/485/saas-cli-inventory.json",
+      "sourceDigest": "d9fd1d71006953bcfcc3d923017f0a1e45c69c57a23cf865bc5a4875eb997652",
       "domainCandidates": [
+        "applink.feishu.cn",
         "docs.gitlab.com",
-        "gitlab.addx.ai"
+        "github.com",
+        "gitlab-feishu-approval.addx.live",
+        "gitlab.addx.ai",
+        "open.feishu.cn"
       ]
     },
     {
@@ -215,8 +231,15 @@
       "verification": "source-verified",
       "runtimeVerification": "pending",
       "authDiscovery": "skills/observability/grafana/references/auth-discovery.json",
-      "sourceDigest": "30dc979837203fd9a6c0c4f182f02744719385e59033ce3dbe8bce021673e9f5",
+      "cliAccess": "skills/observability/grafana/references/cli-access.json",
+      "cliRuntimeVerification": "see-inventory",
+      "cliEvidence": "docs/requirements/485/saas-cli-inventory.json",
+      "sourceDigest": "76b4857ba3683892f2ee39584aa7f033d67b86b0aacda4cb24c4fb2eefce1de1",
       "domainCandidates": [
+        "github.com",
+        "grafana-cn.addx.live",
+        "grafana-eu.addx.live",
+        "grafana-us.addx.live",
         "grafana.addx.live",
         "grafana.com"
       ]
@@ -232,7 +255,7 @@
       "runtimeVerification": "pending",
       "officialCandidate": "https://github.com/getsentry/sentry-for-ai",
       "authDiscovery": "skills/observability/sentry/references/auth-discovery.json",
-      "sourceDigest": "fc973eaac0293c8838984ec722d9c8b36e9f0ce67cc607986b30203e28973d4b",
+      "sourceDigest": "ca23038cc90faf0d971b95d44a28b20a205db6f16ab772407a5b43a0fde8530d",
       "domainCandidates": [
         "docs.sentry.io",
         "sentry-cn.addx.live",
@@ -250,24 +273,16 @@
       "verification": "source-verified",
       "runtimeVerification": "pending",
       "authDiscovery": "skills/delivery/argocd/references/auth-discovery.json",
-      "sourceDigest": "a9667df6b5b54ed4394a5422482deec8e7bb39c000e536691577ffcc48c1a5ee",
+      "cliAccess": "skills/delivery/argocd/references/cli-access.json",
+      "cliRuntimeVerification": "see-inventory",
+      "cliEvidence": "docs/requirements/485/saas-cli-inventory.json",
+      "sourceDigest": "f9013c1049dd3e89ecd1f1cfa9ca698721a95fe0c6098abdc7aa8db6123256be",
       "domainCandidates": [
         "argo-cd.readthedocs.io",
-        "argocd-cn-k8s.addx.live",
-        "argocd-cn-staging.addx.live",
-        "argocd-cn-tech-service-tke.addx.live",
-        "argocd-eu-data.addx.live",
-        "argocd-eu-staging.addx.live",
-        "argocd-eu-tech-service.addx.live",
-        "argocd-eu.addx.live",
-        "argocd-sg-devops.addx.live",
-        "argocd-us-data.addx.live",
-        "argocd-us-prod-gke.addx.live",
-        "argocd-us-staging.addx.live",
-        "argocd-us-tech-service-gke.addx.live",
         "argocd-us-tech-service.addx.live",
-        "argocd-us.addx.live",
-        "casdoor-cn-tech-service-tke.addx.live",
+        "authentik.addx.live",
+        "casdoor-cn-tech-service.addx.live",
+        "github.com",
         "gitlab.addx.ai"
       ]
     },
@@ -281,7 +296,7 @@
       "verification": "source-verified",
       "runtimeVerification": "pending",
       "authDiscovery": "skills/experimentation/growthbook/references/auth-discovery.json",
-      "sourceDigest": "41055adc6c892309150f6e25ae2e4310a32ce7615389c58917d6ca6fed91a989",
+      "sourceDigest": "25529f618274acc57a1d9a38ee5a6b6baf4bfe79fa5578237e4c3cbd771d6a1f",
       "domainCandidates": [
         "docs.growthbook.io",
         "raw.githubusercontent.com",
@@ -303,9 +318,10 @@
         "zendesk-admin-config",
         "zendesk-helpcenter"
       ],
-      "sourceDigest": "30c8d8c2e5b720287ffac5ba9f995cbf2ea11ddbc4a59cd50be4e23dea3fa536",
+      "sourceDigest": "294cd00ebd8d4cbb9a8253319bfeb5ba2caca766abcf0adad03fd977815e0f61",
       "domainCandidates": [
-        "developer.zendesk.com"
+        "developer.zendesk.com",
+        "neopace.zendesk.com"
       ]
     },
     {
@@ -318,7 +334,7 @@
       "verification": "source-verified",
       "runtimeVerification": "pending",
       "authDiscovery": "skills/data/dagster/references/auth-discovery.json",
-      "sourceDigest": "6962a0722e5809fe593bbe1de79c6897208bcdc9c6d3d3361783298ee08fce03",
+      "sourceDigest": "b5cd1f6487fd1e6b5008d00551a6d6beb32c5ea2344588446ee9ae7071f1c5ae",
       "domainCandidates": [
         "dagster.addx.live",
         "main.archive.dagster-docs.io"
@@ -337,7 +353,10 @@
       "businessConsumers": [
         "sla-alert-analysis"
       ],
-      "sourceDigest": "62d5509b6e6acf6ccbd29d3b5e0be8d095835a1b60953982721c01b0215a7f5e",
+      "cliAccess": "skills/data/superset/references/cli-access.json",
+      "cliRuntimeVerification": "see-inventory",
+      "cliEvidence": "docs/requirements/485/saas-cli-inventory.json",
+      "sourceDigest": "5823818c149f9de52be47ac7180bbe2c9fca5daad3664b7b162fad957c4c23a1",
       "domainCandidates": [
         "nocodb.addx.live",
         "superset-us.addx.live",
@@ -354,10 +373,11 @@
       "verification": "source-verified",
       "runtimeVerification": "pending",
       "authDiscovery": "skills/data/ninedata/references/auth-discovery.json",
-      "sourceDigest": "9973b4b86d538364ead111197c154bd4f374a83428763215a4d72adb5b3b400a",
+      "sourceDigest": "e9698a4964bfdb6ce743792f8ea227eb4f77ccc79968e5094aaf5e25d743a700",
       "domainCandidates": [
         "docs.ninedata.cloud",
         "gitlab.addx.ai",
+        "ninedata.addx.live",
         "your-ninedata-domain.example.com"
       ]
     },
@@ -387,11 +407,13 @@
       "verification": "source-verified",
       "runtimeVerification": "pending",
       "authDiscovery": "skills/delivery/addx-nexus-usage/references/auth-discovery.json",
-      "sourceDigest": "dfd59ab09681d07823e402e2d687322e223fe33f3d1259d3816f335180944e7c",
+      "sourceDigest": "c0355774fb1c1aac73d0fd22d067a2fac19f370a0716b27ec6512ac165628cf4",
       "domainCandidates": [
+        "docs.gitlab.com",
         "gitlab.addx.ai",
         "help.sonatype.com",
-        "nexus-sg.addx.live"
+        "nexus-sg.addx.live",
+        "pip.pypa.io"
       ]
     },
     {
@@ -421,7 +443,7 @@
       "runtimeVerification": "pending",
       "authDiscovery": "skills/experimentation/audience-sync/references/auth-discovery.json",
       "sourceDiscovery": "skills/experimentation/audience-sync/references/source-discovery.json",
-      "sourceDigest": "ea6d12797c69f8e8b02c790017ac2b43aea76fa6061e4b64d71a8f1990f56282",
+      "sourceDigest": "c49e9e4561a3de36dcd9b7cd3af22cc06cd005dd22ca624b9e2e9fe5aba890aa",
       "domainCandidates": [
         "audience-workflow-api-prod-us.addx.live",
         "gitlab.addx.ai",
@@ -443,9 +465,13 @@
         "sla-metric",
         "sla-alert-analysis"
       ],
-      "sourceDigest": "affdf74a04841320a20a52724dd8f8555da4f742c44e9fcf9a36c3122e22328e",
+      "cliAccess": "skills/observability/dapp/references/cli-access.json",
+      "cliRuntimeVerification": "see-inventory",
+      "cliEvidence": "docs/requirements/485/saas-cli-inventory.json",
+      "sourceDigest": "65f0350d2541dac575e79b805d7407edabe8d09f0ec53f168db2e79289eb864e",
       "domainCandidates": [
         "dapp-api.addx.live",
+        "dapp-us.addx.live",
         "dapp.addx.live",
         "gitlab.addx.ai"
       ]
@@ -460,7 +486,7 @@
       "verification": "source-verified",
       "runtimeVerification": "pending",
       "authDiscovery": "skills/data/nocodb/references/auth-discovery.json",
-      "sourceDigest": "5029b145ba35e0338fde9d435311f8cc543ae9a9a2059edbdb97f0ffc8aed2c8",
+      "sourceDigest": "deecf0cb282ca283e965096a281f734d888bbe3e609849e436401eab75287191",
       "domainCandidates": [
         "docs.nocodb.com",
         "nocodb-cn.addx.live",
@@ -480,7 +506,7 @@
       "runtimeVerification": "pending",
       "authDiscovery": "skills/customer-care/cs-workspace/references/auth-discovery.json",
       "sourceDiscovery": "skills/customer-care/cs-workspace/references/source-discovery.json",
-      "sourceDigest": "b9c7899746420027685e4d3a90878b1a93f934d3869e5895601d6a66d3a572e4",
+      "sourceDigest": "229f2e8988431e82d08aa5cb3f5197fe5608725545408cc9f578af6c1d2d57ec",
       "domainCandidates": [
         "cs.addx.live",
         "gitlab.addx.ai"
@@ -497,7 +523,7 @@
       "runtimeVerification": "pending",
       "authDiscovery": "skills/business-operations/addx-console-admin/references/auth-discovery.json",
       "sourceDiscovery": "skills/business-operations/addx-console-admin/references/source-discovery.json",
-      "sourceDigest": "5e5dfc3f378657d4fda49c0285e2316db9ca119895ceab90f23f94fc34eda53c",
+      "sourceDigest": "aeeedbdc631a27dcdd8675df5117314b2d10886dcfd5e10027e6a2aa5a5db5cb",
       "domainCandidates": [
         "192.168.31.7",
         "addx-device-config.s3.amazonaws.com",
@@ -510,6 +536,7 @@
         "api-staging-eu.addx.live",
         "api-staging-us.addx.live",
         "api-us.addx.live",
+        "api.",
         "api.addx.live",
         "arco.design",
         "bitbucket-internal.addx.live",
@@ -519,6 +546,21 @@
         "revenus-sharing-backend-test.addx.live",
         "revenus-sharing-backend.addx.live",
         "unpkg.com"
+      ]
+    },
+    {
+      "id": "bakery-dist",
+      "label": "Bakery 打包分发平台",
+      "owner": "bakery-dist",
+      "reference": "skills/delivery/bakery-dist/references/saas-access.md",
+      "accessProfile": "skills/delivery/bakery-dist/references/auth-profile.json",
+      "strategy": "browser-session-owner-contract",
+      "verification": "pending",
+      "runtimeVerification": "pending",
+      "authDiscovery": "skills/delivery/bakery-dist/references/auth-discovery.json",
+      "sourceDigest": "132145ddbbd436b23723c5f6340de3a8ad123ae98a2d6a9e95fd5b63e2b4c30b",
+      "domainCandidates": [
+        "dist.builder.addx.live"
       ]
     },
     {
@@ -532,10 +574,12 @@
       "runtimeVerification": "pending",
       "authDiscovery": "skills/delivery/cicd-platform/references/auth-discovery.json",
       "sourceDiscovery": "skills/delivery/cicd-platform/references/source-discovery.json",
-      "sourceDigest": "bc6d8674ec65ddf43db5db11134971ba59ce39dd294b20d9394fba6e4070bf7d",
+      "sourceDigest": "0c3dab38312b72a7f4fe5ca30abc996db2fa848ec126c11746fc4cf5ea5a547c",
       "domainCandidates": [
         "cicd.addx.live",
-        "gitlab.addx.ai"
+        "gitlab.addx.ai",
+        "jenkins-next.addx.live",
+        "victoria-metrics-us-prod.addx.live"
       ]
     },
     {
@@ -549,26 +593,40 @@
       "runtimeVerification": "pending",
       "authDiscovery": "skills/delivery/gitlab-feishu-approval-onboarding/references/auth-discovery.json",
       "sourceDiscovery": "skills/delivery/gitlab-feishu-approval-onboarding/references/source-discovery.json",
-      "sourceDigest": "39e78b2515d628ac49413945dff5b28ee4925d6085d0ba9f9d0a1791e386e1f0",
+      "sourceDigest": "cb49df334595b459c27cdcd829e8b8510eb95ddaa856f50a0dea7a6a39e34c4f",
       "domainCandidates": [
+        "applink.feishu.cn",
         "gitlab-feishu-approval.addx.live",
         "gitlab.addx.ai"
       ]
     },
     {
       "id": "device-cloud",
-      "label": "Device Cloud Test",
-      "owner": "device-cloud-test-management",
-      "reference": "skills/quality/device-cloud-test-management/references/saas-access.md",
-      "accessProfile": "skills/quality/device-cloud-test-management/references/auth-profile.json",
+      "label": "Device Cloud",
+      "owner": "device-cloud",
+      "reference": "skills/hardware/device-cloud/references/saas-access.md",
+      "accessProfile": "skills/hardware/device-cloud/references/auth-profile.json",
       "strategy": "existing-native-or-api",
       "verification": "source-verified",
       "runtimeVerification": "pending",
-      "authDiscovery": "skills/quality/device-cloud-test-management/references/auth-discovery.json",
-      "sourceDiscovery": "skills/quality/device-cloud-test-management/references/source-discovery.json",
-      "sourceDigest": "6f4c7d1a06e01f1159d33a333e7b4d73823d46972f4af1d50df236b7b62c95d9",
+      "authDiscovery": "skills/hardware/device-cloud/references/auth-discovery.json",
+      "sourceDiscovery": "skills/hardware/device-cloud/references/source-discovery.json",
+      "businessConsumers": [
+        "device-cloud-host-usage",
+        "kb-testing",
+        "vh-testing",
+        "vn-testing",
+        "guard-testing",
+        "firmware-testing",
+        "golf-testing"
+      ],
+      "sourceDigest": "cea9fb5cc66b9b07365a47a28fe23dd5f0924ee0a007047026e94f3e84db214c",
       "domainCandidates": [
-        "gitlab.addx.ai"
+        "device-cloud-server-staging.builder.addx.live",
+        "device-cloud.builder.addx.live",
+        "example",
+        "gitlab.addx.ai",
+        "localhost"
       ]
     },
     {
@@ -582,7 +640,10 @@
       "runtimeVerification": "pending",
       "authDiscovery": "skills/quality/qatools/references/auth-discovery.json",
       "sourceDiscovery": "skills/quality/qatools/references/source-discovery.json",
-      "sourceDigest": "fba5ce1ea87ff6edc83dde32cf96b538a774f98dc2bac6abfe9c132ff88a60a4",
+      "cliAccess": "skills/quality/qatools/references/cli-access.json",
+      "cliRuntimeVerification": "see-inventory",
+      "cliEvidence": "docs/requirements/485/saas-cli-inventory.json",
+      "sourceDigest": "804f26c10fb4c1755498b26c8ba18eb689e31eec3258c4b71f927deff0aeb477",
       "domainCandidates": [
         "gitlab.addx.ai",
         "localhost",
@@ -590,6 +651,23 @@
         "qa-tools-pre.addx.live",
         "qa-tools-staging.addx.live",
         "qa-tools.addx.live"
+      ]
+    },
+    {
+      "id": "app-regression-report",
+      "label": "App 回归测试报告平台",
+      "owner": "app-regression-report",
+      "reference": "skills/quality/app-regression-report/references/saas-access.md",
+      "accessProfile": "skills/quality/app-regression-report/references/auth-profile.json",
+      "strategy": "existing-native-or-api",
+      "verification": "source-verified",
+      "runtimeVerification": "pending",
+      "authDiscovery": "skills/quality/app-regression-report/references/auth-discovery.json",
+      "sourceDiscovery": "skills/quality/app-regression-report/references/source-discovery.json",
+      "sourceDigest": "f6c1bfb532741841b92dd31f39eeb4abed2a3a5d7c4e307af96ce9c7608dc81f",
+      "domainCandidates": [
+        "app-regression-report.builder.addx.live",
+        "gitlab.addx.ai"
       ]
     },
     {
@@ -606,9 +684,17 @@
       "businessConsumers": [
         "litellm-cend-integration"
       ],
-      "sourceDigest": "5bb27d7b3af4c2d10a9d583918ccfbc03917b576e6de7e6b542da60a10b02906",
+      "cliAccess": "skills/infrastructure/litellm/references/cli-access.json",
+      "cliRuntimeVerification": "see-inventory",
+      "cliEvidence": "docs/requirements/485/saas-cli-inventory.json",
+      "sourceDigest": "d5b32f94b8a9bb2f08ff5fd23ea0f64be2b999338ad56fbcb09964a4a7c239bb",
       "domainCandidates": [
-        "docs.litellm.ai"
+        "docs.litellm.ai",
+        "gitlab.addx.ai",
+        "litellm-cend-prod-eu.addx.live",
+        "litellm-cend-prod-us.addx.live",
+        "litellm-cend-staging-eu.addx.live",
+        "litellm-cend-staging-us.addx.live"
       ]
     },
     {
@@ -621,11 +707,24 @@
       "verification": "source-verified",
       "runtimeVerification": "pending",
       "authDiscovery": "skills/observability/prometheus/references/auth-discovery.json",
-      "sourceDigest": "0de24a7748d1f15ef91d62ccba8095cc27002509b4ea1d5b78bb880996bbad24",
+      "sourceDigest": "6878d0694d382a6c3a1056a691e3ae43cdc6e3e3ea037ee207140366ef8d8bc6",
       "domainCandidates": [
+        "docs.victoriametrics.com",
         "prometheus-us-data.addx.live",
         "prometheus.io",
+        "victoria-metrics-cn-prod-tke.addx.live",
         "victoria-metrics-cn-tech-service-tke.addx.live",
+        "victoria-metrics-cn.addx.live",
+        "victoria-metrics-eu-prod.addx.live",
+        "victoria-metrics-eu-staging.addx.live",
+        "victoria-metrics-eu-tech-service.addx.live",
+        "victoria-metrics-sg-devops.addx.live",
+        "victoria-metrics-us-data.addx.live",
+        "victoria-metrics-us-prod-gke.addx.live",
+        "victoria-metrics-us-prod.addx.live",
+        "victoria-metrics-us-staging.addx.live",
+        "victoria-metrics-us-tech-service-gke.addx.live",
+        "victoria-metrics-us-tech-service.addx.live",
         "vm-alert-cn-tech-service-tke.addx.live"
       ]
     },
@@ -639,7 +738,7 @@
       "verification": "source-verified",
       "runtimeVerification": "pending",
       "authDiscovery": "skills/data/datahub/references/auth-discovery.json",
-      "sourceDigest": "248f1521ffabca54b5d7197815c9abeb9a1a067ddbe8e202017588d6ace3a143",
+      "sourceDigest": "a423b88695d82b9639e31e3bdbe40a2029d5f7882abe1dbf69a29b8161b3cf7a",
       "domainCandidates": [
         "datahub.addx.live",
         "docs.datahub.com"
@@ -655,7 +754,7 @@
       "verification": "source-verified",
       "runtimeVerification": "pending",
       "authDiscovery": "skills/infrastructure/aws-cli/references/auth-discovery.json",
-      "sourceDigest": "ec61ffdbb0828e0b0bd34bd101f1da7fe28bbdef13aa7306e17201ee78a51633",
+      "sourceDigest": "26ed369fed7949ad4944b6d48180928bd709fa9b6a955c727df5d0f9911af406",
       "domainCandidates": [
         "awscli.amazonaws.com",
         "docs.aws.amazon.com"
@@ -671,8 +770,12 @@
       "verification": "source-verified",
       "runtimeVerification": "pending",
       "authDiscovery": "skills/delivery/harbor/references/auth-discovery.json",
-      "sourceDigest": "75986b410e446b9c2da4c2125aca31855b4a3e58fad00211d37da959ecbd2d5e",
+      "cliAccess": "skills/delivery/harbor/references/cli-access.json",
+      "cliRuntimeVerification": "see-inventory",
+      "cliEvidence": "docs/requirements/485/saas-cli-inventory.json",
+      "sourceDigest": "584d1e583e2a1b5e11a52ba633ec07ba1421cc44cc336311f4ecd3ad7e951d88",
       "domainCandidates": [
+        "github.com",
         "gitlab.addx.ai",
         "goharbor.io",
         "harbor-02231-cn-staging-pub.addx.live"
@@ -688,7 +791,10 @@
       "verification": "source-verified",
       "runtimeVerification": "pending",
       "authDiscovery": "skills/delivery/jenkins/references/auth-discovery.json",
-      "sourceDigest": "114cdb29de8c169706ab4738008e177caad67119249ca0dcc7eff77ee79fc2e0",
+      "cliAccess": "skills/delivery/jenkins/references/cli-access.json",
+      "cliRuntimeVerification": "see-inventory",
+      "cliEvidence": "docs/requirements/485/saas-cli-inventory.json",
+      "sourceDigest": "eafcbd2379262c16ec965fe7f23d286c7355a0b2a6b0427c01bacabf3a310af1",
       "domainCandidates": [
         "jenkins-next.addx.live",
         "jenkins.addx.live",
@@ -719,7 +825,7 @@
       "strategy": "existing-native-or-api",
       "verification": "source-verified",
       "runtimeVerification": "pending",
-      "sourceDigest": "2dbd457cd5fd3cbe233be52f6631509252ecf98f3061a0aad26aa157259ede81",
+      "sourceDigest": "78892d4d67a39f6961de26d0e306a4c7f108ff48c5e02eb6b5a652fc20037042",
       "domainCandidates": [
         "apollo-cn.addx.live",
         "apollo-us.addx.live"
@@ -735,17 +841,22 @@
       "verification": "source-verified",
       "runtimeVerification": "pending",
       "authDiscovery": "skills/security/vault-kv-manager/references/auth-discovery.json",
-      "sourceDigest": "2dbe2a91212018b6760168fe3d30fa689a264d1ee94a3389cbae0215e921f00d",
+      "sourceDigest": "1a41f94cc10783c8bed08fce05f7d4cb7e92cb835a8cc2026949d6fb1c0d02d6",
       "domainCandidates": [
         "applink.feishu.cn",
         "developer.hashicorp.com",
-        "vault-active.vault.svc",
+        "gitlab.addx.ai",
+        "localhost",
+        "vault-auto-sync.addx.live",
         "vault-builder-active.vault-builder.svc.cluster.local",
         "vault-cn-internal.addx.live",
+        "vault-cn-internal.builder.addx.live",
         "vault-cn.addx.live",
         "vault-cn.builder.addx.live",
         "vault-eu.addx.live",
-        "vault-us-new.addx.live"
+        "vault-eu.builder.addx.live",
+        "vault-us-new.addx.live",
+        "vault-us.builder.addx.live"
       ]
     },
     {
@@ -795,7 +906,7 @@
       "runtimeVerification": "pending",
       "authDiscovery": "skills/experimentation/device-setting-override/references/auth-discovery.json",
       "sourceDiscovery": "skills/experimentation/device-setting-override/references/source-discovery.json",
-      "sourceDigest": "dbfa449b3acd471e05064749fc44197f65229f748cf36689ec34bce8ccf7a9c5",
+      "sourceDigest": "30ff0bfeeb27ea385c3d2b1b8892c41956744227fcdf707d10edd5770e5a39e0",
       "domainCandidates": [
         "api-eu.vicohome.io",
         "api-stage.addx.live",
@@ -809,9 +920,9 @@
         "thanos-",
         "thanos-cn.addx.live",
         "thanos-prod-eu.addx.live",
-        "thanos-prod-us.addx.live",
         "thanos-staging-eu.addx.live",
-        "thanos-staging-us.addx.live"
+        "thanos-staging-us.addx.live",
+        "victoria-metrics-us-prod.addx.live"
       ]
     },
     {
@@ -825,7 +936,7 @@
       "runtimeVerification": "pending",
       "authDiscovery": "skills/hardware/firmware-mgr/references/auth-discovery.json",
       "sourceDiscovery": "skills/hardware/firmware-mgr/references/source-discovery.json",
-      "sourceDigest": "23cdc594554ec6900d99db30cd14aabb09e1e7a27df94027c89d24a95b0e39d2",
+      "sourceDigest": "e3eb115485bbd5ebbccc229a6d6978a8b9f2de2786ab2cd7cd10fb9feb3890e8",
       "domainCandidates": [
         "addx-firmware-cn.s3.cn-north-1.amazonaws.com.cn",
         "firmware-mgr-test.addx.live",
@@ -844,7 +955,7 @@
       "runtimeVerification": "pending",
       "authDiscovery": "skills/quality/mock-engine/references/auth-discovery.json",
       "sourceDiscovery": "skills/quality/mock-engine/references/source-discovery.json",
-      "sourceDigest": "83aec4b20c487c0d5a76b0609641902ba1aa4bd9d026c1b3524a7a3fe6971f32",
+      "sourceDigest": "ea5245724f06faf702a19d474bf5490ca351e02d2572bc7dd4acb446443caa8e",
       "domainCandidates": [
         "gitlab.addx.ai",
         "localhost"
@@ -860,7 +971,7 @@
       "verification": "source-verified",
       "runtimeVerification": "pending",
       "authDiscovery": "skills/infrastructure/gcp-cli/references/auth-discovery.json",
-      "sourceDigest": "a07846acf31035d638bde4feb17f798c164e93d7f64b0a4066b3f3ec0e75e1f7",
+      "sourceDigest": "eb2764d18106489e3141ec588641e3f3c7e1bc8cdb9ecd8dbb8a14ac859e42be",
       "domainCandidates": [
         "cloud.google.com",
         "dl.google.com",
@@ -878,7 +989,7 @@
       "verification": "source-verified",
       "runtimeVerification": "pending",
       "authDiscovery": "skills/infrastructure/azure-cli/references/auth-discovery.json",
-      "sourceDigest": "99c8976c9f2b4e39075cbf643aaaf56e56ea9bd44754eaf3b6568d0380f9180c",
+      "sourceDigest": "a6aaa14cd1a9be410f9100c9d89ef469f1347805de8f6bd1392c9523dee1bff7",
       "domainCandidates": [
         "aka.ms",
         "learn.microsoft.com",
@@ -896,7 +1007,7 @@
       "verification": "source-verified",
       "runtimeVerification": "pending",
       "authDiscovery": "skills/infrastructure/aliyun-cli/references/auth-discovery.json",
-      "sourceDigest": "0019f485ed7d91a7485acc5871458abf319d0772ef7f76f421ea1d6b11ff7c55",
+      "sourceDigest": "105ff2cae7a14ebbca7306144d52750dd817f3f7b98319b92547dcb22f6ebcbb",
       "domainCandidates": [
         "aliyuncli.alicdn.com",
         "github.com",
@@ -913,7 +1024,7 @@
       "verification": "source-verified",
       "runtimeVerification": "pending",
       "authDiscovery": "skills/infrastructure/oci-cli/references/auth-discovery.json",
-      "sourceDigest": "a8b90b8b11ac524ae49d87291d1e4d0f8b22c801e06a4f3c432878d4f3edaa3c",
+      "sourceDigest": "95ac1b5c91c85a330b60ba16e5ff501569daa888b2aad048c525c52fd163ddd8",
       "domainCandidates": [
         "docs.oracle.com",
         "raw.githubusercontent.com"
@@ -929,7 +1040,7 @@
       "verification": "source-verified",
       "runtimeVerification": "pending",
       "authDiscovery": "skills/infrastructure/tencent-cloud-cli/references/auth-discovery.json",
-      "sourceDigest": "97038414807782ea672f7a8846faff6e2466f56e7d010df64ebfb80be2d6f8fb",
+      "sourceDigest": "b2462364a0805ccd7f85fde575e35dcb9a7149574f5084eed65776596e0df444",
       "domainCandidates": [
         "github.com"
       ]
@@ -944,7 +1055,7 @@
       "verification": "source-verified",
       "runtimeVerification": "pending",
       "authDiscovery": "skills/infrastructure/ucloud-cli/references/auth-discovery.json",
-      "sourceDigest": "8e83f07ef2a66afc542f008beae967d118d01dc2bc9398f49719beee143cfe0f",
+      "sourceDigest": "d91c2fffd140398707599eb35d263819a81503930f5c95a6668171a267357dea",
       "domainCandidates": [
         "docs.ucloud.cn",
         "github.com",
@@ -965,7 +1076,7 @@
       "businessConsumers": [
         "stripe-product"
       ],
-      "sourceDigest": "0c543f166356af9b44ec32c09db22a0528faa8cf64c26905636a5c8a9aae06fa",
+      "sourceDigest": "bdb372ed4eafd5bce7484cd69ca82532427366c47a8025a6d7eca1615af21ce3",
       "domainCandidates": [
         "docs.stripe.com"
       ]
@@ -998,7 +1109,7 @@
       "strategy": "existing-owner-contract",
       "verification": "source-verified",
       "runtimeVerification": "pending",
-      "sourceDigest": "b2f2d91a8f78af153a2e7c91b9e0f2aea143c3d249ef7925d0e8cdaac52e158a",
+      "sourceDigest": "18797a3e06772fe2a9e1892f6426b60bac499fc3a9c88428984729bf0e62097c",
       "domainCandidates": [
         "customer-care-admin-staging.addx.live",
         "customer-care-admin.addx.live",
@@ -1019,7 +1130,7 @@
       "businessConsumers": [
         "engagement-h5-paywall-creation"
       ],
-      "sourceDigest": "622b4777b1184be376a767217ad728c8c1e210df30969e09fd0514fe37b132e4",
+      "sourceDigest": "420b4a5bf9f967538460afdbf90269e54fc299451adaee6d813ca2abbbbae873",
       "domainCandidates": [
         "engagement-admin-staging.addx.live",
         "engagement-admin.addx.live",
@@ -1040,7 +1151,7 @@
       "businessConsumers": [
         "buildbuddy-deploy"
       ],
-      "sourceDigest": "4709f6a6abcc2551c7cf5b3bdcef43d937665a98daa39055df1c79b199b26a03",
+      "sourceDigest": "5e5cbc0f7f7d34d3f966834a7fb1acff2c66ee3ec2af76181a1ebdcbc35b6ce8",
       "domainCandidates": [
         "buildbuddy-sg-ui.addx.live",
         "gitlab.addx.ai",
@@ -1061,7 +1172,7 @@
       "businessConsumers": [
         "credential-provider"
       ],
-      "sourceDigest": "cb5d538c0ccc4996e6bff596d462361d4be5531523d7f615c5c5fd443324fd66",
+      "sourceDigest": "dada35e35a8e9c5614e1ce1ebc8d9e2fe3a54243cf42ca138e9b0f2f6f948481",
       "domainCandidates": [
         "bitwarden.com",
         "github.com",
@@ -1083,10 +1194,14 @@
       "businessConsumers": [
         "rerun-hub-data"
       ],
-      "sourceDigest": "388e99e8220e21e045fa7238e0645ce25c7d8edf96677700317a226e07ee4965",
+      "sourceDigest": "9cf9498d29b38a06694988e7c4d29faf82364ece31148b79f00fc52cce4ec7f3",
       "domainCandidates": [
         "gitlab.addx.ai",
         "pages.addx.ai",
+        "rerun-hub-eu.addx.live",
+        "rerun-hub-staging-eu.addx.live",
+        "rerun-hub-staging-us.addx.live",
+        "rerun-hub-us.addx.live",
         "rerun.io"
       ]
     },
@@ -1104,7 +1219,7 @@
       "businessConsumers": [
         "worktime-filing"
       ],
-      "sourceDigest": "106e9f0026eafd1f47e154cd1481e37f35a10bf54deee265792526396ce92007",
+      "sourceDigest": "95c796f9996cfdc35297de2d09dd33b320d138e4e1dbef87bda6b890e7104975",
       "domainCandidates": [
         "127.0.0.1",
         "emp.addx.live",
@@ -1125,7 +1240,7 @@
       "businessConsumers": [
         "buzz-agent-setup"
       ],
-      "sourceDigest": "7bdea2a9052a2ff4ed21a6db714cf43116666ee8706e1567cc60dd2f4db34f3f",
+      "sourceDigest": "445716d02eab88a8d9568c73e87fa5cf2112a6492429be127dfb3db5199401e7",
       "domainCandidates": [
         "buzz-sg.addx.live",
         "gitlab.addx.ai"
@@ -1145,7 +1260,7 @@
       "businessConsumers": [
         "flink-job-development"
       ],
-      "sourceDigest": "a4384acca1ee722b5a1233ffcdbd3df09061b99416eab472083ce368c2e1d1ea",
+      "sourceDigest": "a509bfa81cae2e9245de23f0b7df93b3cc2ae939fd05d28a59c2d22da2ed775c",
       "domainCandidates": [
         "flink-",
         "flink-history-",
@@ -1169,7 +1284,7 @@
       "businessConsumers": [
         "api-synthetic-monitoring"
       ],
-      "sourceDigest": "45c2e90be9a73be1f87d4ed3ed022afa16025bd3300e5b668b6783f29078a879",
+      "sourceDigest": "6d3f97759653bb729f302ac816c2956604e22f0516b35b6638a64c09e9493ba6",
       "domainCandidates": [
         "developers.reportportal.io",
         "github.com",
@@ -1190,7 +1305,7 @@
       "strategy": "official-api-plus-deployment-source",
       "verification": "source-verified",
       "runtimeVerification": "pending",
-      "sourceDigest": "6b9ce6251419533624a45987923a2e42dfc57081df587609b10a2fc78290fca4",
+      "sourceDigest": "f6451ae7c3c74ecbb0dc8e27e890a7883a6880c1151abb36a7cc9c7e669c3059",
       "domainCandidates": [
         "github.com",
         "gitlab.addx.ai",
@@ -1208,7 +1323,7 @@
       "strategy": "official-api-plus-deployment-source",
       "verification": "source-verified",
       "runtimeVerification": "pending",
-      "sourceDigest": "6ada5ad2bbf04737b706158f1eba63c548aa4a85656f31a4f4ec215d884aa10d",
+      "sourceDigest": "39336f8fb268c014aba211b785362c8d58b497b22eb7d80e6660eefc7b7ecf90",
       "domainCandidates": [
         "gitlab.addx.ai",
         "go2docs.graylog.org",
@@ -1226,7 +1341,7 @@
       "strategy": "fork-source-plus-official-api",
       "verification": "source-verified",
       "runtimeVerification": "pending",
-      "sourceDigest": "f1c525e7c99ef1a0144ce26585cadcf3547feec38222023830e7a2b05bda6814",
+      "sourceDigest": "a338fcc139034cc9a161cc7629931ef99850cf401be6858b5a20a8ada0934296",
       "domainCandidates": [
         "ditto.addx.live",
         "docs.dittofeed.com",
@@ -1247,7 +1362,7 @@
       "businessConsumers": [
         "voc-analysis"
       ],
-      "sourceDigest": "e30acd5850a922a23af8a2dae1a37d07ce4bd6b2da56e5d547674aaac0343a3c",
+      "sourceDigest": "b532c93befb50375a214465b73673689f98a2772188589b027729907e3e5dfca",
       "domainCandidates": [
         "console.apify.com",
         "docs.apify.com",
@@ -1268,15 +1383,17 @@
       "verification": "source-verified",
       "runtimeVerification": "pending",
       "businessConsumers": [
-        "sre-agent"
+        "sre-agent",
+        "sre-oncall-handover"
       ],
-      "sourceDigest": "008906f6d21d183536ad4d1d99e88157b20f51cbec4195f755adfaf0a368cfff",
+      "sourceDigest": "35627e3f1a206d1158b23359b9d766aebd63159354f25af4763a16de796ec21e",
       "domainCandidates": [
         "addx-oncall.pagerduty.com",
         "docs.pagerduty.com",
         "github.com",
         "gitlab.addx.ai",
-        "mcp.pagerduty.com"
+        "mcp.pagerduty.com",
+        "support.pagerduty.com"
       ]
     },
     {
@@ -1312,7 +1429,7 @@
       "verification": "source-verified",
       "runtimeVerification": "pending",
       "businessConsumers": [],
-      "sourceDigest": "541223c47503e983c90ec5c11a96f797cf2c6cc913859f7665cdfcb0f426e439",
+      "sourceDigest": "37363ecfb7ed1130814de1ade2a594eb311046798f69cb5d565a716617bd8c6e",
       "domainCandidates": [
         "datahub-schema-search.addx.live",
         "gitlab.addx.ai"
@@ -1321,21 +1438,34 @@
     {
       "id": "argocd-fleet-scanner",
       "label": "Argo CD Fleet Scanner",
-      "owner": "argocd-fleet-scanner",
-      "reference": "skills/infrastructure/argocd-fleet-scanner/references/saas-access.md",
-      "accessProfile": "skills/infrastructure/argocd-fleet-scanner/references/auth-profile.json",
-      "authDiscovery": "skills/infrastructure/argocd-fleet-scanner/references/auth-discovery.json",
-      "sourceDiscovery": "skills/infrastructure/argocd-fleet-scanner/references/source-discovery.json",
+      "owner": "argocd-fleet-scan",
+      "reference": "skills/infrastructure/argocd-fleet-scan/references/saas-access.md",
+      "accessProfile": "skills/infrastructure/argocd-fleet-scan/references/auth-profile.json",
+      "authDiscovery": "skills/infrastructure/argocd-fleet-scan/references/auth-discovery.json",
+      "sourceDiscovery": "skills/infrastructure/argocd-fleet-scan/references/source-discovery.json",
       "strategy": "official-first-or-private-source-contract",
       "verification": "source-verified",
       "runtimeVerification": "pending",
-      "businessConsumers": [
-        "argocd-fleet-scan"
-      ],
-      "sourceDigest": "9b42e2e9855e3b1f1472f1f06f822314859f90ef0e87f2c72a84716ba8f1647d",
+      "businessConsumers": [],
+      "sourceDigest": "6ee01545c8421b9acf56aa9d8af8af31548924ea1a327f481559eefedcbe65cb",
       "domainCandidates": [
         "argocd-fleet.addx.live",
         "gitlab.addx.ai"
+      ]
+    },
+    {
+      "id": "resourcespace",
+      "label": "ResourceSpace DAM",
+      "owner": "resourcespace",
+      "reference": "skills/collaboration/resourcespace/references/saas-access.md",
+      "accessProfile": "skills/collaboration/resourcespace/references/auth-profile.json",
+      "strategy": "official-signed-api-plus-opencli",
+      "verification": "source-verified",
+      "runtimeVerification": "runtime-verified-local-poc",
+      "sourceDigest": "3f7b11bbbf9c6b05478d58d4521b0a783283d7f3768db0881fc6e94820579521",
+      "domainCandidates": [
+        "github.com",
+        "www.resourcespace.com"
       ]
     },
     {
@@ -1346,15 +1476,46 @@
       "strategy": "existing-native-or-api",
       "verification": "source-verified",
       "runtimeVerification": "pending",
-      "sourceDigest": "290cabc4597bbe588aec3f8e558eadab4b50cf5c6356caecaef9b2c1672932bf",
+      "sourceDigest": "5e1ea67e15a61a1e862f07a587bde3fbca4202baa38b2086e48b4c43d25c3233",
       "domainCandidates": [
         "a4x-paas.feishu.cn",
         "gitlab.addx.ai",
         "release-orchestrator.addx.live"
       ]
+    },
+    {
+      "id": "agent-identity",
+      "label": "Agent身份管理平台",
+      "owner": "agent-identity",
+      "reference": "skills/security/agent-identity/references/saas-access.md",
+      "accessProfile": "skills/security/agent-identity/references/auth-profile.json",
+      "strategy": "native-cli-owner-session",
+      "verification": "fixture-verified",
+      "runtimeVerification": "partial",
+      "businessConsumers": [
+        "buzz-agent-setup"
+      ],
+      "sourceDigest": "1cda3be41407f81c4bbb34f95d22e73c17b01f7ce8d677a095dbaf63c7a62d35",
+      "domainCandidates": [
+        "agent-identity.addx.live",
+        "gitlab.addx.ai"
+      ]
     }
   ],
   "unclassifiedReferences": [
+    {
+      "skill": "agent-capability-delivery",
+      "reference": "skills/agent-harness/agent-capability-delivery/SKILL.md",
+      "domainCandidates": [
+        "gitlab.addx.ai"
+      ],
+      "disposition": "needs-platform-triage",
+      "domainClassifications": {
+        "gitlab.addx.ai": [
+          "source-or-reference"
+        ]
+      }
+    },
     {
       "skill": "clawplex-remote-auth",
       "reference": "skills/agent-harness/clawplex-remote-auth/SKILL.md",
@@ -1448,19 +1609,6 @@
       }
     },
     {
-      "skill": "feishu-remote-login",
-      "reference": "skills/agent-harness/feishu-remote-login/SKILL.md",
-      "domainCandidates": [
-        "localhost"
-      ],
-      "disposition": "needs-platform-triage",
-      "domainClassifications": {
-        "localhost": [
-          "local-or-cluster-address"
-        ]
-      }
-    },
-    {
       "skill": "platform-onboarding",
       "reference": "skills/agent-harness/platform-onboarding/SKILL.md",
       "domainCandidates": [
@@ -1470,6 +1618,19 @@
       "domainClassifications": {
         "github.com": [
           "source-or-reference"
+        ]
+      }
+    },
+    {
+      "skill": "service-channel-setup",
+      "reference": "skills/agent-harness/service-channel-setup/SKILL.md",
+      "domainCandidates": [
+        "open.feishu.cn"
+      ],
+      "disposition": "needs-platform-triage",
+      "domainClassifications": {
+        "open.feishu.cn": [
+          "untriaged-external-reference"
         ]
       }
     },
@@ -1520,6 +1681,7 @@
       "reference": "skills/agent-harness/web-access/SKILL.md",
       "domainCandidates": [
         "127.0.0.1",
+        "localhost",
         "us-analytics-management.theunismart.com"
       ],
       "disposition": "needs-platform-triage",
@@ -1527,8 +1689,88 @@
         "127.0.0.1": [
           "local-or-cluster-address"
         ],
+        "localhost": [
+          "local-or-cluster-address"
+        ],
         "us-analytics-management.theunismart.com": [
           "instance-candidate-needs-owner-verification"
+        ]
+      }
+    },
+    {
+      "skill": "budget-entry",
+      "reference": "skills/business-operations/budget-entry/SKILL.md",
+      "domainCandidates": [
+        "a4x-paas.feishu.cn"
+      ],
+      "disposition": "needs-platform-triage",
+      "domainClassifications": {
+        "a4x-paas.feishu.cn": [
+          "untriaged-external-reference"
+        ]
+      }
+    },
+    {
+      "skill": "marketing-cms",
+      "reference": "skills/business-operations/marketing-cms/SKILL.md",
+      "domainCandidates": [
+        "marketing-cms-pre-us.addx.live",
+        "marketing-cms-staging-us.addx.live",
+        "payloadcms.com"
+      ],
+      "disposition": "needs-platform-triage",
+      "domainClassifications": {
+        "marketing-cms-pre-us.addx.live": [
+          "instance-candidate-needs-owner-verification"
+        ],
+        "marketing-cms-staging-us.addx.live": [
+          "instance-candidate-needs-owner-verification"
+        ],
+        "payloadcms.com": [
+          "untriaged-external-reference"
+        ]
+      }
+    },
+    {
+      "skill": "scom",
+      "reference": "skills/business-operations/scom/SKILL.md",
+      "domainCandidates": [
+        "gitlab.addx.ai"
+      ],
+      "disposition": "needs-platform-triage",
+      "domainClassifications": {
+        "gitlab.addx.ai": [
+          "source-or-reference"
+        ]
+      }
+    },
+    {
+      "skill": "scom-connect",
+      "reference": "skills/business-operations/scom-connect/SKILL.md",
+      "domainCandidates": [
+        "emp.addx.live",
+        "gitlab.addx.ai"
+      ],
+      "disposition": "needs-platform-triage",
+      "domainClassifications": {
+        "emp.addx.live": [
+          "instance-candidate-needs-owner-verification"
+        ],
+        "gitlab.addx.ai": [
+          "source-or-reference"
+        ]
+      }
+    },
+    {
+      "skill": "delivery-progress-analysis",
+      "reference": "skills/collaboration/delivery-progress-analysis/SKILL.md",
+      "domainCandidates": [
+        "gitlab.addx.ai"
+      ],
+      "disposition": "needs-platform-triage",
+      "domainClassifications": {
+        "gitlab.addx.ai": [
+          "source-or-reference"
         ]
       }
     },
@@ -1542,6 +1784,23 @@
       "domainClassifications": {
         "www.example.com": [
           "placeholder"
+        ]
+      }
+    },
+    {
+      "skill": "feishu-safe-messaging",
+      "reference": "skills/collaboration/feishu-safe-messaging/SKILL.md",
+      "domainCandidates": [
+        "gitlab.example.com",
+        "open.feishu.cn"
+      ],
+      "disposition": "needs-platform-triage",
+      "domainClassifications": {
+        "gitlab.example.com": [
+          "placeholder"
+        ],
+        "open.feishu.cn": [
+          "untriaged-external-reference"
         ]
       }
     },
@@ -1575,16 +1834,39 @@
       }
     },
     {
-      "skill": "gitlab-issue-sop",
-      "reference": "skills/collaboration/gitlab-issue-sop/SKILL.md",
+      "skill": "gitlab-buzz-agent",
+      "reference": "skills/collaboration/gitlab-buzz-agent/SKILL.md",
       "domainCandidates": [
-        "example.feishu.cn",
-        "gitlab.addx.ai",
-        "gitlab.com",
-        "us-analytics-management.theunismart.com"
+        "buzz-sg.addx.live",
+        "gitlab.addx.ai"
       ],
       "disposition": "needs-platform-triage",
       "domainClassifications": {
+        "buzz-sg.addx.live": [
+          "instance-candidate-needs-owner-verification"
+        ],
+        "gitlab.addx.ai": [
+          "source-or-reference"
+        ]
+      }
+    },
+    {
+      "skill": "gitlab-issue-sop",
+      "reference": "skills/collaboration/gitlab-issue-sop/SKILL.md",
+      "domainCandidates": [
+        "docs.gitlab.com",
+        "example.feishu.cn",
+        "gitlab.addx.ai",
+        "gitlab.com",
+        "opengitops.dev",
+        "us-analytics-management.theunismart.com",
+        "xp123.com"
+      ],
+      "disposition": "needs-platform-triage",
+      "domainClassifications": {
+        "docs.gitlab.com": [
+          "official-reference-candidate"
+        ],
         "example.feishu.cn": [
           "placeholder"
         ],
@@ -1594,8 +1876,14 @@
         "gitlab.com": [
           "source-or-reference"
         ],
+        "opengitops.dev": [
+          "untriaged-external-reference"
+        ],
         "us-analytics-management.theunismart.com": [
           "instance-candidate-needs-owner-verification"
+        ],
+        "xp123.com": [
+          "untriaged-external-reference"
         ]
       }
     },
@@ -1613,6 +1901,36 @@
       }
     },
     {
+      "skill": "humanizer-zh",
+      "reference": "skills/collaboration/humanizer-zh/SKILL.md",
+      "domainCandidates": [
+        "en.wikipedia.org",
+        "github.com"
+      ],
+      "disposition": "needs-platform-triage",
+      "domainClassifications": {
+        "en.wikipedia.org": [
+          "untriaged-external-reference"
+        ],
+        "github.com": [
+          "source-or-reference"
+        ]
+      }
+    },
+    {
+      "skill": "meeting-issue-notes",
+      "reference": "skills/collaboration/meeting-issue-notes/SKILL.md",
+      "domainCandidates": [
+        "example.feishu.cn"
+      ],
+      "disposition": "needs-platform-triage",
+      "domainClassifications": {
+        "example.feishu.cn": [
+          "placeholder"
+        ]
+      }
+    },
+    {
       "skill": "mylibrary",
       "reference": "skills/collaboration/mylibrary/SKILL.md",
       "domainCandidates": [
@@ -1621,6 +1939,31 @@
       "disposition": "needs-platform-triage",
       "domainClassifications": {
         "pages.addx.ai": [
+          "source-or-reference"
+        ]
+      }
+    },
+    {
+      "skill": "openproject",
+      "reference": "skills/collaboration/openproject/SKILL.md",
+      "domainCandidates": [
+        "127.0.0.1",
+        "192.168.20.24",
+        "applink.feishu.cn",
+        "gitlab.addx.ai"
+      ],
+      "disposition": "needs-platform-triage",
+      "domainClassifications": {
+        "127.0.0.1": [
+          "local-or-cluster-address"
+        ],
+        "192.168.20.24": [
+          "untriaged-external-reference"
+        ],
+        "applink.feishu.cn": [
+          "untriaged-external-reference"
+        ],
+        "gitlab.addx.ai": [
           "source-or-reference"
         ]
       }
@@ -1806,6 +2149,77 @@
       }
     },
     {
+      "skill": "rerun-hub-roundtrip",
+      "reference": "skills/data/rerun-hub-roundtrip/SKILL.md",
+      "domainCandidates": [
+        "api-staging-us.addx.live",
+        "gitlab.addx.ai",
+        "micro-app-platform-us.addx.live",
+        "qa-tools-staging.addx.live"
+      ],
+      "disposition": "needs-platform-triage",
+      "domainClassifications": {
+        "api-staging-us.addx.live": [
+          "instance-candidate-needs-owner-verification"
+        ],
+        "gitlab.addx.ai": [
+          "source-or-reference"
+        ],
+        "micro-app-platform-us.addx.live": [
+          "instance-candidate-needs-owner-verification"
+        ],
+        "qa-tools-staging.addx.live": [
+          "instance-candidate-needs-owner-verification"
+        ]
+      }
+    },
+    {
+      "skill": "tracking-query",
+      "reference": "skills/data/tracking-query/SKILL.md",
+      "domainCandidates": [
+        "superset.apache.org"
+      ],
+      "disposition": "needs-platform-triage",
+      "domainClassifications": {
+        "superset.apache.org": [
+          "untriaged-external-reference"
+        ]
+      }
+    },
+    {
+      "skill": "a4x-service-deployment-sop",
+      "reference": "skills/delivery/a4x-service-deployment-sop/SKILL.md",
+      "domainCandidates": [
+        "apisix.apache.org",
+        "argo-cd.readthedocs.io",
+        "developer.hashicorp.com",
+        "external-secrets.io",
+        "gitlab.addx.ai",
+        "kubernetes.io"
+      ],
+      "disposition": "needs-platform-triage",
+      "domainClassifications": {
+        "apisix.apache.org": [
+          "untriaged-external-reference"
+        ],
+        "argo-cd.readthedocs.io": [
+          "untriaged-external-reference"
+        ],
+        "developer.hashicorp.com": [
+          "official-reference-candidate"
+        ],
+        "external-secrets.io": [
+          "untriaged-external-reference"
+        ],
+        "gitlab.addx.ai": [
+          "source-or-reference"
+        ],
+        "kubernetes.io": [
+          "untriaged-external-reference"
+        ]
+      }
+    },
+    {
       "skill": "argocd-deploy",
       "reference": "skills/delivery/argocd-deploy/SKILL.md",
       "domainCandidates": [
@@ -1839,40 +2253,80 @@
       }
     },
     {
+      "skill": "bazel-remote-exec",
+      "reference": "skills/delivery/bazel-remote-exec/SKILL.md",
+      "domainCandidates": [
+        "argo-cd.readthedocs.io",
+        "bazel.build",
+        "github.com",
+        "keda.sh"
+      ],
+      "disposition": "needs-platform-triage",
+      "domainClassifications": {
+        "argo-cd.readthedocs.io": [
+          "untriaged-external-reference"
+        ],
+        "bazel.build": [
+          "untriaged-external-reference"
+        ],
+        "github.com": [
+          "source-or-reference"
+        ],
+        "keda.sh": [
+          "untriaged-external-reference"
+        ]
+      }
+    },
+    {
+      "skill": "ci-evidence",
+      "reference": "skills/delivery/ci-evidence/SKILL.md",
+      "domainCandidates": [
+        "docs.gitlab.com",
+        "gitlab.addx.ai"
+      ],
+      "disposition": "needs-platform-triage",
+      "domainClassifications": {
+        "docs.gitlab.com": [
+          "official-reference-candidate"
+        ],
+        "gitlab.addx.ai": [
+          "source-or-reference"
+        ]
+      }
+    },
+    {
       "skill": "cicd-developer",
       "reference": "skills/delivery/cicd-developer/SKILL.md",
       "domainCandidates": [
-        "127.0.0.1",
         "argo-cd.readthedocs.io",
         "argocd-image-updater.readthedocs.io",
         "argoproj.github.io",
+        "casdoor-cn-tech-service.addx.live",
+        "checkip.amazonaws.com",
         "cloud.tencent.com",
-        "entitlement-service.tdd-demo",
         "github.com",
         "gitlab.addx.ai",
-        "grafana-us.addx.live",
+        "gs001-encryption-dispatch-cn.addx.live",
         "harbor-02231-cn-staging-pub.addx.live",
         "kubernetes.default.svc",
         "logs-eu-staging.addx.live",
         "logs-us-staging.addx.live",
         "oidc.eks.",
+        "smart-multimedia.staging-us.svc.cluster.local",
+        "smm-naturehood-linode-us-staging.addx.live",
         "vault-",
-        "vault-active.vault.svc",
         "vault-cn-internal.addx.live",
+        "vault-cn-internal.builder.addx.live",
         "vault-cn.addx.live",
-        "vault-cn.builder.addx.live",
         "vault-eu-internal.addx.live",
+        "vault-eu.addx.live",
         "vault-eu.builder.addx.live",
         "vault-us-internal-new.addx.live",
-        "vault-us.builder.addx.live",
-        "victoria-metrics-cn-tech-service-tke.addx.live",
-        "vm-alert-cn-tech-service-tke.addx.live"
+        "vault-us-new.addx.live",
+        "vault-us.builder.addx.live"
       ],
       "disposition": "needs-platform-triage",
       "domainClassifications": {
-        "127.0.0.1": [
-          "local-or-cluster-address"
-        ],
         "argo-cd.readthedocs.io": [
           "untriaged-external-reference"
         ],
@@ -1882,10 +2336,13 @@
         "argoproj.github.io": [
           "untriaged-external-reference"
         ],
-        "cloud.tencent.com": [
+        "casdoor-cn-tech-service.addx.live": [
+          "instance-candidate-needs-owner-verification"
+        ],
+        "checkip.amazonaws.com": [
           "untriaged-external-reference"
         ],
-        "entitlement-service.tdd-demo": [
+        "cloud.tencent.com": [
           "untriaged-external-reference"
         ],
         "github.com": [
@@ -1894,7 +2351,7 @@
         "gitlab.addx.ai": [
           "source-or-reference"
         ],
-        "grafana-us.addx.live": [
+        "gs001-encryption-dispatch-cn.addx.live": [
           "instance-candidate-needs-owner-verification"
         ],
         "harbor-02231-cn-staging-pub.addx.live": [
@@ -1912,22 +2369,28 @@
         "oidc.eks.": [
           "untriaged-external-reference"
         ],
+        "smart-multimedia.staging-us.svc.cluster.local": [
+          "untriaged-external-reference"
+        ],
+        "smm-naturehood-linode-us-staging.addx.live": [
+          "instance-candidate-needs-owner-verification"
+        ],
         "vault-": [
           "untriaged-external-reference"
         ],
-        "vault-active.vault.svc": [
-          "local-or-cluster-address"
-        ],
         "vault-cn-internal.addx.live": [
+          "instance-candidate-needs-owner-verification"
+        ],
+        "vault-cn-internal.builder.addx.live": [
           "instance-candidate-needs-owner-verification"
         ],
         "vault-cn.addx.live": [
           "instance-candidate-needs-owner-verification"
         ],
-        "vault-cn.builder.addx.live": [
+        "vault-eu-internal.addx.live": [
           "instance-candidate-needs-owner-verification"
         ],
-        "vault-eu-internal.addx.live": [
+        "vault-eu.addx.live": [
           "instance-candidate-needs-owner-verification"
         ],
         "vault-eu.builder.addx.live": [
@@ -1936,13 +2399,10 @@
         "vault-us-internal-new.addx.live": [
           "instance-candidate-needs-owner-verification"
         ],
+        "vault-us-new.addx.live": [
+          "instance-candidate-needs-owner-verification"
+        ],
         "vault-us.builder.addx.live": [
-          "instance-candidate-needs-owner-verification"
-        ],
-        "victoria-metrics-cn-tech-service-tke.addx.live": [
-          "instance-candidate-needs-owner-verification"
-        ],
-        "vm-alert-cn-tech-service-tke.addx.live": [
           "instance-candidate-needs-owner-verification"
         ]
       }
@@ -2002,19 +2462,28 @@
       }
     },
     {
+      "skill": "devops",
+      "reference": "skills/delivery/devops/SKILL.md",
+      "domainCandidates": [
+        "gitlab.addx.ai"
+      ],
+      "disposition": "needs-platform-triage",
+      "domainClassifications": {
+        "gitlab.addx.ai": [
+          "source-or-reference"
+        ]
+      }
+    },
+    {
       "skill": "gitlab-ci",
       "reference": "skills/delivery/gitlab-ci/SKILL.md",
       "domainCandidates": [
-        "docs.gitlab.com",
-        "gitlab-ci-token"
+        "docs.gitlab.com"
       ],
       "disposition": "needs-platform-triage",
       "domainClassifications": {
         "docs.gitlab.com": [
           "official-reference-candidate"
-        ],
-        "gitlab-ci-token": [
-          "untriaged-external-reference"
         ]
       }
     },
@@ -2066,6 +2535,40 @@
       }
     },
     {
+      "skill": "iot-service-release",
+      "reference": "skills/delivery/iot-service-release/SKILL.md",
+      "domainCandidates": [
+        "gitlab.addx.ai"
+      ],
+      "disposition": "needs-platform-triage",
+      "domainClassifications": {
+        "gitlab.addx.ai": [
+          "source-or-reference"
+        ]
+      }
+    },
+    {
+      "skill": "xxl-job-scheduling",
+      "reference": "skills/delivery/xxl-job-scheduling/SKILL.md",
+      "domainCandidates": [
+        "github.com",
+        "gitlab.addx.ai",
+        "xxl-job-admin.addx.live"
+      ],
+      "disposition": "needs-platform-triage",
+      "domainClassifications": {
+        "github.com": [
+          "source-or-reference"
+        ],
+        "gitlab.addx.ai": [
+          "source-or-reference"
+        ],
+        "xxl-job-admin.addx.live": [
+          "instance-candidate-needs-owner-verification"
+        ]
+      }
+    },
+    {
       "skill": "applepay-tester",
       "reference": "skills/development/applepay-tester/SKILL.md",
       "domainCandidates": [
@@ -2103,6 +2606,31 @@
           "source-or-reference"
         ],
         "www.archunit.org": [
+          "untriaged-external-reference"
+        ]
+      }
+    },
+    {
+      "skill": "authentik-app-onboarding",
+      "reference": "skills/development/authentik-app-onboarding/SKILL.md",
+      "domainCandidates": [
+        "docs.goauthentik.io",
+        "github.com",
+        "openid.net",
+        "www.rfc-editor.org"
+      ],
+      "disposition": "needs-platform-triage",
+      "domainClassifications": {
+        "docs.goauthentik.io": [
+          "official-reference-candidate"
+        ],
+        "github.com": [
+          "source-or-reference"
+        ],
+        "openid.net": [
+          "untriaged-external-reference"
+        ],
+        "www.rfc-editor.org": [
           "untriaged-external-reference"
         ]
       }
@@ -2166,6 +2694,44 @@
       }
     },
     {
+      "skill": "feishu-bot-private-alerts",
+      "reference": "skills/development/feishu-bot-private-alerts/SKILL.md",
+      "domainCandidates": [
+        "gitlab.addx.ai",
+        "open.feishu.cn"
+      ],
+      "disposition": "needs-platform-triage",
+      "domainClassifications": {
+        "gitlab.addx.ai": [
+          "source-or-reference"
+        ],
+        "open.feishu.cn": [
+          "untriaged-external-reference"
+        ]
+      }
+    },
+    {
+      "skill": "internal-app-uiux",
+      "reference": "skills/development/internal-app-uiux/SKILL.md",
+      "domainCandidates": [
+        "linear.app",
+        "static.linear.app",
+        "www.radix-ui.com"
+      ],
+      "disposition": "needs-platform-triage",
+      "domainClassifications": {
+        "linear.app": [
+          "untriaged-external-reference"
+        ],
+        "static.linear.app": [
+          "untriaged-external-reference"
+        ],
+        "www.radix-ui.com": [
+          "untriaged-external-reference"
+        ]
+      }
+    },
+    {
       "skill": "ios-dev-setup",
       "reference": "skills/development/ios-dev-setup/SKILL.md",
       "domainCandidates": [
@@ -2209,6 +2775,23 @@
         ],
         "localhost": [
           "local-or-cluster-address"
+        ]
+      }
+    },
+    {
+      "skill": "message-center",
+      "reference": "skills/development/message-center/SKILL.md",
+      "domainCandidates": [
+        "api-",
+        "gitlab.addx.ai"
+      ],
+      "disposition": "needs-platform-triage",
+      "domainClassifications": {
+        "api-": [
+          "untriaged-external-reference"
+        ],
+        "gitlab.addx.ai": [
+          "source-or-reference"
         ]
       }
     },
@@ -2382,23 +2965,28 @@
       }
     },
     {
-      "skill": "device-cloud-host-usage",
-      "reference": "skills/hardware/device-cloud-host-usage/SKILL.md",
+      "skill": "electronics-directory",
+      "reference": "skills/hardware/electronics-directory/SKILL.md",
       "domainCandidates": [
-        "device-cloud.builder.addx.live",
-        "gitlab.addx.ai",
-        "nexus-sg.addx.live"
+        "gitlab.addx.ai"
       ],
       "disposition": "needs-platform-triage",
       "domainClassifications": {
-        "device-cloud.builder.addx.live": [
-          "instance-candidate-needs-owner-verification"
-        ],
         "gitlab.addx.ai": [
           "source-or-reference"
-        ],
-        "nexus-sg.addx.live": [
-          "instance-candidate-needs-owner-verification"
+        ]
+      }
+    },
+    {
+      "skill": "embed-artifact-build-publish",
+      "reference": "skills/hardware/embed-artifact-build-publish/SKILL.md",
+      "domainCandidates": [
+        "gitlab.addx.ai"
+      ],
+      "disposition": "needs-platform-triage",
+      "domainClassifications": {
+        "gitlab.addx.ai": [
+          "source-or-reference"
         ]
       }
     },
@@ -2463,6 +3051,31 @@
       }
     },
     {
+      "skill": "plm",
+      "reference": "skills/hardware/plm/SKILL.md",
+      "domainCandidates": [
+        "ims.example.com",
+        "imu.example.com",
+        "iot-model-api-staging.addx.live",
+        "iot-model-staging.addx.live"
+      ],
+      "disposition": "needs-platform-triage",
+      "domainClassifications": {
+        "ims.example.com": [
+          "placeholder"
+        ],
+        "imu.example.com": [
+          "placeholder"
+        ],
+        "iot-model-api-staging.addx.live": [
+          "instance-candidate-needs-owner-verification"
+        ],
+        "iot-model-staging.addx.live": [
+          "instance-candidate-needs-owner-verification"
+        ]
+      }
+    },
+    {
       "skill": "trackman-shot-export",
       "reference": "skills/hardware/trackman-shot-export/SKILL.md",
       "domainCandidates": [
@@ -2484,11 +3097,101 @@
       }
     },
     {
+      "skill": "ax-sandbox",
+      "reference": "skills/infrastructure/ax-sandbox/SKILL.md",
+      "domainCandidates": [
+        "authentik.addx.live",
+        "ax-sandbox.addx.live",
+        "buzz-sg.addx.live"
+      ],
+      "disposition": "needs-platform-triage",
+      "domainClassifications": {
+        "authentik.addx.live": [
+          "instance-candidate-needs-owner-verification"
+        ],
+        "ax-sandbox.addx.live": [
+          "instance-candidate-needs-owner-verification"
+        ],
+        "buzz-sg.addx.live": [
+          "instance-candidate-needs-owner-verification"
+        ]
+      }
+    },
+    {
+      "skill": "cloud-cost-optimization",
+      "reference": "skills/infrastructure/cloud-cost-optimization/SKILL.md",
+      "domainCandidates": [
+        "superset-us.addx.live"
+      ],
+      "disposition": "needs-platform-triage",
+      "domainClassifications": {
+        "superset-us.addx.live": [
+          "instance-candidate-needs-owner-verification"
+        ]
+      }
+    },
+    {
+      "skill": "cmdb",
+      "reference": "skills/infrastructure/cmdb/SKILL.md",
+      "domainCandidates": [
+        "127.0.0.1",
+        "cmdb.addx.live",
+        "cmdb.prod-cmdb.svc"
+      ],
+      "disposition": "needs-platform-triage",
+      "domainClassifications": {
+        "127.0.0.1": [
+          "local-or-cluster-address"
+        ],
+        "cmdb.addx.live": [
+          "instance-candidate-needs-owner-verification"
+        ],
+        "cmdb.prod-cmdb.svc": [
+          "local-or-cluster-address"
+        ]
+      }
+    },
+    {
+      "skill": "coder",
+      "reference": "skills/infrastructure/coder/SKILL.md",
+      "domainCandidates": [
+        "coder-workspace.addx.live",
+        "coder.com",
+        "github.com"
+      ],
+      "disposition": "needs-platform-triage",
+      "domainClassifications": {
+        "coder-workspace.addx.live": [
+          "instance-candidate-needs-owner-verification"
+        ],
+        "coder.com": [
+          "untriaged-external-reference"
+        ],
+        "github.com": [
+          "source-or-reference"
+        ]
+      }
+    },
+    {
+      "skill": "coder-admin",
+      "reference": "skills/infrastructure/coder-admin/SKILL.md",
+      "domainCandidates": [
+        "api.ipify.org"
+      ],
+      "disposition": "needs-platform-triage",
+      "domainClassifications": {
+        "api.ipify.org": [
+          "untriaged-external-reference"
+        ]
+      }
+    },
+    {
       "skill": "k8s-ops",
       "reference": "skills/infrastructure/k8s-ops/SKILL.md",
       "domainCandidates": [
         "argocd-cn-tech-service-tke.addx.live",
-        "casdoor-cn-tech-service-tke.addx.live",
+        "argocd-cn-tech-service.addx.live",
+        "casdoor-cn-tech-service.addx.live",
         "cloud.tencent.com",
         "gitlab.addx.ai",
         "vault-active.vault.svc",
@@ -2503,7 +3206,10 @@
         "argocd-cn-tech-service-tke.addx.live": [
           "instance-candidate-needs-owner-verification"
         ],
-        "casdoor-cn-tech-service-tke.addx.live": [
+        "argocd-cn-tech-service.addx.live": [
+          "instance-candidate-needs-owner-verification"
+        ],
+        "casdoor-cn-tech-service.addx.live": [
           "instance-candidate-needs-owner-verification"
         ],
         "cloud.tencent.com": [
@@ -2536,12 +3242,16 @@
       "skill": "ops-guardrails",
       "reference": "skills/infrastructure/ops-guardrails/SKILL.md",
       "domainCandidates": [
-        "127.0.0.1"
+        "127.0.0.1",
+        "checkip.amazonaws.com"
       ],
       "disposition": "needs-platform-triage",
       "domainClassifications": {
         "127.0.0.1": [
           "local-or-cluster-address"
+        ],
+        "checkip.amazonaws.com": [
+          "untriaged-external-reference"
         ]
       }
     },
@@ -2587,19 +3297,6 @@
           "instance-candidate-needs-owner-verification"
         ],
         "www.w3.org": [
-          "untriaged-external-reference"
-        ]
-      }
-    },
-    {
-      "skill": "grafana-dashboard-alert-update",
-      "reference": "skills/observability/grafana-dashboard-alert-update/SKILL.md",
-      "domainCandidates": [
-        "grafana.com"
-      ],
-      "disposition": "needs-platform-triage",
-      "domainClassifications": {
-        "grafana.com": [
           "untriaged-external-reference"
         ]
       }
@@ -2659,15 +3356,32 @@
       }
     },
     {
+      "skill": "prom-grafana-dev",
+      "reference": "skills/observability/prom-grafana-dev/SKILL.md",
+      "domainCandidates": [
+        "gitlab.addx.ai"
+      ],
+      "disposition": "needs-platform-triage",
+      "domainClassifications": {
+        "gitlab.addx.ai": [
+          "source-or-reference"
+        ]
+      }
+    },
+    {
       "skill": "sentry-onboarding",
       "reference": "skills/observability/sentry-onboarding/SKILL.md",
       "domainCandidates": [
+        "gitlab.addx.ai",
         "sentry-cn.addx.live",
         "sentry-eu.addx.live",
         "sentry-us.addx.live"
       ],
       "disposition": "needs-platform-triage",
       "domainClassifications": {
+        "gitlab.addx.ai": [
+          "source-or-reference"
+        ],
         "sentry-cn.addx.live": [
           "instance-candidate-needs-owner-verification"
         ],
@@ -2708,6 +3422,8 @@
         "audience-workflow-api-staging-us.addx.live",
         "datahub-schema-search.addx.live",
         "form.typeform.com",
+        "gitlab.addx.ai",
+        "micro-app-platform-us.addx.live",
         "www.typeform.com"
       ],
       "disposition": "needs-platform-triage",
@@ -2724,6 +3440,12 @@
         "form.typeform.com": [
           "untriaged-external-reference"
         ],
+        "gitlab.addx.ai": [
+          "source-or-reference"
+        ],
+        "micro-app-platform-us.addx.live": [
+          "instance-candidate-needs-owner-verification"
+        ],
         "www.typeform.com": [
           "untriaged-external-reference"
         ]
@@ -2733,11 +3455,36 @@
       "skill": "operations-console-design",
       "reference": "skills/product/operations-console-design/SKILL.md",
       "domainCandidates": [
-        "admin.engagement.internal"
+        "admin.engagement.internal",
+        "github.com",
+        "impeccable.style",
+        "linear.app"
       ],
       "disposition": "needs-platform-triage",
       "domainClassifications": {
         "admin.engagement.internal": [
+          "untriaged-external-reference"
+        ],
+        "github.com": [
+          "source-or-reference"
+        ],
+        "impeccable.style": [
+          "untriaged-external-reference"
+        ],
+        "linear.app": [
+          "untriaged-external-reference"
+        ]
+      }
+    },
+    {
+      "skill": "patent-search",
+      "reference": "skills/product/patent-search/SKILL.md",
+      "domainCandidates": [
+        "patents.google.com"
+      ],
+      "disposition": "needs-platform-triage",
+      "domainClassifications": {
+        "patents.google.com": [
           "untriaged-external-reference"
         ]
       }
@@ -2864,6 +3611,36 @@
       }
     },
     {
+      "skill": "engagement-touchpoint-paywall-e2e",
+      "reference": "skills/quality/engagement-touchpoint-paywall-e2e/SKILL.md",
+      "domainCandidates": [
+        "gitlab.addx.ai",
+        "qa-tools-staging.addx.live"
+      ],
+      "disposition": "needs-platform-triage",
+      "domainClassifications": {
+        "gitlab.addx.ai": [
+          "source-or-reference"
+        ],
+        "qa-tools-staging.addx.live": [
+          "instance-candidate-needs-owner-verification"
+        ]
+      }
+    },
+    {
+      "skill": "hardware-testing",
+      "reference": "skills/quality/hardware-testing/SKILL.md",
+      "domainCandidates": [
+        "gitlab.addx.ai"
+      ],
+      "disposition": "needs-platform-triage",
+      "domainClassifications": {
+        "gitlab.addx.ai": [
+          "source-or-reference"
+        ]
+      }
+    },
+    {
       "skill": "opencode-review-inject",
       "reference": "skills/quality/opencode-review-inject/SKILL.md",
       "domainCandidates": [
@@ -2887,13 +3664,13 @@
         "superset.addx.live",
         "thanos-cn.addx.live",
         "thanos-prod-eu.addx.live",
-        "thanos-prod-us.addx.live",
         "troubleshooting-eu.addx.live",
         "troubleshooting-staging-eu.addx.live",
         "troubleshooting-staging-us.addx.live",
         "troubleshooting-us.addx.live",
         "victoria-metrics-cn-tech-service-tke.addx.live",
         "victoria-metrics-cn.addx.live",
+        "victoria-metrics-us-prod.addx.live",
         "vm-alert-cn-tech-service-tke.addx.live"
       ],
       "disposition": "needs-platform-triage",
@@ -2919,9 +3696,6 @@
         "thanos-prod-eu.addx.live": [
           "instance-candidate-needs-owner-verification"
         ],
-        "thanos-prod-us.addx.live": [
-          "instance-candidate-needs-owner-verification"
-        ],
         "troubleshooting-eu.addx.live": [
           "instance-candidate-needs-owner-verification"
         ],
@@ -2938,6 +3712,9 @@
           "instance-candidate-needs-owner-verification"
         ],
         "victoria-metrics-cn.addx.live": [
+          "instance-candidate-needs-owner-verification"
+        ],
+        "victoria-metrics-us-prod.addx.live": [
           "instance-candidate-needs-owner-verification"
         ],
         "vm-alert-cn-tech-service-tke.addx.live": [
@@ -2991,6 +3768,31 @@
       }
     },
     {
+      "skill": "test-failure-triage",
+      "reference": "skills/quality/test-failure-triage/SKILL.md",
+      "domainCandidates": [
+        "127.0.0.1",
+        "device-cloud-server.builder.addx.live",
+        "gitlab.addx.ai",
+        "reportportal.builder.addx.live"
+      ],
+      "disposition": "needs-platform-triage",
+      "domainClassifications": {
+        "127.0.0.1": [
+          "local-or-cluster-address"
+        ],
+        "device-cloud-server.builder.addx.live": [
+          "instance-candidate-needs-owner-verification"
+        ],
+        "gitlab.addx.ai": [
+          "source-or-reference"
+        ],
+        "reportportal.builder.addx.live": [
+          "instance-candidate-needs-owner-verification"
+        ]
+      }
+    },
+    {
       "skill": "testing-strategy",
       "reference": "skills/quality/testing-strategy/SKILL.md",
       "domainCandidates": [
@@ -3004,6 +3806,23 @@
         ],
         "a4x-paas.feishu.cn": [
           "untriaged-external-reference"
+        ]
+      }
+    },
+    {
+      "skill": "authentik-saas-cli",
+      "reference": "skills/security/authentik-saas-cli/SKILL.md",
+      "domainCandidates": [
+        "gitlab.addx.ai",
+        "nexus-sg.addx.live"
+      ],
+      "disposition": "needs-platform-triage",
+      "domainClassifications": {
+        "gitlab.addx.ai": [
+          "source-or-reference"
+        ],
+        "nexus-sg.addx.live": [
+          "instance-candidate-needs-owner-verification"
         ]
       }
     },
@@ -3097,6 +3916,19 @@
       }
     },
     {
+      "skill": "ldap-password-change",
+      "reference": "skills/security/ldap-password-change/SKILL.md",
+      "domainCandidates": [
+        "authentik.addx.live"
+      ],
+      "disposition": "needs-platform-triage",
+      "domainClassifications": {
+        "authentik.addx.live": [
+          "instance-candidate-needs-owner-verification"
+        ]
+      }
+    },
+    {
       "skill": "local-security-check",
       "reference": "skills/security/local-security-check/SKILL.md",
       "domainCandidates": [
@@ -3144,6 +3976,7 @@
       "domainCandidates": [
         "applink.feishu.cn",
         "arxiv.org",
+        "gitlab.addx.ai",
         "owasp.org"
       ],
       "disposition": "needs-platform-triage",
@@ -3153,6 +3986,9 @@
         ],
         "arxiv.org": [
           "untriaged-external-reference"
+        ],
+        "gitlab.addx.ai": [
+          "source-or-reference"
         ],
         "owasp.org": [
           "untriaged-external-reference"

@@ -90,6 +90,10 @@ partial 或摘要冲突保持 unknown，不从 diff、文件存在或作者说�
 读取 source-context.json 和 read_review_source 结果。本仓 scope complete 不等于子仓内容 complete；
 每份证据独立绑定 project/commit/blob 与读取范围，unknown 与 truncated 不作为缺失或完整性证明。
 
+独立协商 `gitlab-fixed-source/v1` 时，固定 root 依赖发现及已知 GitLab 项目/commit 读取按
+[GitLab 固定源码契约](gitlab-fixed-source.md)处理。该能力不替代本仓 scope 证明；缺失型 finding
+仍须具备完整 scope 和固定 head 的正向/ABSENT 证据。
+
 
 固定 StreamPark 外仓依赖仅在独立协商 `gitops-owner-fixed-context/v1` 后，按
 [固定 owner 取证契约](gitops-owner-context.md) 核对1146/!2810到419的两固定提交、

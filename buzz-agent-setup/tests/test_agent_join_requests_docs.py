@@ -58,7 +58,7 @@ class WhoMayAddAnAgentTest(unittest.TestCase):
                 self.assertIn(needle, section)
 
     def test_the_condition_table_no_longer_says_only_the_owner_adds_the_bot(self) -> None:
-        table = _section(_read(RUNTIME), "## 3. Agent 可被 @ 的三个条件", "CLI 创建的 Agent 不会自动发 30177")
+        table = _section(_read(RUNTIME), "## 3. Agent 的频道识别和运行策略", "### 谁能把 agent 拉进频道")
         self.assertIn("该频道的 owner/admin", table)
         self.assertIn("`channel_add_policy`", table)
         self.assertNotIn("| owner 用上述 `BUZZ_CLI` 执行 `channels add-member", table)

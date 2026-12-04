@@ -1,26 +1,12 @@
 # 连接、token、网络
 
-正本：https://pages.addx.ai/infra/ai-data-platform/site/docs/hub.html#environments（与本文冲突时以它为准）。
+实例、Console 登录、申请及口令流程见 [Hub 接入与认证](../../../hardware/rerun-hub/references/saas-access.md)。
 
-## 环境
+## 连接和取数权限
 
-各环境的实际地址只维护在正本的环境表里（上面的链接），这里不抄一份，免得过期。取法：
-
-- SDK 用 gRPC 地址：`export RERUN_HUB_URL=rerun+http://<host>:51234`
-- 控制台和 `/hub/v1` 用 HTTP 地址：`export RERUN_HUB_HTTP=http://<host>:8877`（同一主机）
-
-2026-09-27 的状态：办公网预览可用（演示数据，可能随时重灌）；staging 只有集群内地址，集群外连不上；prod 未上线。
-
-集群外的对外入口还没定（infra/ai-data-platform#39，Ops Todo H7）。在那之前，日常取数用办公网预览。
-
-## token
-
-- 权限按 hub → project → dataset 三层。角色：`viewer`（读、分享）、`analyst`（再加原始包下载）、`producer`（写入）、`owner`（全部，包括建数据集）。取数用 `viewer` 就够了。
-- **个人口令**：在 Hub 控制台登录后，顶栏切到要用的 project，在「我的口令」签发。口令只对当前 project 有效，也不会超出你自己的权限。
-- **没有权限**：找这个 project 的 owner，在控制台「成员」里给你授予角色。没有「申请访问」流程（ADR-0004）。还不能登录控制台的环境（tokens 模式），向 Hub 维护人（jchen）要，说明环境、project、用途和期限。
-- 拿到后执行 `export RERUN_HUB_TOKEN=...`。先 `curl -H "Authorization: Bearer $RERUN_HUB_TOKEN" <http>/hub/v1/me`，看自己在哪些 project 有什么能力。
-- 泄露或不用了：`POST /hub/v1/tokens/{jti}:revoke`，或找维护人吊销。
-- 训练的 dataloader 另外要 `export REDAP_TOKEN="$RERUN_HUB_TOKEN"`（worker 自建客户端时只认这个变量）。
+- SDK 使用环境表的 gRPC 地址 `RERUN_HUB_URL`；Console 和 `/hub/v1` 使用同区域的 `RERUN_HUB_HTTP`。Staging、生产 US/EU 从办公网/VPN 访问，且四区均强制使用 `rerun+https://`（本地预览保留 `rerun+http://`）。
+- 取数申请最小的 `viewer` 权限，并按 Console 指引签发目标项目的 Notebook 只读口令。将口令由宿主私有注入为 `RERUN_HUB_TOKEN`。使用同区域 `GET /hub/v1/me` 核对身份，再用 SDK probe 核对可见数据集及兼容性。注意 `GET /hub/v1/datasets` 与可见列表按权限过滤返回空结果而非 `403`，与明确鉴权/权限拒绝（`401`/`403`）及单资源 `404` 区分排查。
+- 训练的 dataloader 另需 `export REDAP_TOKEN="$RERUN_HUB_TOKEN"`，供 worker 自建客户端。
 
 ## 网络
 

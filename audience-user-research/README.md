@@ -1,7 +1,7 @@
 # User Research Skill
 
-此安装包同步自 canonical [`lli/user-research-skill` main `cfa63481`](https://gitlab.addx.ai/lli/user-research-skill/-/commit/cfa634819672701a9eb58e42781d95a4e707dc57)。
-精确来源见 [semantic owner](contracts/semantic-owner.json)；共享仓只调整发布名称、安装路径和格式。
+此安装包同步自 canonical [`lli/user-research-skill` revision `33b2dbf9`](https://gitlab.addx.ai/lli/user-research-skill/-/commit/33b2dbf9d6d2aee4110c3db1fa029d4bb1867467)。
+精确来源见 [semantic owner](contracts/semantic-owner.json)；共享发布适配及飞书导航见仓库 `docs/requirements/589/plan.md`。
 
 这是一个可独立安装的 **Skill + Audience Personal API 客户端**。冷启动 Agent 使用完整仓库、
 Python 3.9+ 和安全注入的 Project Personal key，从 self-context 发现 Project，并按公开契约执行。
@@ -10,10 +10,10 @@ Python 3.9+ 和安全注入的 Project Personal key，从 self-context 发现 Pr
 
 ```text
 Idea → 可选 VOC → Research → Typeform → 圈人 → 物化个性化链接
-→ 可选 Brevo 同步 → 未发送 Campaign Draft
+→ 可选 Mailchimp 同步 → 未发送 Campaign Draft
 ```
 
-Typeform 和 Brevo 凭据、NocoDB 记录、仓库物化与异步 Sensor 都由 Platform 管理。
+Typeform 和 Mailchimp 凭据、NocoDB 记录、仓库物化与异步 Sensor 都由 Platform 管理。
 Agent 不直连三方服务，也不维护本地流程状态机。问卷可以单独使用；未入仓 Project 可以走通用问卷，
 其答卷保留为 unmatched。结果读取与 CSV 下载独立于 Campaign Draft。
 
@@ -69,7 +69,7 @@ python3 -m compileall -q src tests scripts
 通用问卷分支、无盲重试和 no-send 边界。实时 staging TDD 使用一次性小客群和未发送 Draft；
 测试限制只放在 selection 输入，不写入运行时代码。已有获批 selection 大于本轮邀请人数时，可用
 `python3 scripts/tdd_user_research_journey.py full-no-voc --sample-size 1` 运行冷启动驱动脚本；
-脚本将实际物化人数限制在 1–5 人，以抽样人数核验物化、链接与 Brevo 同步；获批 selection 可以更大。
+脚本将实际物化人数限制在 1–5 人，以抽样人数核验物化、链接与 capability 公布的 Mailchimp 同步；获批 selection 可以更大。
 省略参数时仅接受不超过 5 人的 selection，并按其全量物化。这个上限只属于 TDD 驱动脚本。
 
 ## 契约
@@ -81,3 +81,27 @@ python3 -m compileall -q src tests scripts
 
 线上能力以已部署 API 的 self-context、readiness、capabilities 和实际响应为准。仓库内契约或本地测试通过
 不等于某个环境已经部署。该链路止于 Campaign Draft；不提供 send、schedule 或审批动作。
+
+## Finite invitation profile
+
+`full` remains the default inventory. Use `USER_RESEARCH_TOOL_PROFILE=mailchimp-invitation`
+or `python scripts/api.py --profile mailchimp-invitation capabilities` for the
+finite 20-operation recruitment flow. CLI parsing and the client both reject
+excluded operations before transport; Project grants and exact evidence remain
+mandatory. This adds no API/token authority and no send/schedule capability.
+
+`contracts/tool-profiles.json` records exact method/path/operationId, allowed and
+required query keys, empty fixed-query defaults and the four published prompt
+file hashes. Generate/check with `python scripts/update_tool_profiles.py [--check]`.
+Import only a fixed reviewed revision proven merged into canonical main, then apply
+the documented engineering publication adapters. Verify the published bytes against
+this package's manifest; the pinned source and projection manifest prove provenance.
+The host must also validate its real API and actual registered operation set.
+Unsupported form publication/editing, Idea summaries, VOC, rename and exports
+are not advertised by this profile; default full remains available separately.
+
+Historical Audience exclusions are supported by the full and mailchimp-invitation profiles when the host registers discovery and the deployed API supports the feature contract. See [the exclusion workflow](references/platform-api.md#historical-audience-exclusions); bundled producer feature bytes are not deployment evidence.
+
+共享发布名称为 `audience-user-research`；有限邀请 profile 的提示文件为
+`profiles/mailchimp-invitation/PROFILE.md`，避免重复注册为另一份 Skill。
+loader、manifest 和测试采用此文件名；full 默认清单和有限 20 项操作不变。

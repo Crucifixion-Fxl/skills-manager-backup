@@ -24,10 +24,15 @@
 
 - [`app-ui-a11y-testability-review.md`](app-ui-a11y-testability-review.md)：当 diff 涉及 app UI 源文件（iOS `*.swift` / Android `layout*.xml`·`*.kt` / Flutter `*.dart`）时触发的双轴增量检查。**可测试性轴（T）硬卡**：交互控件缺稳定测试标识（`accessibilityIdentifier`/`testTag`/`Key`），T1 高置信进红线。**无障碍轴（A）阶段一试跑**（全 ⚠️ 不阻断）：缺可读名、装饰未排除、字号不可缩放、热区过小、输入缺标签；阶段二把 A1/A5 高置信升 🔴。查标注存在性而非质量，读整份文件消跨行误报，区分 `accessibilityIdentifier`(测试) ≠ `accessibilityLabel`(朗读)。
 
+## 权限与隐私文案审查
+
+- [`permission-privacy-copy-review.md`](permission-privacy-copy-review.md)：diff 涉及权限声明或申请、权限/隐私/同意文案、同意默认值、数据采集上传或位置/PII 日志时触发。五个维度：P-A 必要性与最小化、P-B 文案准确性（覆盖全部用途、全部语种）、P-C 歧义与默认值（同意默认不勾选、无暗黑模式）、P-D 与隐私政策和仓库规则一致（位置按 R15）、P-E 日志与存储。未披露的数据使用、数据共享类同意默认勾选为红线；用途错配 P1；死声明 P2。
+
 ## PRD → observability → 埋点
 
 - [`issue-mr-alignment-review.md`](issue-mr-alignment-review.md)：`[ISSUE-ALIGN]`。用绑定 Issue 的描述和最近人工评论逐条对照 MR，找出未实现、超范围和矛盾。日历、跳过条件和证据规则写在该文件。
 - [`prd-observability-tracking-review.md`](prd-observability-tracking-review.md)：`[PRD-OBS-TRACK]`。从 MR 关联 issue 的 PRD 核对 observability 是否覆盖本次交付的功能，再核对埋点调用点。日历、跳过条件和证据规则写在该文件。
+- [`release-feature-tracking-review.md`](release-feature-tracking-review.md)：`[RELEASE-TRACK]`。feature MR 合入 `master`、`release/*` 或作为生产线的 `main` 时，核对关键链路调用点、测试环境验证证据和测试环境看板。级别与看板切换日期写在 `code-review-policy.yaml` 的 `rules.release_feature_tracking`；本地可用 `scripts/release_tracking_gate.py` 判定。
 
 ## L3 staging / release 分阶段门禁
 
@@ -56,10 +61,21 @@
 - [`a4x-deployment-review-routing.md`](a4x-deployment-review-routing.md)：命中 A4x 部署文件范围时路由 `cicd-developer` 专项审查。
 - [`firmware-security-routing.md`](firmware-security-routing.md)：产品固件或相关启动、打包、安全接口变更时路由固件安全基线审查。
 - [`bounded-review-execution.md`](bounded-review-execution.md)：仅可信 CI 明确注入 `CODE_REVIEW_BOUNDED_EXECUTION=true` 时启用；否则不得读取或调用该扩展。
+- [`deadline-review-verdict.md`](deadline-review-verdict.md)：仅可信 CI 在有界执行、phased execution、CI assessment、deadline flag 与双 capability 协商齐备，且进入截止后的 synthesis 阶段时启用；仅覆盖该路径的 partial conditional verdict。
+- [`deterministic-review-verdict.md`](deterministic-review-verdict.md)：本地与 CI 全阶段共同遵循的 confirmed-only 红线与固定事实阻断政策；可信 CI 协商 `deterministic-review-verdict/v1` 后可输出 partial conditional，并验证结构化阻断证明字段。
 
 ## CI Job 依赖安装声明
 
 - [`ci-job-setup.md`](ci-job-setup.md)：固定 root GitLab CI 文件中单 Job / 单 Python dependency 的脱敏静态安装声明；anchors、merge、default、extends 的支持边界和负向结论限制见契约。
+
+## 固定项目源码审计事实
+
+- [`project-source-audit.md`](project-source-audit.md)：仅 project 1296 两条固定审计文档的受限事实投影；必须独立协商，不返回原文，也不证明调用链语义或测试执行。
+
+## GitLab 固定源码与依赖发现
+
+- [`gitlab-fixed-source.md`](gitlab-fixed-source.md)：独立协商后先发现固定 root 依赖，再读取显式 GitLab 项目与完整 commit SHA；严格区分 `verified-dependency` 与辅助/未验证来源。
+- [`source-literal-projection.md`](source-literal-projection.md)：仅在原文固定源码请求因 keyword/UI 歧义触发 `SENSITIVE_CONTENT` 时，经独立协商显式请求静态脱敏投影。
 
 ## 变更获取方式详解
 

@@ -82,3 +82,9 @@ AI：核对 issue、收件人和已有协作授权 → 登记并建立评论基�
 
 协作者私聊：“好了，直接上线吧。” → 接收器不采集该私聊。
 协作者在 issue 评论：“好了，直接上线吧。” → 记录为协作上下文；上线仍按主人授权判断。
+
+## 平台服务协作
+
+- 规划入口 `internal-apps` / `@internal-apps-desk`，专业分流 `agent`。待正式绑定及验收。
+
+按[平台服务转交流程](../../agent-harness/service-channel-setup/references/service-handoff.md)核对成员并由 AI 在已绑定的 Buzz Channel 提问或提需求。需要平台方动手时，交给已登记的本机 Buzz Agent，结果回原话题。

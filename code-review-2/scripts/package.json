@@ -1,0 +1,15 @@
+{
+  "name": "@addx/code-review-result-contract-build",
+  "private": true,
+  "scripts": {
+    "build:review-result-contract": "node build_review_result_artifacts.cjs contract",
+    "build:review-result-renderer": "node build_review_result_artifacts.cjs renderer",
+    "build:review-result-artifacts": "npm run build:review-result-contract && npm run build:review-result-renderer",
+    "check:review-result-bundles": "node check_review_result_bundles.cjs",
+    "test:review-result-parity": "node test_review_result_contract_parity.cjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.11",
+    "zod": "4.6.7"
+  }
+}

@@ -180,3 +180,10 @@ AI：Phase 0 检查环境（已就绪）→ 创建 fix/grafana-dashboard-naming 
 → 直接修改 grafana/SKILL.md 中的命名规则 → validate.py 通过
 → git commit + push → 创建 MR → 返回链接
 ```
+
+## 平台服务协作
+
+- Buzz **skill** · `@skill-desk`。Skill 缺口、缺陷和文档反馈，查重及建单。
+- 规划入口 `internal-apps` / `@internal-apps-desk`，专业分流 `agent`。待正式绑定及验收。
+
+按[平台服务转交流程](../service-channel-setup/references/service-handoff.md)核对成员并由 AI 在已绑定的 Buzz Channel 提问或提需求。需要平台方动手时，交给已登记的本机 Buzz Agent，结果回原话题。

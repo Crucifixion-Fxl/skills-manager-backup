@@ -115,7 +115,8 @@ spec:
           configMap:
             name: buildbuddy-config
         - name: data
-          emptyDir: {}  # Pod restart clears cache; consider PVC for persistence
+          persistentVolumeClaim:
+            claimName: buildbuddy-data  # overlay pvc.yaml defines size/storageClass; cache survives Pod restart
 ```
 
 ## base/service.yaml

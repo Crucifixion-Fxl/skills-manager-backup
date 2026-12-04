@@ -17,9 +17,9 @@ LOCK_PATH = ROOT / "contracts" / "source.json"
 OPENAPI_LOCK_PATH = "contracts/audience-sync-v2.openapi.json"
 PROJECT_UPSTREAM = {
     "repository": "services/audiences",
-    "revision": "d40108fe69eb5eeaa6879ca4e9aee7f513aa6e2e",
+    "revision": "eaf033dfb8e0e89e606dfe48cdbcb68df4e2630a",
     "path": "audience-workflow/api/project-control-plane.openapi.json",
-    "sha256": "7ea8ccad8e98135279e2979d6fe5b2c4ad0021be126053a87fc287d11e69d675",
+    "sha256": "9d194ccbefb319081e68e6a917407d04b046dcd7db0734b40e7888868dffe14c",
 }
 OPENAPI_UPSTREAM = {
     "repository": "services/audiences",
@@ -37,6 +37,9 @@ OPENAPI_BUNDLE = {
     ],
 }
 DECLARED_FILES = (
+    "docs/requirements/92/plan.md",
+    "tests/test_project_relationship_paths.py",
+    "docs/requirements/1/mailchimp-duplicate-readback.md",
     "docs/plans/2026-09-14-profile-user-aggregates.md",
     "tests/test_project_aggregates.py",
     "docs/plans/2026-09-11-business-results-and-installed-client.md",
@@ -115,7 +118,7 @@ def expected_lock() -> dict[str, object]:
     owner = json.loads((ROOT / "contracts/semantic-owner.json").read_text(encoding="utf-8"))
     if (
         not isinstance(owner, dict)
-        or set(owner) != {"repository", "origin", "availability"}
+        or set(owner) != {"repository", "origin", "availability", "revision"}
         or any(not isinstance(value, str) or not value.strip() for value in owner.values())
     ):
         raise ValueError("invalid_semantic_owner")

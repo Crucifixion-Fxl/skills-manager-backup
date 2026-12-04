@@ -42,6 +42,12 @@ description: 在 gitlab.addx.ai 仓库创建和管理 GitLab Merge Request，驱
 
 ---
 
+## 电子目录条件入口
+
+候选提交包含 `.electronics-layout.json` 且本次涉及电子设计/交付时，使用受信 [electronics-directory](../../hardware/electronics-directory/SKILL.md) 的工具和匹配规则，在 push、创建/更新 MR 前对固定候选 commit 执行适用目录检查，发布资料另执行 `release-check`。记录候选 SHA、规则版本/摘要、profile、结果及问题路径；rebase 或修复改变候选 SHA 后重新核验。无配置旧电子项目先记录盘点/接入缺口，纯软件项目不调用电子入口。
+
+目录结果交给 code-review 的电子调度和对应专项；不复制路径规则，不执行待审仓库提供的替代工具，不将工作区结果冒充 MR 证据。目录检查不替代 canonical Issue 在线核验、既有 code-review、存储、parity、CI、审批与回读门禁；混合项目保留软件检查。此入口要求不表示远端 CI 已启用，线上状态按实际回读证据记录。
+
 ## 执行流程
 
 ### Step 1：检查前置条件
@@ -131,13 +137,19 @@ candidate/release target
 
 MR 描述建议包含与变更相关的文档链接（User Story / 设计文档），方便 reviewer 理解上下文。**优先使用 GitLab blob 链接**，指向仓库内的文档文件。
 
+#### 本地埋点 TDD（提交前自动执行）
+
+创建或更新 MR 前，从 diff 判断新增或修改了哪些上报。复用仓库现有测试，核对新增事件和受影响的历史事件。已有本次结果时直接复用。如果没有现成的测试或报告，在 MR 说明实际行为待确认，照常提交。
+
+项目启用了中央埋点评论，或用户要求提供证据时，用 [tracking-lifecycle 生成 Markdown](../../observability/tracking-lifecycle/references/local-tdd.md#本地-mr-证据)。把生成文件中的「本地埋点验证」全文写入 MR 描述，保留首尾两行标记。新建 MR 在创建时一并提交描述，更新已有 MR 在 push 前替换旧段落。缺少本次结果时移除旧段落，说明实际行为待确认。Markdown 文件留在本机。平台收数、staging 入仓和平台发布分别验收。
+
 #### 2a：查找或创建文档
 
 检查仓库中是否已有相关文档：
 
 ```bash
-# 查找可能相关的文档
-ls docs/plans/ docs/04-user-stories/ 2>/dev/null
+# 查找可能相关的文档（docs/plans/ 只用于查存量）
+ls docs/requirements/ docs/design/ docs/04-user-stories/ docs/plans/ 2>/dev/null
 ```
 
 如果没有相关文档，为本次 MR 创建一个：
@@ -151,7 +163,7 @@ ls docs/plans/ docs/04-user-stories/ 2>/dev/null
 #### 2b：提交并推送文档
 
 ```bash
-git add docs/plans/<doc-file>.md
+git add docs/requirements/<iid>/plan.md   # 或上面选定的 docs/design/、docs/04-user-stories/ 路径
 git commit -m "docs: add <feature> design document"
 ```
 
@@ -234,7 +246,7 @@ verified SHA。放行条件：code-review 结论是「通过」（≥8.0），�
 
 ### Step 3：推送分支
 
-确认 Step 2.85 与（适用时）Step 2.87 对当前候选仍有效，再执行 push；Step 2.9 修复产生的新提交必须重新核验。
+确认 Step 2.85 与（适用时）Step 2.87 对当前候选仍有效，再执行 push；Step 2.9 修复产生的新提交必须重新核验。已有 MR 的埋点验证段落按 Step 2 在 push 前更新。
 
 ```bash
 git push -u origin <branch-name>
@@ -252,6 +264,8 @@ git push -u origin <branch-name>
 没有技术方案时记录 `design_link=NOT_APPLICABLE`。不得为了过门禁创建无内容文档。
 
 ### Step 4：创建或更新 MR
+
+新建 MR 时将 Step 2 生成的本地埋点验证 Markdown（如有）写进描述。已有 MR 若随后更新描述，保留 Step 3 推送前已更新的验证段落。
 
 直接从已有远端分支创建/更新 MR 时也执行 Step 2.85 与（适用时）Step 2.87，绑定 MR 实际 source/target SHA；不以“分支已推送”代替检查。修改已有 MR 的 target 前，先对新目标运行 Step 2.87。
 
@@ -297,7 +311,7 @@ glab mr create \
 <基于所有 commit 的变更总结，2-3 条>
 
 ## 相关文档
-- User Story 文档：https://gitlab.addx.ai/<group>/<project>/-/blob/<branch>/docs/plans/<doc>.md
+- User Story / 计划文档：https://gitlab.addx.ai/<group>/<project>/-/blob/<branch>/<上面 2a 选定的文档路径>
 - Tech Design 文档：<如有则填，否则删除此行>
 
 ## 关联 Issue
@@ -465,7 +479,7 @@ Agent(
 
 #### 5c：调度 Supervisor liveness loop
 
-用 `ScheduleWakeup` 每 600 秒醒一次。醒来时派一个前台 Supervisor（liveness mode，见 reference 第 3 节）观察 MR 状态、更新 state 文件。三次无变化告警。
+用 `ScheduleWakeup` 每 600 秒醒一次。醒来时派一个前台 Supervisor（liveness mode，见 reference 第 3 节）观察 MR 状态、更新 state 文件。三次无变化告警。运行时没有 `ScheduleWakeup` 或后台 `Agent`（如 Codex、Buzz 常驻 Agent）时改走前台路径：父会话自己按 Driver 模板逐轮执行，每轮间隔 ≥ 30 秒查询 pipeline、`detailed_merge_status` 与 discussion，并用 `scripts/drive_state.py event` 记录；单轮无法继续等待时保存 state、回报当前 snapshot 与下一步，不声称仍在后台监控。
 
 ```
 ScheduleWakeup(

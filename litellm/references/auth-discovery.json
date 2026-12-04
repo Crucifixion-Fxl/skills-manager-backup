@@ -2,7 +2,12 @@
   "schemaVersion": 1,
   "tool": "litellm",
   "owner": "litellm",
-  "instances": [],
+  "instances": [
+    "https://litellm-cend-staging-us.addx.live",
+    "https://litellm-cend-staging-eu.addx.live",
+    "https://litellm-cend-prod-us.addx.live",
+    "https://litellm-cend-prod-eu.addx.live"
+  ],
   "nativeRoute": "LiteLLM service Virtual Key through Vault/ExternalSecret; management UI Casdoor SSO",
   "loginFlow": {
     "reuseFirst": true,
@@ -21,10 +26,22 @@
       "kind": "owner-contract",
       "path": "../../../development/litellm-cend-integration/SKILL.md",
       "status": "contract-recorded"
+    },
+    {
+      "kind": "repository",
+      "repository": "https://gitlab.addx.ai/DEV/litellm",
+      "researchCommit": "3db5004c6c9c3f388e3f466045179459d8f10fd5",
+      "paths": [
+        "k8s/overlays/staging-us/kustomization.yaml",
+        "k8s/overlays/prod-us/kustomization.yaml",
+        "k8s/overlays/prod-eu/kustomization.yaml",
+        "k8s/overlays/*/ingress*.yaml"
+      ],
+      "status": "source-verified"
     }
   ],
   "versionPolicy": {
-    "researchCommit": null,
+    "researchCommit": "3db5004c6c9c3f388e3f466045179459d8f10fd5",
     "deployedCommit": null,
     "deploymentMatch": "unknown",
     "refreshTriggers": [
@@ -35,7 +52,7 @@
     "rule": "Candidate source and published contracts do not establish deployed compatibility. Verify the target instance version and read-only supported capabilities before enabling an adapter."
   },
   "verification": {
-    "source": "owner-contract-only",
+    "source": "source-verified",
     "fixture": "not-run-in-this-discovery",
     "runtime": "not-attempted",
     "scope": "Read-only documentation/repository discovery; no login, token issuance, credential inspection or business API execution."

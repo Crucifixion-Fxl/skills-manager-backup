@@ -223,3 +223,9 @@ curl -s -X POST -H "Authorization: Bearer $GROWTHBOOK_API_KEY" -H "Content-Type:
   "https://us-ab-management-api.addx.live/api/v1/experiments/exp_xxx" \
   -d '{"phases":[{"name":"Main","dateStarted":"2026-01-01T00:00:00.000Z","coverage":1,"condition":"{\"country\":\"US\"}","variationWeights":[0.5,0.5]}]}'
 ```
+
+## 平台服务协作
+
+- 规划入口 `vas` / `@vas-desk`，专业分流 `experiment`。待正式绑定及验收。
+
+按[平台服务转交流程](../../agent-harness/service-channel-setup/references/service-handoff.md)核对成员并由 AI 在已绑定的 Buzz Channel 提问或提需求。需要平台方动手时，交给已登记的本机 Buzz Agent，结果回原话题。

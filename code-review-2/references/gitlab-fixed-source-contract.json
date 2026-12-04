@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "capability": "gitlab-fixed-source/v1",
+  "tool": "read_review_source",
+  "flag": "CODE_REVIEW_GITLAB_FIXED_SOURCE_ENABLED",
+  "operations": [
+    "gitlab-file",
+    "gitlab-tree",
+    "gitlab-search",
+    "gitlab-discover"
+  ]
+}

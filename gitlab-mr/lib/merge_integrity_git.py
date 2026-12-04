@@ -1,4 +1,4 @@
-"""check_merge_integrity 的 Git 访问层：顶层运行、NUL 分隔、按 tree 批量读取 blob。"""
+"""check_merge_integrity 的 Git 访问层：顶层运行、NUL 分隔、保留 tree 条目身份。"""
 
 
 from __future__ import annotations
@@ -8,9 +8,17 @@ import re
 import subprocess
 import sys
 from functools import lru_cache
+from dataclasses import dataclass
 
 class GitError(RuntimeError):
     pass
+
+
+@dataclass(frozen=True)
+class TreeEntry:
+    mode: str
+    object_type: str
+    oid: str
 
 
 _ROOT: str | None = None
@@ -53,19 +61,23 @@ def changed(a: str, b: str) -> set[str]:
 
 
 @lru_cache(maxsize=256)
-def tree_index(ref: str) -> dict[str, str]:
-    """path -> object id for every blob/link in ref's tree (one subprocess per ref)."""
-    out: dict[str, str] = {}
+def tree_index(ref: str) -> dict[str, TreeEntry]:
+    """path -> full identity, including gitlinks whose commits belong to another repository."""
+    out: dict[str, TreeEntry] = {}
     for entry in git_bytes("ls-tree", "-r", "-z", "--full-tree", ref)[1].split(b"\0"):
         if not entry:
             continue
         meta, _, path = entry.partition(b"\t")
-        out[_decode(path)] = _decode(meta.split()[2])
+        mode, object_type, oid = (_decode(value) for value in meta.split())
+        expected = {"100644": "blob", "100755": "blob", "120000": "blob", "160000": "commit"}
+        if expected.get(mode) != object_type:
+            raise GitError(f"unsupported tree entry in {ref}: {_decode(path)} ({mode} {object_type})")
+        out[_decode(path)] = TreeEntry(mode, object_type, oid)
     return out
 
 
-def blob(ref: str, path: str) -> str:
-    return tree_index(ref).get(path, "-")
+def tree_entry(ref: str, path: str) -> TreeEntry | None:
+    return tree_index(ref).get(path)
 
 
 def rev(ref: str) -> str:
@@ -100,11 +112,16 @@ def simulate(ours: str, theirs: str) -> tuple[str, set[str]]:
 
 
 @lru_cache(maxsize=4096)
-def content_lines(oid: str) -> tuple[bytes, ...] | None:
-    """Lines of a blob; None for a missing path or binary content (compare by object id instead)."""
-    if oid == "-":
+def content_lines(entry: TreeEntry | None) -> tuple[bytes, ...] | None:
+    """Read blobs only; absent paths, gitlinks and binary data have no text lines.
+
+    A gitlink is an atomic reference, not a missing blob. Blob read failures still propagate.
+    """
+    if entry is None or (entry.mode, entry.object_type) == ("160000", "commit"):
         return None
-    data = git_bytes("cat-file", "blob", oid)[1]
+    if entry.object_type != "blob":
+        raise GitError(f"unsupported tree entry: {entry.mode} {entry.object_type} {entry.oid}")
+    data = git_bytes("cat-file", "blob", entry.oid)[1]
     return None if b"\0" in data else tuple(data.splitlines())
 
 

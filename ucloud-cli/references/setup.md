@@ -113,5 +113,5 @@ complete -C $(which ucloud) ucloud
 | `authentication failed` | PublicKey/PrivateKey 错误 | 重新配置：`ucloud init` 或 `ucloud config update` |
 | `project not found` | ProjectID 错误或无权限 | `ucloud project list` 确认可用项目 |
 | `region not found` | 区域代码错误 | `ucloud region` 查看可用区域 |
-| `you are not authorized` | 子账号权限不足 | 联系主账号管理员授权 |
+| `you are not authorized` | 子账号权限不足 | 先看 cmdb 等只读路径能否代替；确实需要授权时不要自行扩权，按 [ops-escalation](../../../delivery/cicd-developer/references/ops-escalation.md) 提给运维（Ops Todo + 轮转名单），写明 account、principal、action、resource、reason |
 | `network timeout` | API 端点不可达 | 检查网络或指定 `--base-url` |

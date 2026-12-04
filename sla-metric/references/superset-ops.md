@@ -1,5 +1,7 @@
 # Superset 指标图表操作参考
 
+Superset 认证复用其 owner：已有旧凭据保留；无旧凭据时由 AI 使用统一 CLI 原 Cookie、CSRF 及原 API。不要把用户名密码列为 CLI 的前提；数据权限、审批和查询范围保持原规则。
+
 ## 概述
 
 SLA 指标的数据来源是 Superset 图表。本文档说明如何通过 Superset MCP 工具完成指标图表的查询、创建和验证。

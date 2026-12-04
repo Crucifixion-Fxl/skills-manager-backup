@@ -8,6 +8,7 @@ import unittest
 from email.message import Message
 from pathlib import Path
 from unittest.mock import patch
+from urllib.error import HTTPError
 
 from user_research import AudienceClient, AudienceClientConfig, Operation, SafeApiError
 from user_research.client import (
@@ -27,6 +28,7 @@ CONTEXT = {
     "allowed_actions": sorted(
         {
             "audience_sync.capabilities.read",
+            "audience_sync.materialization.read",
             "campaign.review.start",
             "forms.create",
             "idea.read",
@@ -42,6 +44,384 @@ CONTEXT = {
 
 
 class ClientTests(unittest.TestCase):
+    def test_full_profile_configures_root_and_reads_same_study_from_child(self) -> None:
+        root = "research_" + "a" * 26
+        child = "research_" + "b" * 26
+        body = {"last_batch_expires_on": "2027-01-15"}
+        status = {
+            "study_research_id": root,
+            "algorithm": "research-holdout-v1",
+            "control_basis_points": 500,
+            "protection": "active",
+            "close_available": False,
+            **body,
+        }
+        configure = Operation("personal_research_configure_holdout")
+        get = Operation("personal_research_get_holdout")
+        client = self.client()
+        client._verified_context = CONTEXT
+        with patch.object(
+            client._opener,
+            "open",
+            side_effect=[
+                io.BytesIO(json.dumps(value).encode())
+                for value in (status, status, {**status, "study_research_id": child})
+            ],
+        ) as opened:
+            self.assertEqual(client.call(configure, path={"research_id": root}, body=body), status)
+            self.assertEqual(client.call(get, path={"research_id": child}), status)
+            with self.assertRaisesRegex(SafeApiError, "invalid_response_schema"):
+                client.call(configure, path={"research_id": root}, body=body)
+            write, read, _ = (call.args[0] for call in opened.call_args_list)
+            self.assertEqual(write.get_method(), "POST")
+            self.assertEqual(json.loads(write.data), body)
+            self.assertTrue(write.full_url.endswith(f"/projects/kiwibit/research/{root}/holdout"))
+            self.assertEqual(read.get_method(), "GET")
+            self.assertTrue(read.full_url.endswith(f"/projects/kiwibit/research/{child}/holdout"))
+
+    def test_holdout_without_date_preserves_nullable_or_existing_policy(self) -> None:
+        root = "research_" + "a" * 26
+        child = "research_" + "b" * 26
+        for body in (None, {}, {"last_batch_expires_on": None}):
+            for expiry in (None, "2027-01-15"):
+                with self.subTest(body=body, expiry=expiry):
+                    status = {
+                        "study_research_id": root,
+                        "algorithm": "research-holdout-v1",
+                        "control_basis_points": 500,
+                        "protection": "active",
+                        "close_available": False,
+                        "last_batch_expires_on": expiry,
+                    }
+                    client = self.client()
+                    client._verified_context = CONTEXT
+                    with patch.object(
+                        client._opener,
+                        "open",
+                        side_effect=[io.BytesIO(json.dumps(status).encode()) for _ in range(3)],
+                    ) as opened:
+                        self.assertEqual(
+                            client.call(
+                                Operation("personal_research_configure_holdout"),
+                                path={"research_id": root},
+                                body=body,
+                            ),
+                            status,
+                        )
+                        for research in (root, child):
+                            self.assertEqual(
+                                client.call(
+                                    Operation("personal_research_get_holdout"),
+                                    path={"research_id": research},
+                                ),
+                                status,
+                            )
+                    request = opened.call_args_list[0].args[0]
+                    self.assertEqual(request.get_method(), "POST")
+                    self.assertEqual(json.loads(request.data), body if body is not None else {})
+
+    def test_holdout_explicit_date_requires_exact_echo(self) -> None:
+        root = "research_" + "a" * 26
+        for returned_expiry in (None, "2027-01-16"):
+            with self.subTest(returned_expiry=returned_expiry):
+                status = {
+                    "study_research_id": root,
+                    "algorithm": "research-holdout-v1",
+                    "control_basis_points": 500,
+                    "protection": "active",
+                    "close_available": False,
+                    "last_batch_expires_on": returned_expiry,
+                }
+                client = self.client()
+                client._verified_context = CONTEXT
+                with (
+                    patch.object(
+                        client._opener, "open", return_value=io.BytesIO(json.dumps(status).encode())
+                    ),
+                    self.assertRaisesRegex(SafeApiError, "invalid_response_schema"),
+                ):
+                    client.call(
+                        Operation("personal_research_configure_holdout"),
+                        path={"research_id": root},
+                        body={"last_batch_expires_on": "2027-01-15"},
+                    )
+
+    def test_holdout_requires_project_authority_and_stays_out_of_invitation_profile(self) -> None:
+        research = "research_" + "a" * 26
+        full = self.client()
+        full._verified_context = CONTEXT
+        restricted = self.client(profile="mailchimp-invitation")
+        restricted._verified_context = CONTEXT
+        for name, body in (
+            ("personal_research_configure_holdout", {"last_batch_expires_on": "2027-01-15"}),
+            ("personal_research_get_holdout", None),
+        ):
+            with self.subTest(name=name), patch.object(full._opener, "open") as transport:
+                with self.assertRaisesRegex(SafeApiError, "project_binding_mismatch"):
+                    full.call(
+                        Operation(name),
+                        path={"project_id": "vicohome", "research_id": research},
+                        body=body,
+                    )
+                transport.assert_not_called()
+            with self.subTest(name=name), patch.object(restricted._opener, "open") as transport:
+                with self.assertRaisesRegex(SafeApiError, "operation_not_allowed"):
+                    restricted.call(Operation(name), path={"research_id": research}, body=body)
+                transport.assert_not_called()
+
+    def test_prior_research_receipt_reference_roundtrips_into_next_selection(self) -> None:
+        research = "research_" + "b" * 26
+        reference = {
+            "audience_id": "rsel_" + "a" * 26,
+            "materialization_request_id": "rrq_" + "c" * 26,
+            "materialization_run_id": "successful-pilot-run",
+        }
+        receipt = {
+            "request_id": reference["materialization_request_id"],
+            "operation": "materialize",
+            "revision": 1,
+            "state": "succeeded",
+            "selected_count": 2,
+            "source_materialization_run_id": reference["materialization_run_id"],
+            "exclusion_reference": reference,
+        }
+        status = {
+            "project_id": "kiwibit",
+            "binding_revision": CONTEXT["binding_revision"],
+            "enabled": True,
+            "research_id": research,
+            "revision": 1,
+            "requests": [],
+            "receipts": [receipt],
+            "bindings": [{"research_id": research, "project_id": "kiwibit", "revision": 1}],
+        }
+        selected = {
+            "project_id": "kiwibit",
+            "binding_revision": CONTEXT["binding_revision"],
+            "research_id": "research_" + "d" * 26,
+            "approved_selection_id": "next-selection",
+            "expected_count": 3,
+            "partition_dt": "2026-11-24",
+            "criteria_hash": "criteria-hash",
+            "sql_hash": "sql-hash",
+            "registry_version": "registry",
+        }
+        for profile in ("full", "mailchimp-invitation"):
+            with self.subTest(profile=profile):
+                client = self.client(profile=profile)
+                client._verified_context = CONTEXT
+                replies = [status, selected]
+                with patch.object(
+                    client._opener,
+                    "open",
+                    side_effect=[io.BytesIO(json.dumps(value).encode()) for value in replies],
+                ) as opened:
+                    prior = client.call(
+                        Operation("personal_research_journey_status"),
+                        path={"research_id": research},
+                        query={"include_exclusion_references": "true"},
+                    )
+                    body = {
+                        "idempotency_key": "next-batch-selection",
+                        "criteria": {
+                            "registry_version": "registry",
+                            "where": {
+                                "kind": "field",
+                                "field_id": "country",
+                                "operator": "eq",
+                                "value": "US",
+                            },
+                            "exclude_materializations": [
+                                prior["receipts"][0]["exclusion_reference"]
+                            ],
+                        },
+                    }
+                    client.call(
+                        Operation("personal_research_prepare_selection"),
+                        path={"research_id": selected["research_id"]},
+                        body=body,
+                    )
+                self.assertEqual(opened.call_count, 2)
+                self.assertIn(
+                    "include_exclusion_references=true",
+                    opened.call_args_list[0].args[0].full_url,
+                )
+                self.assertEqual(json.loads(opened.call_args.args[0].data), body)
+                self.assertEqual(body["criteria"]["exclude_materializations"], [reference])
+
+        # An older server omitting the new field remains readable; the client
+        # does not create a reference from the selected count or run alone.
+        receipt.pop("exclusion_reference")
+        client = self.client()
+        client._verified_context = CONTEXT
+        with patch.object(
+            client._opener, "open", return_value=io.BytesIO(json.dumps(status).encode())
+        ) as opened:
+            legacy = client.call(
+                Operation("personal_research_journey_status"), path={"research_id": research}
+            )
+        self.assertNotIn("exclusion_reference", legacy["receipts"][0])
+        self.assertNotIn("include_exclusion_references", opened.call_args.args[0].full_url)
+
+    def test_mixed_audience_reference_prefixes_fail_before_transport(self) -> None:
+        for audience, request in (("aqp_", "rrq_"), ("rsel_", "amrq_")):
+            client = self.client()
+            client._verified_context = CONTEXT
+            with patch.object(client._opener, "open") as opened:
+                with self.assertRaises(SafeApiError):
+                    client.call(
+                        Operation("personal_research_prepare_selection"),
+                        path={"research_id": "research_" + "b" * 26},
+                        body={
+                            "idempotency_key": "invalid-mixed-reference",
+                            "source": {
+                                "table": "warehouse.members",
+                                "user_id_column": "user_id",
+                                "exclude_materializations": [
+                                    {
+                                        "audience_id": audience + "a" * 26,
+                                        "materialization_request_id": request + "c" * 26,
+                                        "materialization_run_id": "fixed-run",
+                                    }
+                                ],
+                            },
+                        },
+                    )
+            opened.assert_not_called()
+
+    def test_exclusion_discovery_pagination_preserves_empty_page_cursor(self) -> None:
+        client = self.client()
+        client._verified_context = CONTEXT
+        base = {"project_id": "kiwibit", "binding_revision": CONTEXT["binding_revision"]}
+        candidate = {
+            "audience_id": "aqp_" + "a" * 26,
+            "materialization_request_id": "amrq_" + "b" * 26,
+            "materialization_run_id": "fixed-run",
+            "name": "Earlier audience",
+            "member_count": 2,
+            "requested_at": "2026-11-17T00:00:00Z",
+        }
+        pages = [
+            {**base, "items": [], "next_cursor": "opaque-next"},
+            {**base, "items": [candidate], "next_cursor": None},
+        ]
+        with patch.object(
+            client._opener,
+            "open",
+            side_effect=[io.BytesIO(json.dumps(page).encode()) for page in pages],
+        ) as opened:
+            first = client.call(
+                Operation("personal_list_audience_materializations"), query={"limit": "1"}
+            )
+            second = client.call(
+                Operation("personal_list_audience_materializations"),
+                query={"limit": "1", "cursor": first["next_cursor"]},
+            )
+        self.assertEqual(second["items"], [candidate])
+        self.assertIn("cursor=opaque-next", opened.call_args.args[0].full_url)
+        self.assertEqual(opened.call_args.args[0].get_method(), "GET")
+
+    def test_exclusions_unavailable_never_retry_with_weaker_selection(self) -> None:
+        client = self.client()
+        client._verified_context = CONTEXT
+        for operation, status, arguments in (
+            ("personal_list_audience_materializations", 404, {}),
+            (
+                "personal_research_prepare_selection",
+                409,
+                {
+                    "path": {"research_id": "research_" + "b" * 26},
+                    "body": {
+                        "idempotency_key": "stable-selection-key",
+                        "source": {
+                            "table": "warehouse.members",
+                            "user_id_column": "user_id",
+                            "exclude_materializations": [
+                                {
+                                    "audience_id": "aqp_" + "a" * 26,
+                                    "materialization_request_id": "amrq_" + "b" * 26,
+                                    "materialization_run_id": "fixed-run",
+                                }
+                            ],
+                        },
+                    },
+                },
+            ),
+        ):
+            error = HTTPError(
+                "http://127.0.0.1:1",
+                status,
+                "Unavailable",
+                {},
+                io.BytesIO(b'{"detail":{"code":"snapshot_unavailable"}}'),
+            )
+            with patch.object(client._opener, "open", side_effect=error) as opened:
+                with self.assertRaises(SafeApiError):
+                    client.call(Operation(operation), **arguments)
+                self.assertEqual(opened.call_count, 1)
+                if "body" in arguments:
+                    self.assertEqual(json.loads(opened.call_args.args[0].data), arguments["body"])
+
+    def test_selection_exclusions_transport_and_legacy_omission(self) -> None:
+        client = self.client()
+        client._verified_context = CONTEXT
+        research = "research_" + "b" * 26
+        reference = {
+            "audience_id": "aqp_" + "a" * 26,
+            "materialization_request_id": "amrq_" + "b" * 26,
+            "materialization_run_id": "fixed-run",
+        }
+        result = {
+            "project_id": "kiwibit",
+            "binding_revision": CONTEXT["binding_revision"],
+            "research_id": research,
+            "approved_selection_id": "selection",
+            "expected_count": 1,
+            "partition_dt": "2026-11-17",
+            "criteria_hash": "hash",
+            "sql_hash": "hash",
+            "registry_version": "registry",
+        }
+        forms = {
+            "criteria": {
+                "registry_version": "registry",
+                "where": {"kind": "field", "field_id": "country", "operator": "eq", "value": "US"},
+            },
+            "source": {"table": "warehouse.members", "user_id_column": "user_id"},
+        }
+        for kind, form in forms.items():
+            for exclusions in (False, True):
+                with self.subTest(kind=kind, exclusions=exclusions):
+                    body = {"idempotency_key": "stable-selection-key", kind: dict(form)}
+                    if exclusions:
+                        body[kind]["exclude_materializations"] = [reference]
+                    with patch.object(
+                        client._opener, "open", return_value=io.BytesIO(json.dumps(result).encode())
+                    ) as opened:
+                        actual = client.call(
+                            Operation("personal_research_prepare_selection"),
+                            path={"research_id": research},
+                            body=body,
+                        )
+                    self.assertEqual(actual, result)
+                    self.assertEqual(json.loads(opened.call_args.args[0].data), body)
+        for refs in (
+            [reference] * 21,
+            [{**reference, "audience_id": "invented"}],
+            [{"audience_id": reference["audience_id"]}],
+        ):
+            with patch.object(client._opener, "open") as opened:
+                with self.assertRaises(SafeApiError):
+                    client.call(
+                        Operation("personal_research_prepare_selection"),
+                        path={"research_id": research},
+                        body={
+                            "idempotency_key": "stable-selection-key",
+                            "source": {**forms["source"], "exclude_materializations": refs},
+                        },
+                    )
+                opened.assert_not_called()
+
     def test_large_native_form_definition_and_replace_fit_bounded_transport(self) -> None:
         client = self.client()
         client._verified_context = {
@@ -184,13 +564,14 @@ class ClientTests(unittest.TestCase):
             "https://audience-workflow-api-prod-us.addx.live",
         )
 
-    def client(self, attachment_dir: str = "") -> AudienceClient:
+    def client(self, attachment_dir: str = "", *, profile: str = "full") -> AudienceClient:
         return AudienceClient(
             AudienceClientConfig(
                 base_url="http://127.0.0.1:1",
                 personal_api_key=KEY,
                 allow_localhost_http=True,
                 attachment_dir=attachment_dir,
+                tool_profile=profile,
             )
         )
 
@@ -535,6 +916,30 @@ class ClientTests(unittest.TestCase):
                     "source_materialization_run_id": "run-0001",
                     "expected_count": 1,
                     "destination_id": "brevo-primary",
+                },
+            )
+        request.assert_not_called()
+
+    def test_mailchimp_sync_requires_sync_grant_before_transport(self) -> None:
+        client = self.client()
+        client._verified_context = {
+            **CONTEXT,
+            "allowed_actions": ["research.materialize"],
+        }
+        with (
+            patch.object(AudienceClient, "_call_with_read_retry") as request,
+            self.assertRaisesRegex(SafeApiError, "operation_not_granted"),
+        ):
+            client.call(
+                Operation("personal_research_journey_operation"),
+                path={"research_id": "research_" + "b" * 26},
+                body={
+                    "operation": "sync_mailchimp",
+                    "revision": 1,
+                    "idempotency_key": "sync-mailchimp-0001",
+                    "source_materialization_run_id": "run-0001",
+                    "expected_count": 1,
+                    "destination_id": "mailchimp-primary",
                 },
             )
         request.assert_not_called()

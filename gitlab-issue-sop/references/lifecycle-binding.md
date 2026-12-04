@@ -78,11 +78,22 @@ explicitly ends at merge.
 
 ## Issue versus child Task
 
+First classify the delivery goal using [Scope and acceptance boundaries](scope-boundaries.md).
+A refinement of the same goal stays on its Issue; a distinct new goal gets its
+own deduplicated work item, related to the original when relevant. A shared
+conversation, repository, or release window does not establish shared scope.
+
 Do not create one Issue per command or test run. Keep the main lifecycle on one
 Issue. Create a child Task only when the work has an independently accountable
-owner, repository, release cadence, environment, approval boundary, or acceptance
+owner, release cadence, environment, approval boundary, or acceptance
 result. Typical child Tasks are repository implementation, deployment, migration,
 security remediation, and incident follow-up.
+
+Each item records its own acceptance criteria, evidence, and completion state.
+A related item does not automatically inherit another item's acceptance gates
+or blockers. Record actual dependencies explicitly; required child Tasks still
+contribute to their parent's final closure. Correct mixed tracking with the
+source-preserving migration procedure in the linked reference.
 
 ## Phase receipts
 

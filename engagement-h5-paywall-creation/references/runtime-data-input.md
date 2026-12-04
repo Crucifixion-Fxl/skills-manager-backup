@@ -52,6 +52,6 @@
 
 两种模式的价格、货币、免费或付费优惠阶段和资格均从既有权威事实/渠道报价取得。目录试用天数不能证明用户资格；只有已判定资格的 Policy 才可向公共 Controller 提供 qualifiedTrialDays。freeTrialDays=0 不代表没有付费推荐优惠；正常续费价格不能代替首期报价。
 
-优先用目标环境真实 runtime（新实例）或 cms-content（旧页面）验证浏览器渲染和交互。Mock Bridge 验证 UI / 契约，但不证明真机支付、权益或实际报价。交付分别记录数据准备、浏览器 UI、宿主触发、真实报价 / 支付 / 权益和埋点状态。
+优先复用已核对的目标环境 runtime（新实例）或 cms-content（旧页面）数据验证浏览器渲染和交互。Mock Bridge 验证 UI / 契约，但不冒充真机支付、权益或实际报价。复用已有商品且公共链路未变时，页面合入按[模拟验证](verification.md#模拟支付合入验证)交付，不为记录真实报价/支付/权益状态额外执行在线验证；只记录本次适用的数据准备、浏览器与埋点结果。任务已明确包含真实支付时，另走独立 E2E 流程。
 
 [首绑案例](https://gitlab.addx.ai/engineering/skills/-/blob/main/skills/experimentation/engagement-touchpoint-integration/references/vicohome-first-bind-case.md)中的商品和实验条件仅用于该需求。比如首绑 v3 主页面默认年包，但挽留匹配候选中的月包；不得把具体商品或“所有挽留都继承当前选择”固化到通用模板。

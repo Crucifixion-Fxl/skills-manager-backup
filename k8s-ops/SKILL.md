@@ -1,11 +1,32 @@
 ---
 name: k8s-ops
-description: Manage A4x Kubernetes resources via kubectl. Use when the user needs to view, troubleshoot, configure kubeconfig/context access, or carefully modify workloads across the managed AWS/GCP/Tencent fleet, including staging OIDC access and GitOps-managed live-change safety checks.
+description: Manage A4x Kubernetes resources via kubectl. SRE/ops may view, troubleshoot, configure kubeconfig/context access, or carefully modify workloads across the managed AWS/GCP/Tencent fleet, including GitOps-managed live-change safety checks. Developers may only use staging via addx-cluster-login; prod kubectl is not supported for developers and is routed to argocd, cmdb, prometheus/Grafana or troubleshooting.
 ---
 
 # k8s-ops
 
-通过 `kubectl` 协助 SRE / 后端工程师查看、排障和谨慎变更 A4x Kubernetes 集群资源。
+通过 `kubectl` 协助 SRE 查看、排障和谨慎变更 A4x Kubernetes 集群资源；开发者只能用 staging 接入（`get/list/watch` 加合同允许的 debug 动作，见下表）。
+
+## 角色分流（先判断）
+
+| 角色 | 范围 | 路径 |
+|------|------|------|
+| SRE / 运维 | 全量集群 | 本文全部流程，含 prod kubectl、云账号 kubeconfig 和变更 |
+| 开发者 | 仅 staging | 只用 `addx-cluster-login`（见 Step 1）。限 `staging-*` namespace：业务资源 `get/list/watch` 只读，另可按 [staging kubectl 接入合同](../../delivery/cicd-developer/references/cluster-access/staging-kubectl.md) 用 `logs` / `exec` / `attach` / `port-forward` 调试。debug 不是只读：`exec` 会改变运行状态，每条命令须先说明目标并取得本次任务授权，不能借此修改部署或提取 Secret；不读 Secret，不进 `argo-cd` 等平台 namespace，不用 `-A`，不访问 `nodes` 等 cluster-scoped 资源 |
+| 开发者 | prod | **明确不支持 kubectl**。不要索要 prod kubeconfig，也不要引导配置云账号。按下表路由 |
+
+开发者确认 prod 部署和排障的路径，按顺序走：
+
+| 想知道什么 | 走哪里 |
+|------|------|
+| 部署了吗、Sync / Health、发布历史 | [argocd](../../delivery/argocd/SKILL.md)（SSO 只读） |
+| 运行中的镜像、资源归属 | [cmdb](../cmdb/SKILL.md)（`raw /k8s/images`，数据最多落后约 4.5 小时） |
+| 指标 | [prometheus](../../observability/prometheus/SKILL.md) / Grafana |
+| 日志、故障定位 | [troubleshooting](../../observability/troubleshooting/SKILL.md) |
+| 构建和发布流水线 | GitLab pipeline |
+| 确实需要运维介入 | [ops-escalation](../../delivery/cicd-developer/references/ops-escalation.md)（Ops Todo + 轮转名单） |
+
+下文标注“仅 SRE”的命令和步骤，不要给开发者。
 
 **适用场景：**
 
@@ -22,7 +43,7 @@ description: Manage A4x Kubernetes resources via kubectl. Use when the user need
 
 ## 集群信息
 
-当前受管 fleet 以 `argocd-apps` 当前引用、`k8s/clusters/`、live root Application 和已核验的 scanner inventory 交叉确认。旧目录、旧 kubeconfig 和旧 scanner 配置都可能残留，不能只按目录数量推断活跃集群。`argocd-apps/aws-584949097249-us-tech-service` 是历史 legacy 目录，不要把 `us-tech-legacy-584` 当成默认目标。
+当前受管 fleet 以 `argocd-apps` 当前引用、`k8s/clusters/`、live root Application 和已核验的 scanner inventory 交叉确认。旧目录、旧 kubeconfig 和旧 scanner 配置都可能残留，不能只按目录数量推断活跃集群。584 账号（`584949097249`）的 EKS 集群已于 2026-11-26 删除（DEV/k8s#460），旧 kubeconfig 里的 `us-tech-legacy-584` 已失效；US Tech Service 现行目标是 `002497567426`。集群事实以 [clusters.yaml](../../delivery/cicd-developer/references/data/clusters.yaml) 为唯一来源，本节表格只做 context 速查。
 
 开发者自助接 staging kubectl 的 kubeconfig 渲染以 `DEV/addx-cluster-login` 的 `clusters/*.yaml` 为准；本 skill 只记录稳定入口和操作契约。
 
@@ -40,11 +61,12 @@ description: Manage A4x Kubernetes resources via kubectl. Use when the user need
 
 ### CN 区域
 
-AWS CN 集群已弃用；当前 CN 全部使用腾讯云 TKE。账号分工和证据见 [CN 腾讯云环境事实与核验入口](references/cn-tencent-inventory.md)。
+AWS CN 集群已弃用；当前 CN 全部使用腾讯云 TKE。CN prod 有两个集群：老账号的 cn-main 和新账号的 cn-prod，不能互相代替。账号分工和证据见 [CN 腾讯云环境事实与核验入口](references/cn-tencent-inventory.md)。
 
 | Fleet 名称 | 平台 / 账号 / Region | Context 选择 | k8s 仓库目录 | ArgoCD |
 |------|------|------|------|------|
 | CN Prod / cn-main | Tencent `100014919455` / `ap-beijing` | `tke-cn-k8s`（仍需核验实际集群） | `clusters/tencent-100014919455-cn-main/` | `argocd-cn-k8s.addx.live` |
+| CN Prod / cn-prod | Tencent `100052802231` / `ap-beijing` / `cls-302bzai9` | 本机核验后设 `CN_PROD_2231_CONTEXT` | `clusters/tencent-100052802231-cn-prod/` | `argocd-cn-prod-tke.addx.live` |
 | CN Staging | Tencent `100052802231` / `ap-beijing` | 本机核验后设 `CN_STAGING_CONTEXT` | `clusters/tencent-100052802231-cn-staging/` | `argocd-cn-staging.addx.live` |
 | CN Tech Service | Tencent `100052802231` / `ap-beijing` | 本机核验后设 `CN_TECH_CONTEXT` | `clusters/tencent-100052802231-cn-tech-service/` | `argocd-cn-tech-service-tke.addx.live`（2026-10-19 已核验入口） |
 
@@ -64,14 +86,12 @@ context `cn-tencent-tech-service` 对应 `100052802231 / ap-beijing / cls-o0gwzd
 |------|------|------|------|------|
 | EU Tech Service | AWS `010840394398` / `eu-central-1` | `eu-eks-tech-010-admin` | `clusters/aws-010840394398-eu-tech-service/` | `argocd-eu-tech-service.addx.live` |
 | EU Prod | AWS `740315635167` / `eu-central-1` | `eu-eks-prod-admin` | `clusters/aws-740315635167-eu-prod/` | `argocd-eu.addx.live` |
-| EU Data | AWS `769494896000` / `eu-central-1` | `eu-eks-data-admin` | `clusters/aws-769494896000-eu-data/` | `argocd-eu-data.addx.live` |
 | EU Staging | AWS `390709477306` / `eu-central-1` | `eu-eks-staging` | `clusters/aws-390709477306-eu-staging/` | `argocd-eu-staging.addx.live` |
 
 常见别名：
 
 - EU Tech Service: `eu-eks-tech-service`, `arn:aws:eks:eu-central-1:010840394398:cluster/eu-eks-tech-service`
 - EU Prod: `arn:aws:eks:eu-central-1:740315635167:cluster/eu-eks`
-- EU Data: `arn:aws:eks:eu-central-1:769494896000:cluster/eu-prod-data`
 - EU Staging: `eu-eks-staging-admin`, `eu-eks-staging-audit`
 
 ### US 区域
@@ -101,6 +121,8 @@ context `cn-tencent-tech-service` 对应 `100052802231 / ap-beijing / cls-o0gwzd
 | US Prod GKE（旧项目） | GCP `a4xcloud-p` / `us-east4` | 仍在运行，工作负载逐步迁往 `a4xcloud-p-us` 的 US Prod GKE |
 | US Tech Service GKE（旧项目） | GCP `a4xcloud-tech-service` / `us-east4` | 仍在运行，工作负载逐步迁往 `a4xcloud-tech-service-us` 的 US Tech Service GKE |
 
+EU Data（`769494896000` / `eu-central-1`）已于 2026-10-26 删除，不要再找。584 账号集群（`584949097249` / `us-east-1`）已于 2026-11-26 删除（DEV/k8s#460），不要再找。
+
 ## 执行流程
 
 ### Step 1: 环境检查
@@ -112,13 +134,16 @@ kubectl version --client
 kubectl config get-contexts -o name
 ```
 
-如果目标 context 未配置：
+如果目标 context 未配置，开发者只走下方 `addx-cluster-login`（prod 见“角色分流”），不走以下云账号步骤。
 
-- AWS EKS: 引导用户执行 `aws eks update-kubeconfig --name <eks-cluster-name> --region <region> --alias <preferred-context>`。当前 CN 应改走 TKE；只有用户明确查询历史 AWS China 资源时才使用相应凭据。不要从 fleet 名称猜 EKS cluster name，使用下表。
-- GCP GKE: 在 WSL 中不要运行 `gcloud auth login`。`gcloud` 只装在 Windows host，使用：
-  - `cmd.exe /c "gcloud container clusters get-credentials us-tech-service-east4-gke --region us-east4 --project a4xcloud-tech-service-us"`
-  - `cmd.exe /c "gcloud container clusters get-credentials us-prod-east4-gke --region us-east4 --project a4xcloud-p-us"`
-- Tencent TKE: 先按上表确定账号和集群，再使用已核验的本机 context。prod、staging 和 tech-service 是三个不同目标，不能全部使用 `tke-cn-k8s`。缺失时使用对应账号已有登录态及支持的 kubeconfig 获取流程；不要猜测凭据或退回 AWS CN。
+以下仅 SRE / 运维执行：
+
+- AWS EKS: 执行 `aws eks update-kubeconfig --name <eks-cluster-name> --region <region> --alias <preferred-context>`。当前 CN 应改走 TKE；只有用户明确查询历史 AWS China 资源时才使用相应凭据。不要从 fleet 名称猜 EKS cluster name，使用下表。
+- GCP GKE: 使用本机 `gcloud`（需已装 `gke-gcloud-auth-plugin`）：
+  - `gcloud container clusters get-credentials us-tech-service-east4-gke --region us-east4 --project a4xcloud-tech-service-us`
+  - `gcloud container clusters get-credentials us-prod-east4-gke --region us-east4 --project a4xcloud-p-us`
+  - WSL 且 `gcloud` 只装在 Windows host 时：不要在 WSL 里运行 `gcloud auth login`，改用 `cmd.exe /c "gcloud container clusters get-credentials ..."`。
+- Tencent TKE: 先按上表确定账号和集群，再使用已核验的本机 context。cn-main、cn-prod、staging 和 tech-service 是四个不同目标，不能全部使用 `tke-cn-k8s`。缺失时使用对应账号已有登录态及支持的 kubeconfig 获取流程；不要猜测凭据或退回 AWS CN。
 
 AWS EKS cluster name 速查：
 
@@ -130,7 +155,6 @@ AWS EKS cluster name 速查：
 | US Staging | `us-eks-staging` | `us-east-1` | `us-eks-staging` |
 | EU Tech Service | `eu-eks-tech-service` | `eu-central-1` | `eu-eks-tech-010-admin` |
 | EU Prod | `eu-eks` | `eu-central-1` | `eu-eks-prod-admin` |
-| EU Data | `eu-prod-data` | `eu-central-1` | `eu-eks-data-admin` |
 | EU Staging | `eu-eks-staging` | `eu-central-1` | `eu-eks-staging` |
 | SG DevOps | `sg-eks` | `ap-southeast-1` | `sg-devops` |
 
@@ -150,7 +174,7 @@ addx-cluster-login eu-staging
 从用户描述中解析：
 
 1. 目标集群：匹配区域、环境、账号、ArgoCD host 或 k8s 目录。
-2. 目标 namespace：未提供时，查看类操作可用 `-A` 搜索；变更类操作不能默认写到 `default`。
+2. 目标 namespace：未提供时，SRE 的查看类操作可用 `-A` 搜索；开发者用默认的 `staging-us` / `staging-eu` / `staging-cn` 或询问具体 `staging-*` namespace，不用 `-A`；变更类操作不能默认写到 `default`。
 3. 目标资源：明确 kind/name/container，避免对模糊匹配的多个资源直接变更。
 4. 操作类型：只读、交互式排障、变更、网络/公开暴露相关变更。
 
@@ -160,7 +184,7 @@ addx-cluster-login eu-staging
 
 ```bash
 kubectl --context <context-name> -n <namespace> <command>
-kubectl --context <context-name> get <resource> -A
+kubectl --context <context-name> get <resource> -A   # 仅 SRE
 ```
 
 ### Step 4: 执行操作
@@ -176,11 +200,11 @@ kubectl --context <ctx> -n <ns> logs <pod-name> --tail=100
 kubectl --context <ctx> -n <ns> logs <pod-name> -c <container> --previous --tail=100
 kubectl --context <ctx> -n <ns> describe pod <pod-name>
 kubectl --context <ctx> -n <ns> get events --sort-by='.lastTimestamp'
-kubectl --context <ctx> top nodes
+kubectl --context <ctx> top nodes   # 仅 SRE（cluster-scoped）
 kubectl --context <ctx> -n <ns> top pods
 ```
 
-Crossplane v2 的 `*.m.upbound.io` managed resources 是 namespaced 资源。做 fleet、迁移或全应用验收前，先检查 `NAMESPACED` 列；全量只读扫描必须使用 `-A`，否则只会查询当前 namespace，空结果不能证明集群里没有该资源：
+以下 Crossplane 扫描仅 SRE。Crossplane v2 的 `*.m.upbound.io` managed resources 是 namespaced 资源。做 fleet、迁移或全应用验收前，先检查 `NAMESPACED` 列；全量只读扫描必须使用 `-A`，否则只会查询当前 namespace，空结果不能证明集群里没有该资源：
 
 ```bash
 kubectl --context <ctx> api-resources --api-group=s3.aws.m.upbound.io
@@ -207,6 +231,8 @@ kubectl --context <ctx> -n <ns> get pod <pod-name> -o jsonpath='{.spec.container
 ```
 
 #### 变更类操作
+
+仅 SRE / 运维执行；开发者的 staging 权限是只读，需要变更走 GitOps MR 或 [ops-escalation](../../delivery/cicd-developer/references/ops-escalation.md)。
 
 所有变更必须先展示完整命令、影响范围、回滚方式，等待用户明确确认后执行。优先使用 server-side dry run / diff。
 
@@ -308,14 +334,15 @@ kubectl --context us-eks-prod get buckets.s3.aws.m.upbound.io
 #### 1. 只读排查直接执行
 
 ```
-用户：看一下 EU Staging 的 personalization-engine 为什么不健康
+用户（开发者）：看一下 EU Staging 的 personalization-engine 为什么不健康
 
-AI：我会用 eu-eks-staging 只读检查 namespace 和最近事件：
-kubectl --context eu-eks-staging get pods -A | rg personalization-engine
-kubectl --context eu-eks-staging -n <ns> get events --sort-by='.lastTimestamp'
+AI：我会用 addx-cluster-login 的 eu-staging 在 staging-eu 内只读检查，不跨 namespace：
+addx-cluster-login eu-staging
+kubectl --context eu-staging -n staging-eu get pods | rg personalization-engine
+kubectl --context eu-staging -n staging-eu get events --sort-by='.lastTimestamp'
 ```
 
-#### 2. 变更前确认
+#### 2. 变更前确认（仅 SRE）
 
 ```
 用户：帮我重启 US Prod 的 payment-service
@@ -329,16 +356,16 @@ AI：我将执行生产变更：
 确认后我再执行。
 ```
 
-#### 3. context 缺失时给出正确配置方式
+#### 3. context 缺失时给出正确配置方式（仅 SRE）
 
 ```
 用户：看 US Prod GKE 的 argocd
 
-AI：本机没有目标 GKE context。WSL 里应通过 Windows gcloud 获取凭据：
-cmd.exe /c "gcloud container clusters get-credentials us-prod-east4-gke --region us-east4 --project a4xcloud-p-us"
+AI：本机没有目标 GKE context。先获取凭据（WSL 且 gcloud 只装在 Windows host 时，用 cmd.exe /c 包一层）：
+gcloud container clusters get-credentials us-prod-east4-gke --region us-east4 --project a4xcloud-p-us
 ```
 
-#### 4. GitOps 持久化
+#### 4. GitOps 持久化（仅 SRE）
 
 ```
 用户：把 CN Staging 的 ArgoCD 配置永久改掉
@@ -346,7 +373,7 @@ cmd.exe /c "gcloud container clusters get-credentials us-prod-east4-gke --region
 AI：这是 GitOps 管理的集群组件，我会改 `k8s/clusters/tencent-100052802231-cn-staging/...` 并走 MR；只有紧急恢复才做 live patch，并在恢复后补回 GitOps。
 ```
 
-#### 5. Crossplane v2 全量验收
+#### 5. Crossplane v2 全量验收（仅 SRE）
 
 ```
 用户：确认 US Prod 所有 Crossplane S3 Bucket 都正常
@@ -357,6 +384,14 @@ kubectl --context us-eks-prod get buckets.s3.aws.m.upbound.io -A -o json
 kubectl --context us-eks-prod get buckets.s3.aws.upbound.io -o json
 ```
 
+#### 6. 开发者问 prod
+
+```
+用户（开发者）：prod 上我的应用部署了吗？
+
+AI：prod 不支持开发者 kubectl。我先用 argocd skill 查 Application 的 Sync / Health 和发布历史，再用 cmdb 核对运行镜像；不够时看 Grafana 指标、日志平台和 GitLab pipeline。
+```
+
 ## 豁免
 
 | 场景 | 条件 |
@@ -365,3 +400,10 @@ kubectl --context us-eks-prod get buckets.s3.aws.upbound.io -o json
 | 非公司集群 | 用户提供的 context 不在上述当前活跃集群表中；按普通 kubectl 操作处理，但仍遵守安全规则 |
 
 豁免方式：`/override skill=k8s-ops reason="紧急故障恢复"`
+
+## 平台服务协作
+
+- Buzz **devops** · `@运维需求处理`。先用相关 skill 自查、自助，做不了的运维、SRE 需求和问题带着证据来：仓库和权限、构建和流水线、镜像、ArgoCD、Vault 权限和密钥、Apollo，以及云资源、网络、DNS、证书、集群和节点、日志和监控平台、线上故障；Agent 自行处理或分发，做不了时转负责人季润丰、吕强、丁哲炜。
+- Buzz **sre-agent** · `@sre-investigator`。AWS fleet 只读排查；其他云或写操作需走已核验适用入口。
+
+按[平台服务转交流程](../../agent-harness/service-channel-setup/references/service-handoff.md)核对成员并由 AI 在已绑定的 Buzz Channel 提问或提需求。需要平台方动手时，交给已登记的本机 Buzz Agent，结果回原话题。

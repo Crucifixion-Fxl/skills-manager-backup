@@ -35,7 +35,7 @@ import hashlib
 import json
 import re
 import sys
-from datetime import UTC, datetime
+from datetime import timezone, datetime
 from pathlib import Path
 from typing import Any, Callable
 from urllib.parse import quote
@@ -277,14 +277,7 @@ def _sop_validate(issue: Any, repository: str) -> list[str]:
     finally:
         if sys.path and sys.path[0] == str(SOP_SCRIPTS):
             sys.path.pop(0)
-    import inspect
-
-    if "require_local_work" in inspect.signature(sop.validate_binding).parameters:
-        codes = sop.validate_binding(issue, issue, {}, repository, require_local_work=False)
-    else:
-        # Older gitlab-issue-sop: no local-work predicates exist, so calling
-        # without the flag runs exactly the checks require_local_work=False asks for.
-        codes = sop.validate_binding(issue, issue, {}, repository)
+    codes = sop.validate_binding(issue, issue, {}, repository, require_local_work=False)
     return sorted({code.removeprefix("root_").removeprefix("work_") for code in codes})
 
 
@@ -394,7 +387,7 @@ def produce(action: str, request: dict[str, Any], history: Any, reader: Callable
     elif ctx:
         errors += reference_errors(_get(mr, "description"), key, host, mr_project)
     errors = list(dict.fromkeys(errors))
-    now = datetime.now(UTC).isoformat()
+    now = datetime.now(timezone.utc).isoformat()
     primary = errors[0] if errors else None
     identity = lifecycle_binding(issue, request["issue_url"], host, now) if ctx else None
     return {

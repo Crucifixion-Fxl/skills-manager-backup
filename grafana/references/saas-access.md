@@ -1,5 +1,7 @@
 # grafana：认证与官方能力路由
 
+新增统一 CLI 路径见 [cli-sso.md](cli-sso.md)，契约/原凭据消费与旧入口并存；本批生产状态单独记录。
+
 平台 owner：`grafana`。业务与门禁正本：[SKILL.md](../SKILL.md)；[认证 profile](auth-profile.json)；[认证发现事实](auth-discovery.json)。provider 保留 `delegated`，这表示委派现有契约，不表示统一 runtime provider 已接入。
 
 ## 目标与已有凭据

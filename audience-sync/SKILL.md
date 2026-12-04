@@ -3,11 +3,19 @@ name: audience-sync
 description: 通过生产 Audience Platform 验证 Project key 权限并完成圈人、预览、物化与精确运行同步；当用户要求查看 key 权限、筛选人群或同步人群时使用。
 ---
 
+
+## 使用入口与飞书交互
+
+- 网页：[Audience Sync](https://micro-app-platform-us.addx.live/audience-sync-us)，查看圈人计划、物化和同步结果。
+- 飞书：联系 @李林蔚，加入对应项目的邮箱同步／营销群；在群内从 @ 列表选择对应机器人，用自然语言说明需求。
+- 同一任务在原话题（thread）内补充条件、确认执行或查询进度，跟进时建议再次 @ 机器人；独立新任务另开话题并 @ 机器人。
+
+例如：“筛选绑定指定型号的用户，排除上一批已物化人群，先预览人数。”确认筛选范围后，可继续要求物化，并同步到已配置的 Mailchimp 目标；在线能力支持时可指定本次 Tag 名称。机器人按在线能力执行，回复概览、实际状态和可用的结果链接；同步成员不等于发送邮件。
+
+以上是人工使用导航，入群不改变 Project 权限；具体能力以当前权限和在线能力为准。
 # Audience Sync
 
 ## Description
-
-首次接入/变更扫描与日常认证入口见 [SaaS 接入](references/saas-access.md)；已有平台业务契约与授权门禁仍在本 Skill 维护。
 
 使用 `https://audience-workflow-api-prod-us.addx.live` 和安全注入的 Project Personal key。
 先阅读[宿主配置](references/host-configuration.md)，选择原生工具或随仓 Python 客户端的启动方式，
@@ -32,8 +40,10 @@ description: 通过生产 Audience Platform 验证 Project key 权限并完成�
   [画像筛选](references/audience-profile-selection.md)转换用户要求，然后验证并创建不可变的圈人计划。
   聚合条件只能选择该 Project 已公布的边与 `aggregate_id`；主表范围由 Platform 固定，
   子表缺少 tenant/bundle 或需求涉及已支持聚合，不等于必须先改 DATA 模型。
+  多层关系只沿在线公布的逻辑边构造；设备角色和包装组合放在同一设备路径，
+  排除匹配用户使用完整路径的外层 `not_exists`，不以缺失包装推断销售版本。
 - **预览与物化：**获取该计划的fresh preview attestation 和人数，再提交物化并轮询其精确请求 ID。
-- **同步：**使用确切成功的物化请求、run 和人数，以及同一 Project 公布的 Brevo Folder 目标及其 revision。
+- **同步：**使用确切成功的物化请求、run 和人数，以及同一 Project 公布的 Mailchimp List 目标及其 revision。
   将用户确认保留为 JSON `confirmed=true`；依据精确同步回读报告成功。
 - **检查或恢复：**读取现有计划或精确请求，参见[错误与恢复](references/errors-and-recovery.md)。
   只有检查当前能力和语义后才可复用返回的结构化 `criteria`；
@@ -41,12 +51,15 @@ description: 通过生产 Audience Platform 验证 Project key 权限并完成�
 - **报告完成：**物化成功或同步回读达到终态后，按[完成回复](references/project-query.md#completion-replies)
   附上可用且 binding 匹配的链接。保留实际状态；链接不证明成功，也不授权额外工作。
 
+物化和同步可能长时间运行，按[长任务跟进](references/project-query.md#长任务跟进)调整查询频率并持续跟踪同一请求；等待时间长不代表失败，也不授权重新提交。
+
 继续任务时使用现有有效的计划与请求证据。请求 schema 和在线能力开关决定可用操作。
 [平台 API](references/platform-api.md)列出操作；[Project 圈人查询](references/project-query.md)解释执行证据；
 [同步确认](references/confirmations.md)定义同步输入。
 
 默认回复圈人计划名称、实际筛选字段/操作符/值、数据快照分区、分阶段人数和原生状态；
-同步还分别报告已知的 Folder 目标名称、后端返回的实际 Brevo List 名称及新增、移除、跳过人数。
+同步可沿用已验证能力中与本次确切目标/revision 匹配的配置目标 label，并报告新增、移除、跳过人数。
+配置 label 不证明真实服务商 List 名称；当前公共 API 不返回实际 Segment 名称，保持未知，不为补名增加查询。
 缺失信息保持未知，
 详细口径与示例见[完成回复](references/project-query.md#completion-replies)。
 计划/请求/run ID、preview attestation 和其他精确执行证据在内部保留，不默认展示。
@@ -67,8 +80,13 @@ description: 通过生产 Audience Platform 验证 Project key 权限并完成�
 离线格式通过就称 key 已认证；在原生工具宿主中寻找未分发的 Python 脚本；
 把排队状态当成功，或为同一次含糊的同步结果换 key 再提交。
 
-### Project Personal Key 的验收与清理
+新成功批次替换同一同步范围旧批次：交集保留，新增添加或符合条件时恢复，旧差集无其他当前人群需求时归档；失败保留旧批次。匿名邮箱、退订状态与其他当前人群需求必须保留。归档人数以成功回读为准，不推断实际账单降幅。
 
-在实际 Project 页面核对 Key 的资源绑定、有效期和 scope 选项，不能因名称包含 readonly 就声称 Key 本身只读。没有只读 scope 选项时，原有只读授权不自动涵盖更宽权限的凭据创建；先准备明确的 Project、名称、期限、只读调用范围和撤销计划，再取得对应授权。
+For the same Project/workflow/account/List, a new successful cohort replaces the prior cohort: retain overlap, add/restore new members and archive managed old members needed by no other current cohort. Failed/ambiguous sync does not release the prior cohort. `removed_count` counts Segment removals, not contact archival; Exact query-sync readback may return nullable `archived_count` and `restored_count`; report them separately only when provided. Personal Project sync observations omit these fields. Missing lifecycle counts remain unknown and cannot be inferred from `removed_count`. This Skill uses Platform operations only, never direct Mailchimp/NocoDB writes or campaign send/schedule.
 
-使用平台当前契约核对创建、列表回读和删除路由。创建响应中的明文 Key 仅私下进入进程；先通过目标平台当前用户探针核验签发者，再将本次 Key 的签发/列表回读绑定到该身份。业务消费者调用 `get_project_personal_key_context` 核验 Project、credential_profile 与 allowed_actions；若响应没有人名或用户 ID，不能把它单独当作个人身份探针。之后才调用对应 Project 的 GET 操作。Admin 只用于已授权的 Key 生命周期，不作为 Project API 的业务回退。网页登录成功、Project 列表可见与 Key 原生 API 通过分别记录。验收后只删除本次创建的 Key、清理两端临时凭据与通道；不重复执行用户已明确跳过的撤销后拒绝测试。
+## 平台服务协作
+
+- Buzz **audience** · `@audience-allowlist-agent`。Audience SQL 白名单申请与 schema 核对。
+- 规划入口 `vas` / `@vas-desk`，专业分流 `experiment`。待正式绑定及验收。
+
+按[平台服务转交流程](../../agent-harness/service-channel-setup/references/service-handoff.md)核对成员并由 AI 在已绑定的 Buzz Channel 提问或提需求。需要平台方动手时，交给已登记的本机 Buzz Agent，结果回原话题。

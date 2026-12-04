@@ -39,7 +39,7 @@ export async function api(c,fn,params={},upload,fetcher=fetch){
  return result;
 }
 export const definitions=[
- ['status','read',[]],['search','read',['query','limit','offset','archive']],['resource','read',['ref']],['metadata','read',['ref']],['types','read',[]],['fields','read',[]],['collection','read',['ref']],
+ ['status','read',[]],['search','read',['query','limit','offset','archive']],['resource','read',['ref']],['metadata','read',['ref']],['types','read',[]],['fields','read',[]],['collection','read',['ref']],['resource-link','read',['ref']],['collection-link','read',['ref']],
  ['create','write',['type','apply']],['update-field','write',['ref','field','value-file','apply']],['upload','write',['ref','file','apply']],['create-collection','write',['name','apply']],['add-to-collection','write',['ref','collection','apply']],['download','read',['ref','extension','size','output']]
 ].map(([name,access,args])=>({name,access,args}));
 export async function perform(name,a={},c=config(),fetcher=fetch){
@@ -56,6 +56,8 @@ export async function perform(name,a={},c=config(),fetcher=fetch){
  case 'types':result=await call('get_resource_types');break;
  case 'fields':result=await call('get_resource_type_fields');break;
  case 'collection':result=await call('get_collection',{ref:id()});break;
+ case 'resource-link':{const ref=id(),resource=await call('get_resource_data',{resource:ref});if(Number(resource?.ref)!==ref)fail('COMMAND_EXEC','Resource readback does not match requested ref');result={kind:'resource',ref,archive:integer(resource.archive,'archive',-2,3),url:c.base+'/?r='+ref,verification:'api-readback'};break;}
+ case 'collection-link':{const ref=id(),collection=await call('get_collection',{ref});if(Number(collection?.ref)!==ref)fail('COMMAND_EXEC','Collection readback does not match requested ref');result={kind:'collection',ref,url:c.base+'/?c='+ref,verification:'api-readback'};break;}
  case 'create':result={ref:await call('create_resource',{resource_type:integer(a.type,'type'),archive:-2})};break;
  case 'update-field':{const value=fs.readFileSync(a['value-file'],'utf8');if(Buffer.byteLength(value)>65536)fail('ARGUMENT','Metadata value too large');const ref=id(),field=integer(a.field,'field');await call('update_field',{resource:ref,field,value});result={updated:true,metadata:await call('get_resource_field_data',{resource:ref})};break;}
  case 'upload':{const ref=id();const st=fs.lstatSync(a.file);if(!st.isFile()||st.size>1024**3)fail('ARGUMENT','Upload needs regular file at most 1 GiB');await call('upload_multipart',{ref,no_exif:'0',revert:'0',file_name:path.basename(a.file)},a.file);result={uploaded:true,resource:await call('get_resource_data',{resource:ref})};break;}

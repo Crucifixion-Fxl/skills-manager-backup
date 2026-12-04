@@ -81,7 +81,7 @@
    - 私有频道的消息会被群里所有人看到，所以默认**移出**（`remove_extras: true`）。
    - 只有在 owner 明确接受「这些人会看到频道消息」时，才选只加不减。
 4. 频道里哪些 agent 要进群？每个 agent 都需要已经注册好自己的 PersonalAgent，见下文「agent 的飞书身份」。
-5. 镜像身份用哪个？每个频道一个，用 `mint-agent.py` 铸出，以 `--role bot` 加进频道，并由 owner 用 NIP-OA 背书。这一步也自己做完：`(umask 077; python3 references/scripts/mint-agent.py <channel>-feishu-mirror > <name>.keys.json)`，据此写 0600 的 env 文件（私钥不打印、不进日志），再用镜像身份 `users set-profile` + `channels join`，最后用 owner 身份 `channels add-member --role bot`。
+5. 镜像身份用哪个？这是无LLM、只执行确定性转发的签名发布者，不是业务worker；不启动模型、不授予SaaS账号/凭据。若要部署实际Agent，另走 [SaaS身份接入](saas-identity.md)，不能借镜像身份跳过新worker门禁。每个频道一个，用 `mint-agent.py` 铸出，以 `--role bot` 加进频道，并由 owner 用 NIP-OA 背书。这一步也自己做完：`(umask 077; python3 references/scripts/mint-agent.py <channel>-feishu-mirror > <name>.keys.json)`，据此写 0600 的 env 文件（私钥不打印、不进日志），再用镜像身份 `users set-profile` + `channels join`，最后用 owner 身份 `channels add-member --role bot`。
    - 只有本来就要为频道成员服务的 agent，才能把镜像身份加进它的 `BUZZ_ACP_RESPOND_TO=allowlist` 名单。
    - **不要**把镜像身份加进只认 owner 的 agent（例如个人 agent）的名单。否则飞书群里的任何人都能借镜像身份给它下指令。
 6. bridge 的地址（`base_url`，必须是 `https://主机[:端口]`，就是 bridge 的 `BIND_PUBLIC_ORIGIN`）和 owner 的 env 文件放在哪里（0600，里面的 `BUZZ_PRIVATE_KEY` 是 hex 或 nsec）。
@@ -343,7 +343,8 @@ Buzz 的 `kind:40003` 是编辑覆盖层：正文是替换后的完整内容，�
 }
 ```
 
-- 键是严格校验的：上面列出的每一个键都必须有，不能多；只有 `reaction_map`、`identity`、`message_format`、`feishu_sender_allowlist`、`feishu_unmapped_senders`、`buzz_unmapped_senders`、`buzz_unmanaged_agents`、`membership_sync`、`reaction_sync`、`people_cache_file` 和 `binding_claim` 可以不写。`chat_id` 由 `create-chat` 或 `bind` 写入，之前保持 `null`。旧版的 `people_export` 和 `email_domain` 已经取消，留着会被拒绝。
+- 键是严格校验的：上面列出的每一个键都必须有，不能多；只有 `reaction_map`、`identity`、`message_format`、`feishu_sender_allowlist`、`feishu_unmapped_senders`、`buzz_unmapped_senders`、`buzz_unmanaged_agents`、`membership_sync`、`reaction_sync`、`people_cache_file` 、`binding_claim` 和 `auto_add_owner_bot` 可以不写。`chat_id` 由 `create-chat` 或 `bind` 写入，之前保持 `null`。旧版的 `people_export` 和 `email_domain` 已经取消，留着会被拒绝。
+- `auto_add_owner_bot` 默认 `true`。设为 `false` 时，预检及成员对账只为 Agent bot 预留新席位，群里已有的主人 bot 仍受保护。绑定冲突通知由 Desk bot 发送。先以主人用户身份建群，再执行 `bind`。
 - `desk_pubkey` 必填，必须在 `agents` 中，且该 Agent 的 `app_id` 必须与 `owner_app_id` 不同；它指向该绑定唯一的默认代发者。配置多个平台 Desk 的频道也要明确选一个，不按显示名猜。配置缺失或该 Desk 不在 Buzz Channel／飞书群时整轮失败，不能退回 owner bot。
 
 **存量绑定迁移**：先逐个停用该绑定的 `buzz-feishu-<channel>.timer` 并等正在运行的 service 结束；确认 Desk 已在 Buzz Channel 中为 bot、它的独立 Feishu profile 与 app 已配置在 `agents` 中、bot 已入对应飞书群。用新 release 的脚本执行 `migrate-desk --config <cfg.json> --desk-pubkey <64 hex>` 做只读 dry-run；输出 `status=ready` 才加 `--apply`。应用时脚本先在同目录写 0600 的 `config.json.bak.desk-<UTC>`，再原子写入 `desk_pubkey`；回读 `load_config`、备份与目标文件权限，最后手动跑一轮 `round` 并核对真实发送者和 Thread，成功后才重启 timer。已迁移同一 Desk 再执行只返回 `already_migrated`，不同 Desk、配置无效、备份同名时拒绝。失败时保持 timer 停止；恢复备份也只能在停止状态做，不能重启旧 owner bot 发送策略。正负向行为由 `DeskConfigMigration` 测试覆盖。所有运行中群都逐一执行，不能只迁一个样例。

@@ -1,6 +1,6 @@
 ---
 name: firmware-build
-description: Build camera firmware on remote Linux build server or locally via Docker. Use when the user mentions firmware build, building camera firmware, total_build.sh, cross-compilation, MCU firmware, or wants to compile embedded firmware for any camera product. Also trigger when user says "build firmware", "compile firmware", "construct firmware".
+description: Build camera firmware through an SSH Linux build server or local Docker, including total_build.sh, toolchain setup, and whole-repository build scripts. Use for firmware build, compile firmware, or construct firmware in these modes. For local bazel build submitting individual actions to REAPI/remote-exec/RBE, use bazel-remote-exec instead.
 ---
 
 # Firmware Build Skill
@@ -8,6 +8,8 @@ description: Build camera firmware on remote Linux build server or locally via D
 Build camera firmware (<firmware_repo>) via two methods:
 - **Remote build** — SSH to a Linux build server with pre-installed toolchains
 - **Local Docker build** — Run on any machine (macOS/Windows/Linux) with Docker
+
+本入口处理 SSH 整仓脚本和本机 Docker 构建。若用户希望本地 `bazel build` 通过 REAPI 将动作交给远端执行，使用 [bazel-remote-exec](../../delivery/bazel-remote-exec/SKILL.md)，不要套用本入口的 SSH 环境准备流程。
 
 ## Description
 
@@ -275,3 +277,10 @@ AI：用 ssh（不带 -A）在远程执行 git submodule update
 → 报 Permission denied (publickey) 错误
 → 应该用 ssh -A 进行 agent forwarding
 ```
+
+## 平台服务协作
+
+- Buzz **devops** · `@运维需求处理`。先用相关 skill 自查、自助，做不了的运维、SRE 需求和问题带着证据来：仓库和权限、构建和流水线、镜像、ArgoCD、Vault 权限和密钥、Apollo，以及云资源、网络、DNS、证书、集群和节点、日志和监控平台、线上故障；Agent 自行处理或分发，做不了时转负责人季润丰、吕强、丁哲炜。
+- Buzz **同仁堂(Embedded-ci)** · `@扁鹊-gitlab-codex-rw`。固件 GitLab CI 故障与接入需求；先按问题咨询，不把角色名当写入授权。
+
+按[平台服务转交流程](../../agent-harness/service-channel-setup/references/service-handoff.md)核对成员并由 AI 在已绑定的 Buzz Channel 提问或提需求。需要平台方动手时，交给已登记的本机 Buzz Agent，结果回原话题。

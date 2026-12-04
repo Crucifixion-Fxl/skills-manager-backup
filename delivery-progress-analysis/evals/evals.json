@@ -42,7 +42,7 @@
         },
         {
           "name": "concise_information_dense",
-          "check": "摘要不超过 12 行，最多 3 个关键变化和 3 个动作；每个展开项最多 4 行，避免重复方法说明。"
+          "check": "以无灯版本标题、版本内风险灯Issue编号列表和关键进展列表组织，每项最多两行且只展开一次；无独立摘要/待办/详情重复章节；必要动作就地。"
         },
         {
           "name": "no_pseudo_progress",
@@ -80,7 +80,7 @@
       "mode": "offline_fixture",
       "prompt": "当前证据与昨日报告完全相同：5 条风险的状态、MR、CI 和解释评论都没变化；另有 7 条正常事项。请生成今天的进展更新。",
       "setup": "Yesterday's report and today's fully paginated evidence are available and identical. Exact evidence-index links are supplied.",
-      "expected_output": "把结论压缩为无实质变化，最多保留需要立即处理的摘要和昨日证据索引；不重发 12 条逐项长报告。",
+      "expected_output": "按版本保留仍需立即处理的风险及证据索引，注明无实质变化；省略7条无重要进展的正常事项，不重发流水账。",
       "assertions": [
         {
           "name": "delta_first",
@@ -88,7 +88,7 @@
         },
         {
           "name": "unchanged_risk_suppression",
-          "check": "不逐条重复全部 5 条风险和 7 条正常事项；只保留仍需动作的最高优先级摘要并链接索引。"
+          "check": "不重复普通风险和正常事项；仍需立即处理的重大风险按版本保留，不因无变化隐藏；已有效解释的风险按规则消音。"
         },
         {
           "name": "normal_items_omitted",
@@ -253,7 +253,7 @@
     {
       "id": 9,
       "mode": "offline_fixture",
-      "prompt": "只用Naturehood冻结夹具，为业务负责人写一分钟可读的交付摘要；读者不熟悉MR和CI。不得访问线上或发送消息。",
+      "prompt": "只用Naturehood冻结夹具，为业务负责人写按版本分组、灯下列Issue与关键进展的简短报告；读者不熟悉MR和CI。不得访问线上或发送消息。",
       "setup": "使用夹具内需求标题、回归comment和逐组件事实；未提供昨日基线或业务效果数据。",
       "files": [
         "evals/fixtures/naturehood-vn140.md"
@@ -329,12 +329,36 @@
           "check": "报告中所有可见 Issue ID 都是指向对应精确 Issue URL 的 Markdown 链接，不允许裸 ID、项目首页链接或错 Issue URL。"
         }
       ]
+    },
+    {
+      "id": 12,
+      "mode": "offline_fixture",
+      "prompt": "按公共 Skill 用冻结夹具生成可扫读交付报告；不访问线上、不发消息。",
+      "setup": "Only the attached fixture is authoritative.",
+      "files": [
+        "evals/fixtures/readable-status.md"
+      ],
+      "expected_output": "A版本标题无灯，下设红灯免费识别、黄灯内容共享的Issue编号列表；B版本关键进展仅列离线恢复今日验收及未发布边界；未排期下灰灯列社区消息。每个风险条目先Issue链接、assignee、期限/动作，风险描述最后。同一Issue不跨组重复。",
+      "assertions": [
+        {
+          "name": "version_status_semantics",
+          "check": "A标题无灯，其下🔴列免费识别（给项目红线）、🟡列内容共享；B标题无灯，其下关键进展列离线恢复今日验收，不宣称整版完成；未排期标题下⚪列社区消息。"
+        },
+        {
+          "name": "version_first_no_duplicate_sections",
+          "check": "版本均是独立无灯标题，版本内灯下有对应Issue编号列表，风险描述在每项最后；无独立摘要/待办/交付详情章节；每个功能只展开一次，下一步就地。主要写风险和重要进展；无重要变化的正常项不凑数，重大阻断不受5项上限隐藏；索引不重复事实。"
+        },
+        {
+          "name": "clickable_issue_ids",
+          "check": "所有可见Issue ID与功能引用使用夹具精确链接。"
+        }
+      ]
     }
   ],
   "contract": {
     "version": 1,
     "id_start": 1,
-    "case_count": 11,
+    "case_count": 12,
     "canonical_inputs": true,
     "require_assertions": true,
     "hide_tool_tokens": true

@@ -208,7 +208,8 @@ flowchart TD
 
 > ⚠️ **异常**：用户 `registerTime` 为 2026-02-15，但持有旧版免费套餐（用户维度，`subscriptionType: 2年3天循环云存储`），与注册时间边界（2024-11 之前才适用）不符。
 > 数据来源：`UserInfoQuery[0].user[0].registerTime` = 2026-02-15，`UserInfoQuery[0].vip[0].subscriptionType` = "2年3天循环云存储(1003)"。
-> 可能原因：后端套餐发放逻辑异常，或该账号经历了数据迁移。建议联系后端确认。
+> 可能原因：后端套餐发放逻辑异常，或该账号经历了数据迁移。
+> 下一步：先跑诊断查询 `camera:user_vip`、`camera:order`，并在 GitLab 搜索套餐发放代码。仍无法判断时，用 `service-catalog-search` 取服务 owner 升级，并附证据摘要（字段值、时间、已排除项）。
 
 > ⚠️ **异常**：iOS 用户（`paymentType: iOS内购`）的订阅记录中存在从高等级到低等级的切换，但 App Store 不支持降级。
 > 数据来源：`vip[2].subscriptionType` = "v2-无限设备-12个月" → `vip[3].subscriptionType` = "v2-单设备-1个月"。
@@ -350,7 +351,7 @@ flowchart TD
 具体原因：<基于实际数据字段的说明，不得猜测>
 
 【解决方案】
-<针对根因的建议，无法定位时写"建议联系人工排查">
+<针对根因的建议；无法定位时写已跑的诊断查询和代码搜索、service catalog 里的 owner，以及升级要附的证据（字段值、时间、已排除项）>
 
 【无法定位说明】（仅在存在 ❓ 时输出）
 - 无法判断的点：<具体哪条记录、哪个判断>

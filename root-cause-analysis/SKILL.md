@@ -342,3 +342,11 @@ or recovery; otherwise deliver the bounded result and its remaining uncertainty.
 - `references/fishbone.md` — Fishbone / Ishikawa diagram (6M dimensions)
 - `references/kepner-tregoe.md` — Kepner-Tregoe IS/IS-NOT boundary definition
 - `references/stamp-stpa.md` — STAMP/STPA control-theoretic fault analysis
+
+## 平台服务协作
+
+- Buzz **devops** · `@运维需求处理`。先用相关 skill 自查、自助，做不了的运维、SRE 需求和问题带着证据来：仓库和权限、构建和流水线、镜像、ArgoCD、Vault 权限和密钥、Apollo，以及云资源、网络、DNS、证书、集群和节点、日志和监控平台、线上故障；Agent 自行处理或分发，做不了时转负责人季润丰、吕强、丁哲炜。
+- Buzz **sre-agent** · `@sre-investigator`。AWS fleet 只读排查；其他云或写操作需走已核验适用入口。
+- Buzz **运维值班告警群** · `@ops-oncall-desk`。运维告警、既有事故的协作分诊；紧急事故仍走既定值班和事故流程。
+
+按[平台服务转交流程](../../agent-harness/service-channel-setup/references/service-handoff.md)核对成员并由 AI 在已绑定的 Buzz Channel 提问或提需求。需要平台方动手时，交给已登记的本机 Buzz Agent，结果回原话题。

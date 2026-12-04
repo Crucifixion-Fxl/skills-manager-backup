@@ -714,6 +714,17 @@
             ],
             "title": "Form Url"
           },
+          "holdout_study_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holdout Study Id"
+          },
           "idea_id": {
             "anyOf": [
               {
@@ -2487,6 +2498,15 @@
           "asset": {
             "$ref": "#/components/schemas/AudienceAsset"
           },
+          "exclude_materializations": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/AudienceMaterializationReference"
+            },
+            "maxItems": 20,
+            "title": "Exclude Materializations",
+            "type": "array"
+          },
           "latest_materialization_request": {
             "anyOf": [
               {
@@ -2787,7 +2807,9 @@
                   "gte",
                   "lte",
                   "between",
-                  "is_null"
+                  "is_null",
+                  "contains_any",
+                  "contains_none"
                 ],
                 "type": "string"
               },
@@ -2978,7 +3000,9 @@
                   "gte",
                   "lte",
                   "between",
-                  "is_null"
+                  "is_null",
+                  "contains_any",
+                  "contains_none"
                 ],
                 "type": "string"
               },
@@ -3086,11 +3110,54 @@
       "AudienceCriteriaSpec-Input": {
         "additionalProperties": false,
         "properties": {
+          "exclude_materializations": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/AudienceMaterializationReference"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Exclude the union of exact same-Project Audience snapshots before sampling.",
+            "title": "Exclude Materializations"
+          },
+          "holdout_study_id": {
+            "anyOf": [
+              {
+                "pattern": "^research_[a-f0-9]{26}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Server-bound Research study; unavailable to generic Audience queries.",
+            "title": "Holdout Study Id"
+          },
           "registry_version": {
             "maxLength": 100,
             "minLength": 1,
             "title": "Registry Version",
             "type": "string"
+          },
+          "sample_size": {
+            "anyOf": [
+              {
+                "maximum": 100000.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Maximum deterministic cohort size; fewer accounts may qualify.",
+            "title": "Sample Size"
           },
           "schema_version": {
             "const": "audience-criteria-v1",
@@ -3112,11 +3179,54 @@
       "AudienceCriteriaSpec-Output": {
         "additionalProperties": false,
         "properties": {
+          "exclude_materializations": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/AudienceMaterializationReference"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Exclude the union of exact same-Project Audience snapshots before sampling.",
+            "title": "Exclude Materializations"
+          },
+          "holdout_study_id": {
+            "anyOf": [
+              {
+                "pattern": "^research_[a-f0-9]{26}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Server-bound Research study; unavailable to generic Audience queries.",
+            "title": "Holdout Study Id"
+          },
           "registry_version": {
             "maxLength": 100,
             "minLength": 1,
             "title": "Registry Version",
             "type": "string"
+          },
+          "sample_size": {
+            "anyOf": [
+              {
+                "maximum": 100000.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Maximum deterministic cohort size; fewer accounts may qualify.",
+            "title": "Sample Size"
           },
           "schema_version": {
             "const": "audience-criteria-v1",
@@ -3133,6 +3243,170 @@
           "where"
         ],
         "title": "AudienceCriteriaSpec",
+        "type": "object"
+      },
+      "AudienceExclusionCandidate": {
+        "additionalProperties": false,
+        "properties": {
+          "audience_id": {
+            "pattern": "^aqp_[a-f0-9]{26}$",
+            "title": "Audience Id",
+            "type": "string"
+          },
+          "materialization_request_id": {
+            "pattern": "^amrq_[a-f0-9]{26}$",
+            "title": "Materialization Request Id",
+            "type": "string"
+          },
+          "materialization_run_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Materialization Run Id",
+            "type": "string"
+          },
+          "member_count": {
+            "minimum": 0.0,
+            "title": "Member Count",
+            "type": "integer"
+          },
+          "name": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "requested_at": {
+            "format": "date-time",
+            "title": "Requested At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "audience_id",
+          "materialization_request_id",
+          "materialization_run_id",
+          "name",
+          "member_count",
+          "requested_at"
+        ],
+        "title": "AudienceExclusionCandidate",
+        "type": "object"
+      },
+      "AudienceExclusionCandidates": {
+        "additionalProperties": false,
+        "properties": {
+          "binding_revision": {
+            "pattern": "^pbr_[a-f0-9]{64}$",
+            "title": "Binding Revision",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AudienceExclusionCandidate"
+            },
+            "maxItems": 50,
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "project_id": {
+            "pattern": "^[a-z][a-z0-9-]{1,62}$",
+            "title": "Project Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_id",
+          "binding_revision",
+          "items"
+        ],
+        "title": "AudienceExclusionCandidates",
+        "type": "object"
+      },
+      "AudienceMaterializationReference": {
+        "additionalProperties": false,
+        "description": "An exact successful Audience batch, never a mutable Audience name alone.",
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "audience_id": {
+                "pattern": "^aqp_[a-f0-9]{26}$",
+                "type": "string"
+              },
+              "materialization_request_id": {
+                "pattern": "^amrq_[a-f0-9]{26}$",
+                "type": "string"
+              },
+              "materialization_run_id": {
+                "pattern": "^[A-Za-z0-9_-]{1,128}$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "audience_id",
+              "materialization_request_id",
+              "materialization_run_id"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "audience_id": {
+                "pattern": "^rsel_[a-f0-9]{26}$",
+                "type": "string"
+              },
+              "materialization_request_id": {
+                "pattern": "^rrq_[a-f0-9]{26}$",
+                "type": "string"
+              },
+              "materialization_run_id": {
+                "pattern": "^[A-Za-z0-9_-]{1,128}$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "audience_id",
+              "materialization_request_id",
+              "materialization_run_id"
+            ],
+            "type": "object"
+          }
+        ],
+        "properties": {
+          "audience_id": {
+            "pattern": "^(?:aqp|rsel)_[a-f0-9]{26}$",
+            "title": "Audience Id",
+            "type": "string"
+          },
+          "materialization_request_id": {
+            "pattern": "^(?:amrq|rrq)_[a-f0-9]{26}$",
+            "title": "Materialization Request Id",
+            "type": "string"
+          },
+          "materialization_run_id": {
+            "pattern": "^[A-Za-z0-9_-]{1,128}$",
+            "title": "Materialization Run Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "audience_id",
+          "materialization_request_id",
+          "materialization_run_id"
+        ],
+        "title": "AudienceMaterializationReference",
         "type": "object"
       },
       "AudienceQueryAggregateCapability": {
@@ -3208,6 +3482,16 @@
             },
             "title": "Edges",
             "type": "array"
+          },
+          "mailchimp_business_name_available": {
+            "default": false,
+            "title": "Mailchimp Business Name Available",
+            "type": "boolean"
+          },
+          "mailchimp_sync_available": {
+            "default": false,
+            "title": "Mailchimp Sync Available",
+            "type": "boolean"
           },
           "materialization_available": {
             "default": false,
@@ -3349,7 +3633,8 @@
               "integer",
               "number",
               "boolean",
-              "timestamp"
+              "timestamp",
+              "string_array"
             ],
             "title": "Value Type",
             "type": "string"
@@ -3594,6 +3879,17 @@
             ],
             "title": "Form Url"
           },
+          "holdout_study_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holdout Study Id"
+          },
           "idea_id": {
             "anyOf": [
               {
@@ -3674,6 +3970,585 @@
           "binding_revision"
         ],
         "title": "BindingResult",
+        "type": "object"
+      },
+      "CampaignObservation": {
+        "additionalProperties": false,
+        "properties": {
+          "campaign_id": {
+            "title": "Campaign Id",
+            "type": "string"
+          },
+          "clicks_tracking": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clicks Tracking"
+          },
+          "opens_tracking": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opens Tracking"
+          },
+          "status": {
+            "enum": [
+              "sent",
+              "not_sent",
+              "unknown"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "campaign_id",
+          "status"
+        ],
+        "title": "CampaignObservation",
+        "type": "object"
+      },
+      "ContactActivityObservation": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "open",
+              "click",
+              "sent",
+              "bounce",
+              "unsub",
+              "unknown"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "display_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Url"
+          },
+          "link_reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link Reference"
+          },
+          "timestamp": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timestamp"
+          }
+        },
+        "required": [
+          "action",
+          "timestamp"
+        ],
+        "title": "ContactActivityObservation",
+        "type": "object"
+      },
+      "EngagementCampaigns": {
+        "additionalProperties": false,
+        "properties": {
+          "binding_revision": {
+            "title": "Binding Revision",
+            "type": "string"
+          },
+          "campaigns": {
+            "items": {
+              "$ref": "#/components/schemas/CampaignObservation"
+            },
+            "title": "Campaigns",
+            "type": "array"
+          },
+          "count": {
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "has_more": {
+            "title": "Has More",
+            "type": "boolean"
+          },
+          "observed_at": {
+            "format": "date-time",
+            "title": "Observed At",
+            "type": "string"
+          },
+          "offset": {
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "project_id": {
+            "title": "Project Id",
+            "type": "string"
+          },
+          "total_items": {
+            "minimum": 0.0,
+            "title": "Total Items",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "project_id",
+          "binding_revision",
+          "observed_at",
+          "campaigns",
+          "total_items",
+          "count",
+          "offset",
+          "has_more"
+        ],
+        "title": "EngagementCampaigns",
+        "type": "object"
+      },
+      "EngagementCapabilities": {
+        "additionalProperties": false,
+        "properties": {
+          "aggregate_available": {
+            "title": "Aggregate Available",
+            "type": "boolean"
+          },
+          "binding_revision": {
+            "title": "Binding Revision",
+            "type": "string"
+          },
+          "contact_activity_available": {
+            "title": "Contact Activity Available",
+            "type": "boolean"
+          },
+          "links_available": {
+            "title": "Links Available",
+            "type": "boolean"
+          },
+          "observed_at": {
+            "format": "date-time",
+            "title": "Observed At",
+            "type": "string"
+          },
+          "project_id": {
+            "title": "Project Id",
+            "type": "string"
+          },
+          "unavailable_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unavailable Reason"
+          }
+        },
+        "required": [
+          "project_id",
+          "binding_revision",
+          "observed_at",
+          "aggregate_available",
+          "links_available",
+          "contact_activity_available"
+        ],
+        "title": "EngagementCapabilities",
+        "type": "object"
+      },
+      "EngagementContactActivity": {
+        "additionalProperties": false,
+        "properties": {
+          "activity": {
+            "items": {
+              "$ref": "#/components/schemas/ContactActivityObservation"
+            },
+            "title": "Activity",
+            "type": "array"
+          },
+          "availability": {
+            "enum": [
+              "available",
+              "not_sent",
+              "unknown",
+              "report_unavailable"
+            ],
+            "title": "Availability",
+            "type": "string"
+          },
+          "binding_revision": {
+            "title": "Binding Revision",
+            "type": "string"
+          },
+          "campaign_id": {
+            "title": "Campaign Id",
+            "type": "string"
+          },
+          "count": {
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "has_more_returned_items": {
+            "title": "Has More Returned Items",
+            "type": "boolean"
+          },
+          "observed_at": {
+            "format": "date-time",
+            "title": "Observed At",
+            "type": "string"
+          },
+          "offset": {
+            "maximum": 2000.0,
+            "minimum": 0.0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "project_id": {
+            "title": "Project Id",
+            "type": "string"
+          },
+          "provider_activity_limit": {
+            "default": 2000,
+            "title": "Provider Activity Limit",
+            "type": "integer"
+          },
+          "provider_history_complete": {
+            "default": false,
+            "title": "Provider History Complete",
+            "type": "boolean"
+          },
+          "returned_activity_items": {
+            "minimum": 0.0,
+            "title": "Returned Activity Items",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "project_id",
+          "binding_revision",
+          "observed_at",
+          "campaign_id",
+          "availability",
+          "activity",
+          "count",
+          "offset",
+          "returned_activity_items",
+          "has_more_returned_items"
+        ],
+        "title": "EngagementContactActivity",
+        "type": "object"
+      },
+      "EngagementLinks": {
+        "additionalProperties": false,
+        "properties": {
+          "availability": {
+            "enum": [
+              "available",
+              "not_sent",
+              "unknown",
+              "report_unavailable",
+              "tracking_disabled"
+            ],
+            "title": "Availability",
+            "type": "string"
+          },
+          "binding_revision": {
+            "title": "Binding Revision",
+            "type": "string"
+          },
+          "campaign_id": {
+            "title": "Campaign Id",
+            "type": "string"
+          },
+          "count": {
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "filter_bots": {
+            "title": "Filter Bots",
+            "type": "boolean"
+          },
+          "has_more": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Has More"
+          },
+          "links": {
+            "items": {
+              "$ref": "#/components/schemas/LinkObservation"
+            },
+            "title": "Links",
+            "type": "array"
+          },
+          "observation_window_complete": {
+            "default": false,
+            "title": "Observation Window Complete",
+            "type": "boolean"
+          },
+          "observed_at": {
+            "format": "date-time",
+            "title": "Observed At",
+            "type": "string"
+          },
+          "offset": {
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "project_id": {
+            "title": "Project Id",
+            "type": "string"
+          },
+          "total_items": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Items"
+          }
+        },
+        "required": [
+          "project_id",
+          "binding_revision",
+          "observed_at",
+          "campaign_id",
+          "availability",
+          "links",
+          "total_items",
+          "count",
+          "offset",
+          "has_more",
+          "filter_bots"
+        ],
+        "title": "EngagementLinks",
+        "type": "object"
+      },
+      "EngagementMetrics": {
+        "additionalProperties": false,
+        "properties": {
+          "click_rate": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Click Rate"
+          },
+          "clicks_total": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clicks Total"
+          },
+          "emails_sent": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Emails Sent"
+          },
+          "open_rate": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Open Rate"
+          },
+          "opens_total": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opens Total"
+          },
+          "unique_clicking_contacts": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unique Clicking Contacts"
+          },
+          "unique_link_clicks": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unique Link Clicks"
+          },
+          "unique_opens": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unique Opens"
+          },
+          "unsubscribes": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unsubscribes"
+          }
+        },
+        "title": "EngagementMetrics",
+        "type": "object"
+      },
+      "EngagementReport": {
+        "additionalProperties": false,
+        "properties": {
+          "availability": {
+            "enum": [
+              "available",
+              "not_sent",
+              "unknown",
+              "report_unavailable"
+            ],
+            "title": "Availability",
+            "type": "string"
+          },
+          "binding_revision": {
+            "title": "Binding Revision",
+            "type": "string"
+          },
+          "bot_filter": {
+            "const": "provider_unfiltered",
+            "default": "provider_unfiltered",
+            "title": "Bot Filter",
+            "type": "string"
+          },
+          "campaign": {
+            "$ref": "#/components/schemas/CampaignObservation"
+          },
+          "campaign_id": {
+            "title": "Campaign Id",
+            "type": "string"
+          },
+          "metrics": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EngagementMetrics"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "observation_window_complete": {
+            "default": false,
+            "title": "Observation Window Complete",
+            "type": "boolean"
+          },
+          "observed_at": {
+            "format": "date-time",
+            "title": "Observed At",
+            "type": "string"
+          },
+          "project_id": {
+            "title": "Project Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_id",
+          "binding_revision",
+          "observed_at",
+          "campaign_id",
+          "campaign",
+          "availability",
+          "metrics"
+        ],
+        "title": "EngagementReport",
         "type": "object"
       },
       "FormPublication": {
@@ -3770,6 +4645,17 @@
             ],
             "title": "Form Url"
           },
+          "holdout_study_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holdout Study Id"
+          },
           "idea_id": {
             "anyOf": [
               {
@@ -3864,6 +4750,120 @@
           }
         },
         "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "HoldoutConfigure": {
+        "additionalProperties": false,
+        "properties": {
+          "last_batch_expires_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Batch Expires On"
+          }
+        },
+        "title": "HoldoutConfigure",
+        "type": "object"
+      },
+      "HoldoutPreview": {
+        "additionalProperties": false,
+        "properties": {
+          "algorithm": {
+            "const": "research-holdout-v1",
+            "title": "Algorithm",
+            "type": "string"
+          },
+          "control_basis_points": {
+            "const": 500,
+            "title": "Control Basis Points",
+            "type": "integer"
+          },
+          "eligible_control_count": {
+            "minimum": 0.0,
+            "title": "Eligible Control Count",
+            "type": "integer"
+          },
+          "eligible_invitation_count": {
+            "minimum": 0.0,
+            "title": "Eligible Invitation Count",
+            "type": "integer"
+          },
+          "study_research_id": {
+            "pattern": "^research_[a-f0-9]{26}$",
+            "title": "Study Research Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "study_research_id",
+          "algorithm",
+          "control_basis_points",
+          "eligible_invitation_count",
+          "eligible_control_count"
+        ],
+        "title": "HoldoutPreview",
+        "type": "object"
+      },
+      "HoldoutStatus": {
+        "additionalProperties": false,
+        "properties": {
+          "algorithm": {
+            "const": "research-holdout-v1",
+            "title": "Algorithm",
+            "type": "string"
+          },
+          "close_available": {
+            "const": false,
+            "default": false,
+            "title": "Close Available",
+            "type": "boolean"
+          },
+          "close_unavailable_reason": {
+            "default": "research_holdout_close_evidence_unavailable",
+            "title": "Close Unavailable Reason",
+            "type": "string"
+          },
+          "control_basis_points": {
+            "const": 500,
+            "title": "Control Basis Points",
+            "type": "integer"
+          },
+          "last_batch_expires_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Batch Expires On"
+          },
+          "protection": {
+            "const": "active",
+            "default": "active",
+            "title": "Protection",
+            "type": "string"
+          },
+          "study_research_id": {
+            "title": "Study Research Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "study_research_id",
+          "algorithm",
+          "control_basis_points",
+          "last_batch_expires_on"
+        ],
+        "title": "HoldoutStatus",
         "type": "object"
       },
       "IdeaCreate": {
@@ -4594,6 +5594,63 @@
         "title": "LinkItem",
         "type": "object"
       },
+      "LinkObservation": {
+        "additionalProperties": false,
+        "properties": {
+          "clicks_total": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clicks Total"
+          },
+          "display_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Url"
+          },
+          "link_id": {
+            "title": "Link Id",
+            "type": "string"
+          },
+          "link_reference": {
+            "title": "Link Reference",
+            "type": "string"
+          },
+          "unique_clicks": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unique Clicks"
+          }
+        },
+        "required": [
+          "link_id",
+          "link_reference",
+          "display_url",
+          "clicks_total",
+          "unique_clicks"
+        ],
+        "title": "LinkObservation",
+        "type": "object"
+      },
       "LinkPage": {
         "additionalProperties": false,
         "properties": {
@@ -4923,7 +5980,8 @@
             "enum": [
               "materialize",
               "prepare_personalized_links",
-              "sync_brevo"
+              "sync_brevo",
+              "sync_mailchimp"
             ],
             "title": "Operation",
             "type": "string"
@@ -4946,6 +6004,20 @@
             ],
             "description": "Materialize only: deterministically select exactly N users from the approved selection. Omit for the complete selection. N above the approved count is rejected. Each Research has one materialization; create another Research for a separate sampling round.",
             "title": "Sample Size"
+          },
+          "segment_name": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Mailchimp sync only: optional business Tag name. When available, omission freezes the Research title.",
+            "title": "Segment Name"
           },
           "source_materialization_run_id": {
             "anyOf": [
@@ -5342,6 +6414,7 @@
                   "project_query_sync_identity_resolution_failed",
                   "project_query_sync_materialization_witness_failed",
                   "project_query_sync_provider_failed",
+                  "project_query_sync_name_conflict",
                   "project_query_sync_reconciliation_required",
                   "project_query_sync_request_invalid",
                   "project_query_sync_terminal_failure"
@@ -5376,6 +6449,18 @@
             ],
             "title": "Status",
             "type": "string"
+          },
+          "suppression_skipped_count": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suppression Skipped Count"
           },
           "sync_request_id": {
             "pattern": "^(?:asrq|bsrq)_[a-f0-9]{26}$",
@@ -8054,6 +9139,20 @@
             "pattern": "^[A-Za-z0-9_.:-]+$",
             "title": "Materialization Run Id",
             "type": "string"
+          },
+          "segment_name": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Mailchimp Tag business name, trimmed and NFC-normalized. Requires mailchimp_business_name_available; omitted defaults to the plan name when enabled. Frozen for each idempotency key.",
+            "title": "Segment Name"
           }
         },
         "required": [
@@ -8106,6 +9205,18 @@
               }
             ],
             "title": "Added Count"
+          },
+          "archived_count": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archived Count"
           },
           "audience_detail_url": {
             "anyOf": [
@@ -8177,7 +9288,7 @@
                 "type": "null"
               }
             ],
-            "description": "Optional Brevo console link from this request's actual persisted List ID; null until available. Requires browser login.",
+            "description": "Optional provider console entrance from this request's persisted target; null until available. Requires browser login.",
             "title": "Provider Resource Url"
           },
           "removed_count": {
@@ -8191,6 +9302,30 @@
             ],
             "title": "Removed Count"
           },
+          "restored_count": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Restored Count"
+          },
+          "retained_elsewhere_count": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retained Elsewhere Count"
+          },
           "safe_error_code": {
             "anyOf": [
               {
@@ -8201,6 +9336,7 @@
                   "project_query_sync_identity_resolution_failed",
                   "project_query_sync_materialization_witness_failed",
                   "project_query_sync_provider_failed",
+                  "project_query_sync_name_conflict",
                   "project_query_sync_reconciliation_required",
                   "project_query_sync_request_invalid",
                   "project_query_sync_terminal_failure"
@@ -8213,6 +9349,18 @@
             ],
             "description": "Always present. Null until a terminal non-success result. The API maps approved DATA stages to this closed public taxonomy and maps missing or unknown stored text to project_query_sync_terminal_failure for failed status, or project_query_sync_reconciliation_required for reconcile_required status; raw provider or worker errors are never exposed.",
             "title": "Safe Error Code"
+          },
+          "segment_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Frozen Mailchimp Tag business name for v4 requests; null for historical or other provider requests.",
+            "title": "Segment Name"
           },
           "skipped_count": {
             "anyOf": [
@@ -8236,6 +9384,18 @@
             "title": "Status",
             "type": "string"
           },
+          "suppression_skipped_count": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suppression Skipped Count"
+          },
           "sync_request_id": {
             "title": "Sync Request Id",
             "type": "string"
@@ -8250,6 +9410,18 @@
               }
             ],
             "title": "Unapproved Domain Count"
+          },
+          "unmanaged_preserved_count": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unmanaged Preserved Count"
           }
         },
         "required": [
@@ -8446,7 +9618,10 @@
         "additionalProperties": false,
         "properties": {
           "channel": {
-            "const": "brevo",
+            "enum": [
+              "brevo",
+              "mailchimp"
+            ],
             "title": "Channel",
             "type": "string"
           },
@@ -8676,6 +9851,18 @@
             "title": "Status",
             "type": "string"
           },
+          "suppression_skipped_count": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suppression Skipped Count"
+          },
           "sync_request_id": {
             "pattern": "^(?:asrq|bsrq)_[a-f0-9]{26}$",
             "title": "Sync Request Id",
@@ -8753,9 +9940,16 @@
             "type": "string"
           },
           "external_url": {
-            "maxLength": 1000,
-            "title": "External Url",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "External Url"
           },
           "id": {
             "pattern": "^[1-9]\\d{0,18}$",
@@ -8763,15 +9957,25 @@
             "type": "string"
           },
           "parent_id": {
-            "title": "Parent Id",
-            "type": "null"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id"
           },
           "parent_web_id": {
             "title": "Parent Web Id",
             "type": "null"
           },
           "type": {
-            "const": "list",
+            "enum": [
+              "list",
+              "segment"
+            ],
             "title": "Type",
             "type": "string"
           }
@@ -8779,8 +9983,7 @@
         "required": [
           "type",
           "id",
-          "display_name",
-          "external_url"
+          "display_name"
         ],
         "title": "ProjectSyncTarget",
         "type": "object"
@@ -9296,6 +10499,62 @@
       },
       "ProviderCreate": {
         "additionalProperties": false,
+        "oneOf": [
+          {
+            "properties": {
+              "body": {
+                "not": {
+                  "type": "null"
+                }
+              },
+              "form_url": {
+                "type": "null"
+              },
+              "source_research_id": {
+                "type": "null"
+              }
+            },
+            "required": [
+              "body"
+            ]
+          },
+          {
+            "properties": {
+              "body": {
+                "type": "null"
+              },
+              "form_url": {
+                "not": {
+                  "type": "null"
+                }
+              },
+              "source_research_id": {
+                "type": "null"
+              }
+            },
+            "required": [
+              "form_url"
+            ]
+          },
+          {
+            "properties": {
+              "body": {
+                "type": "null"
+              },
+              "form_url": {
+                "type": "null"
+              },
+              "source_research_id": {
+                "not": {
+                  "type": "null"
+                }
+              }
+            },
+            "required": [
+              "source_research_id"
+            ]
+          }
+        ],
         "properties": {
           "body": {
             "anyOf": [
@@ -9383,6 +10642,18 @@
       "ReceiptStatus": {
         "additionalProperties": false,
         "properties": {
+          "archived_count": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archived Count"
+          },
           "data_run_id": {
             "anyOf": [
               {
@@ -9415,6 +10686,17 @@
               }
             ],
             "title": "Error Code"
+          },
+          "exclusion_reference": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AudienceMaterializationReference"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Verified exact successful Research audience snapshot for later exclusion; absent when unavailable, never inferred from a Research id or candidate count."
           },
           "expected_count": {
             "anyOf": [
@@ -9453,13 +10735,78 @@
             "title": "Operation",
             "type": "string"
           },
+          "provider_kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "brevo",
+                  "mailchimp"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider Kind"
+          },
+          "provider_resource_url": {
+            "anyOf": [
+              {
+                "maxLength": 2048,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Exact successful Mailchimp Tag link from verified destination metadata; never constructed by the Agent.",
+            "title": "Provider Resource Url"
+          },
           "request_id": {
             "title": "Request Id",
             "type": "string"
           },
+          "restored_count": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Restored Count"
+          },
+          "retained_elsewhere_count": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retained Elsewhere Count"
+          },
           "revision": {
             "title": "Revision",
             "type": "integer"
+          },
+          "segment_name": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Verified final business Tag name from the exact successful sync; null for legacy or unavailable evidence.",
+            "title": "Segment Name"
           },
           "selected_count": {
             "anyOf": [
@@ -9497,6 +10844,41 @@
           "state": {
             "title": "State",
             "type": "string"
+          },
+          "static_segment_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Static Segment Id"
+          },
+          "suppression_skipped_count": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suppression Skipped Count"
+          },
+          "unmanaged_preserved_count": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unmanaged Preserved Count"
           }
         },
         "required": [
@@ -10400,6 +11782,15 @@
           "asset": {
             "$ref": "#/components/schemas/ResearchAudienceAsset"
           },
+          "exclude_materializations": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/AudienceMaterializationReference"
+            },
+            "maxItems": 20,
+            "title": "Exclude Materializations",
+            "type": "array"
+          },
           "materializations": {
             "items": {
               "$ref": "#/components/schemas/ResearchAudienceMaterialization"
@@ -10449,6 +11840,15 @@
       "ResearchAudienceForResearch": {
         "additionalProperties": false,
         "properties": {
+          "exclude_materializations": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/AudienceMaterializationReference"
+            },
+            "maxItems": 20,
+            "title": "Exclude Materializations",
+            "type": "array"
+          },
           "idea_id": {
             "pattern": "^idea_[A-Za-z0-9]{20,32}$",
             "title": "Idea Id",
@@ -10575,6 +11975,16 @@
       "ResearchAudienceMaterialization": {
         "additionalProperties": false,
         "properties": {
+          "exclusion_reference": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AudienceMaterializationReference"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "materialization_run_id": {
             "anyOf": [
               {
@@ -10716,6 +12126,17 @@
             ],
             "title": "Form Url"
           },
+          "holdout_study_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holdout Study Id"
+          },
           "idea_id": {
             "anyOf": [
               {
@@ -10801,6 +12222,19 @@
         "additionalProperties": false,
         "description": "Create a durable questionnaire Research container.\n\nOmitting ``idea_id`` creates or replays a deterministic Project Idea whose\ntitle is the selected ``research_id`` and persists that Idea on the new\nResearch binding. An exact legacy-ID binding is replayed before a new\nrevision-bound ID is created only when it already carries the expected\nIdea. A historical legacy binding with a null Idea fails closed until the\nexplicit reconciliation workflow repairs it. Supplying ``idea_id`` retains\nexact scoped validation.",
         "properties": {
+          "holdout_study_id": {
+            "anyOf": [
+              {
+                "pattern": "^research_[a-f0-9]{26}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Join an existing active same-Project holdout study; immutable on replay.",
+            "title": "Holdout Study Id"
+          },
           "idea_id": {
             "anyOf": [
               {
@@ -10840,6 +12274,1005 @@
           "idempotency_key"
         ],
         "title": "ResearchCreate",
+        "type": "object"
+      },
+      "ResearchDesign": {
+        "additionalProperties": false,
+        "properties": {
+          "binding_revision": {
+            "title": "Binding Revision",
+            "type": "string"
+          },
+          "design": {
+            "$ref": "#/components/schemas/ResearchDesignBody"
+          },
+          "design_version": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Design Version",
+            "type": "string"
+          },
+          "project_id": {
+            "title": "Project Id",
+            "type": "string"
+          },
+          "purpose": {
+            "title": "Purpose",
+            "type": "string"
+          },
+          "source_project_id": {
+            "title": "Source Project Id",
+            "type": "string"
+          },
+          "source_research_id": {
+            "title": "Source Research Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_project_id",
+          "source_research_id",
+          "title",
+          "project_id",
+          "binding_revision",
+          "purpose",
+          "design_version",
+          "design"
+        ],
+        "title": "ResearchDesign",
+        "type": "object"
+      },
+      "ResearchDesignBody": {
+        "additionalProperties": false,
+        "properties": {
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/ResearchDesignQuestion"
+            },
+            "title": "Fields",
+            "type": "array"
+          },
+          "logic": {
+            "items": {
+              "$ref": "#/components/schemas/ResearchDesignLogic"
+            },
+            "title": "Logic",
+            "type": "array"
+          },
+          "thankyou_screens": {
+            "items": {
+              "$ref": "#/components/schemas/ResearchDesignScreen"
+            },
+            "title": "Thankyou Screens",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "welcome_screens": {
+            "items": {
+              "$ref": "#/components/schemas/ResearchDesignScreen"
+            },
+            "title": "Welcome Screens",
+            "type": "array"
+          }
+        },
+        "required": [
+          "title",
+          "fields"
+        ],
+        "title": "ResearchDesignBody",
+        "type": "object"
+      },
+      "ResearchDesignChoice": {
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "ref": {
+            "title": "Ref",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ref",
+          "label"
+        ],
+        "title": "ResearchDesignChoice",
+        "type": "object"
+      },
+      "ResearchDesignCondition": {
+        "additionalProperties": false,
+        "properties": {
+          "op": {
+            "enum": [
+              "always",
+              "is",
+              "is_not",
+              "equal",
+              "not_equal",
+              "lower_than",
+              "greater_than",
+              "lower_equal_than",
+              "greater_equal_than",
+              "contains",
+              "not_contains",
+              "begins_with",
+              "ends_with",
+              "and",
+              "or"
+            ],
+            "title": "Op",
+            "type": "string"
+          },
+          "vars": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ResearchDesignCondition"
+                },
+                {
+                  "$ref": "#/components/schemas/ResearchDesignLogicVariable"
+                }
+              ]
+            },
+            "title": "Vars",
+            "type": "array"
+          }
+        },
+        "required": [
+          "op",
+          "vars"
+        ],
+        "title": "ResearchDesignCondition",
+        "type": "object"
+      },
+      "ResearchDesignJump": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "const": "jump",
+            "title": "Action",
+            "type": "string"
+          },
+          "condition": {
+            "$ref": "#/components/schemas/ResearchDesignCondition"
+          },
+          "details": {
+            "$ref": "#/components/schemas/ResearchDesignJumpDetails"
+          }
+        },
+        "required": [
+          "action",
+          "details",
+          "condition"
+        ],
+        "title": "ResearchDesignJump",
+        "type": "object"
+      },
+      "ResearchDesignJumpDetails": {
+        "additionalProperties": false,
+        "properties": {
+          "to": {
+            "$ref": "#/components/schemas/ResearchDesignJumpTarget"
+          }
+        },
+        "required": [
+          "to"
+        ],
+        "title": "ResearchDesignJumpDetails",
+        "type": "object"
+      },
+      "ResearchDesignJumpTarget": {
+        "additionalProperties": false,
+        "properties": {
+          "type": {
+            "enum": [
+              "field",
+              "thankyou"
+            ],
+            "title": "Type",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "value"
+        ],
+        "title": "ResearchDesignJumpTarget",
+        "type": "object"
+      },
+      "ResearchDesignLabels": {
+        "additionalProperties": false,
+        "properties": {
+          "center": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Center"
+          },
+          "left": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Left"
+          },
+          "right": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Right"
+          }
+        },
+        "title": "ResearchDesignLabels",
+        "type": "object"
+      },
+      "ResearchDesignList": {
+        "additionalProperties": false,
+        "properties": {
+          "binding_revision": {
+            "title": "Binding Revision",
+            "type": "string"
+          },
+          "has_more": {
+            "title": "Has More",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ResearchDesignSummary"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "project_id": {
+            "title": "Project Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_id",
+          "binding_revision",
+          "items",
+          "limit",
+          "offset",
+          "has_more"
+        ],
+        "title": "ResearchDesignList",
+        "type": "object"
+      },
+      "ResearchDesignLogic": {
+        "additionalProperties": false,
+        "properties": {
+          "actions": {
+            "items": {
+              "$ref": "#/components/schemas/ResearchDesignJump"
+            },
+            "title": "Actions",
+            "type": "array"
+          },
+          "ref": {
+            "title": "Ref",
+            "type": "string"
+          },
+          "type": {
+            "const": "field",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "ref",
+          "actions"
+        ],
+        "title": "ResearchDesignLogic",
+        "type": "object"
+      },
+      "ResearchDesignLogicVariable": {
+        "additionalProperties": false,
+        "properties": {
+          "type": {
+            "enum": [
+              "field",
+              "choice",
+              "constant"
+            ],
+            "title": "Type",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "type",
+          "value"
+        ],
+        "title": "ResearchDesignLogicVariable",
+        "type": "object"
+      },
+      "ResearchDesignQuestion": {
+        "additionalProperties": false,
+        "properties": {
+          "properties": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ResearchDesignQuestionProperties"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ref": {
+            "title": "Ref",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "short_text",
+                  "long_text",
+                  "multiple_choice",
+                  "dropdown",
+                  "yes_no",
+                  "rating",
+                  "opinion_scale",
+                  "number",
+                  "date",
+                  "email",
+                  "website",
+                  "legal",
+                  "statement",
+                  "group",
+                  "ranking",
+                  "matrix"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type"
+          },
+          "validations": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ResearchDesignValidations"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "ref",
+          "title"
+        ],
+        "title": "ResearchDesignQuestion",
+        "type": "object"
+      },
+      "ResearchDesignQuestionProperties": {
+        "additionalProperties": false,
+        "properties": {
+          "allow_multiple_selection": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Allow Multiple Selection"
+          },
+          "allow_other_choice": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Allow Other Choice"
+          },
+          "alphabetical_order": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alphabetical Order"
+          },
+          "button_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Button Text"
+          },
+          "choices": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ResearchDesignChoice"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Choices"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "fields": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ResearchDesignQuestion"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fields"
+          },
+          "hide_marks": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hide Marks"
+          },
+          "labels": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ResearchDesignLabels"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "none_of_the_above": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "None Of The Above"
+          },
+          "randomize": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Randomize"
+          },
+          "separator": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Separator"
+          },
+          "shape": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shape"
+          },
+          "show_button": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Show Button"
+          },
+          "start_at_one": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start At One"
+          },
+          "steps": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Steps"
+          },
+          "structure": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Structure"
+          },
+          "supersized": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supersized"
+          },
+          "vertical_alignment": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vertical Alignment"
+          }
+        },
+        "title": "ResearchDesignQuestionProperties",
+        "type": "object"
+      },
+      "ResearchDesignScreen": {
+        "additionalProperties": false,
+        "properties": {
+          "properties": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ResearchDesignScreenProperties"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ref": {
+            "title": "Ref",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ref",
+          "title"
+        ],
+        "title": "ResearchDesignScreen",
+        "type": "object"
+      },
+      "ResearchDesignScreenProperties": {
+        "additionalProperties": false,
+        "properties": {
+          "allow_multiple_selection": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Allow Multiple Selection"
+          },
+          "allow_other_choice": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Allow Other Choice"
+          },
+          "alphabetical_order": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alphabetical Order"
+          },
+          "button_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Button Text"
+          },
+          "choices": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ResearchDesignChoice"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Choices"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "fields": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ResearchDesignQuestion"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fields"
+          },
+          "hide_marks": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hide Marks"
+          },
+          "labels": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ResearchDesignLabels"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "randomize": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Randomize"
+          },
+          "separator": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Separator"
+          },
+          "shape": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shape"
+          },
+          "share_icons": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Share Icons"
+          },
+          "show_button": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Show Button"
+          },
+          "start_at_one": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start At One"
+          },
+          "steps": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Steps"
+          },
+          "structure": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Structure"
+          },
+          "supersized": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supersized"
+          },
+          "vertical_alignment": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vertical Alignment"
+          }
+        },
+        "title": "ResearchDesignScreenProperties",
+        "type": "object"
+      },
+      "ResearchDesignSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "source_project_id": {
+            "title": "Source Project Id",
+            "type": "string"
+          },
+          "source_research_id": {
+            "title": "Source Research Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_project_id",
+          "source_research_id",
+          "title"
+        ],
+        "title": "ResearchDesignSummary",
+        "type": "object"
+      },
+      "ResearchDesignValidations": {
+        "additionalProperties": false,
+        "properties": {
+          "max_length": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Length"
+          },
+          "max_selection": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Selection"
+          },
+          "max_value": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Value"
+          },
+          "min_selection": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Selection"
+          },
+          "min_value": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Value"
+          },
+          "required": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Required"
+          }
+        },
+        "title": "ResearchDesignValidations",
         "type": "object"
       },
       "ResearchList": {
@@ -10968,6 +13401,21 @@
             "title": "Project Id",
             "type": "string"
           },
+          "provider_kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "brevo",
+                  "mailchimp"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider Kind"
+          },
           "research_id": {
             "pattern": "^research_[a-f0-9]{26}$",
             "title": "Research Id",
@@ -10996,6 +13444,30 @@
               }
             ],
             "title": "Sent Count"
+          },
+          "unique_click_count": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unique Click Count"
+          },
+          "unique_open_count": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unique Open Count"
           },
           "unique_response_count": {
             "minimum": 0.0,
@@ -11026,6 +13498,32 @@
           "enabled": {
             "title": "Enabled",
             "type": "boolean"
+          },
+          "holdout_available": {
+            "default": false,
+            "title": "Holdout Available",
+            "type": "boolean"
+          },
+          "holdout_close_available": {
+            "default": false,
+            "title": "Holdout Close Available",
+            "type": "boolean"
+          },
+          "mailchimp_draft_available": {
+            "default": false,
+            "title": "Mailchimp Draft Available",
+            "type": "boolean"
+          },
+          "mailchimp_unavailable_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mailchimp Unavailable Reason"
           },
           "project_id": {
             "title": "Project Id",
@@ -11113,6 +13611,16 @@
             "title": "Expected Count",
             "type": "integer"
           },
+          "holdout": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HoldoutPreview"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "partition_dt": {
             "title": "Partition Dt",
             "type": "string"
@@ -11152,6 +13660,22 @@
         "additionalProperties": false,
         "description": "An existing warehouse table; identifiers only, never caller SQL or rows.",
         "properties": {
+          "exclude_materializations": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/AudienceMaterializationReference"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Exclude exact same-Project Audience snapshots before Research sampling.",
+            "title": "Exclude Materializations"
+          },
           "profile_columns": {
             "items": {
               "type": "string"
@@ -13304,6 +15828,125 @@
         ]
       }
     },
+    "/api/admin/projects/{project_id}/queries/{plan_id}/materializations/{request_id}/members.csv": {
+      "get": {
+        "operationId": "project_audience_members_csv",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{1,62}$",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "plan_id",
+            "required": true,
+            "schema": {
+              "pattern": "^aqp_[a-f0-9]{26}$",
+              "title": "Plan Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "pattern": "^amrq_[a-f0-9]{26}$",
+              "title": "Request Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 100000,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Exact materialized cohort, anonymous_email and timezone only. Optional limit selects a stable prefix. Missing timezone is blank. Missing or ambiguous anonymous addresses and conflicting timezones fail without a partial file.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store",
+                  "type": "string"
+                }
+              },
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Audience-Export-Rows": {
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-Audience-Member-Rows": {
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Materialization incomplete, anonymous address missing or ambiguous, or timezone conflicting"
+          },
+          "413": {
+            "description": "Export exceeds 100000 members or 32 MiB"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "504": {
+            "description": "Export exceeded the bounded warehouse timeout"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Export Members",
+        "tags": [
+          "project-audience-export"
+        ]
+      }
+    },
     "/api/admin/projects/{project_id}/report-requests": {
       "get": {
         "operationId": "current_report_request_api_admin_projects__project_id__report_requests_get",
@@ -13968,6 +16611,146 @@
         ]
       }
     },
+    "/api/admin/projects/{project_id}/research-designs": {
+      "get": {
+        "operationId": "admin_research_designs_list",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{1,62}$",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 1000000,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchDesignList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Listing",
+        "tags": [
+          "research-designs-read-only"
+        ]
+      }
+    },
+    "/api/admin/projects/{project_id}/research-designs/{source_project_id}/{source_research_id}": {
+      "get": {
+        "operationId": "admin_research_designs_detail",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{1,62}$",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "source_project_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{1,62}$",
+              "title": "Source Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "source_research_id",
+            "required": true,
+            "schema": {
+              "pattern": "^research_[a-f0-9]{26}$",
+              "title": "Source Research Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchDesign"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Detail",
+        "tags": [
+          "research-designs-read-only"
+        ]
+      }
+    },
     "/api/admin/projects/{project_id}/research/{research_id}/journey": {
       "get": {
         "operationId": "admin_research_journey_status",
@@ -13990,6 +16773,16 @@
               "pattern": "^research_[a-f0-9]{26}$",
               "title": "Research Id",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_exclusion_references",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Exclusion References",
+              "type": "boolean"
             }
           }
         ],
@@ -14733,6 +17526,83 @@
         "summary": "Get Project Voc Capabilities",
         "tags": [
           "project-voc-v3"
+        ]
+      }
+    },
+    "/api/platform/v3/projects/{project_id}/audience-materializations": {
+      "get": {
+        "operationId": "personal_list_audience_materializations",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{1,62}$",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 1024,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AudienceExclusionCandidates"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Materializations",
+        "tags": [
+          "project-control-plane"
         ]
       }
     },
@@ -15485,6 +18355,102 @@
           }
         ],
         "summary": "Read Query Materialization",
+        "tags": [
+          "project-native-audience-v3"
+        ]
+      }
+    },
+    "/api/platform/v3/projects/{project_id}/audience-sync/queries/{plan_id}/materializations/{request_id}/members.csv": {
+      "get": {
+        "operationId": "project_personal_audience_members_csv",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "plan_id",
+            "required": true,
+            "schema": {
+              "pattern": "^aqp_[a-f0-9]{26}$",
+              "title": "Plan Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "pattern": "^amrq_[a-f0-9]{26}$",
+              "title": "Request Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{1,62}$",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 100000,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Owner-scoped exact materialization CSV; anonymous_email and timezone only."
+          },
+          "409": {
+            "description": "Incomplete materialization, missing or ambiguous anonymous address, or conflicting timezone"
+          },
+          "413": {
+            "description": "Export exceeds 100000 members or 32 MiB"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "504": {
+            "description": "Export exceeded its 180 second warehouse budget"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Export Personal Members",
         "tags": [
           "project-native-audience-v3"
         ]
@@ -17880,6 +20846,803 @@
         ]
       }
     },
+    "/api/platform/v3/projects/{project_id}/providers/mailchimp/campaigns": {
+      "get": {
+        "operationId": "project_mailchimp_engagement_campaigns",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{1,62}$",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "destination_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[a-z][a-z0-9_.-]{2,63}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Destination Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "count",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Count",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 10000,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EngagementCampaigns"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectControlPlaneError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectControlPlaneError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectControlPlaneError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectControlPlaneError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectControlPlaneError"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectControlPlaneError"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectControlPlaneError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectControlPlaneError"
+                }
+              }
+            },
+            "description": "Gateway Timeout"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Campaigns",
+        "tags": [
+          "project-mailchimp-engagement-v3"
+        ]
+      }
+    },
+    "/api/platform/v3/projects/{project_id}/providers/mailchimp/campaigns/{campaign_id}/contacts/{subscriber_hash}/activity": {
+      "get": {
+        "operationId": "project_mailchimp_engagement_contact_activity",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "subscriber_hash",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-f0-9]{32}$",
+              "title": "Subscriber Hash",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{1,62}$",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "destination_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[a-z][a-z0-9_.-]{2,63}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Destination Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "count",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Count",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 2000,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EngagementContactActivity"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectControlPlaneError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectControlPlaneError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectControlPlaneError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectControlPlaneError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectControlPlaneError"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectControlPlaneError"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectControlPlaneError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectControlPlaneError"
+                }
+              }
+            },
+            "description": "Gateway Timeout"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Contact Activity",
+        "tags": [
+          "project-mailchimp-engagement-v3"
+        ]
+      }
+    },
+    "/api/platform/v3/projects/{project_id}/providers/mailchimp/campaigns/{campaign_id}/links": {
+      "get": {
+        "operationId": "project_mailchimp_engagement_links",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{1,62}$",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "destination_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[a-z][a-z0-9_.-]{2,63}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Destination Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "count",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Count",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 10000,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "filter_bots",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Filter Bots",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EngagementLinks"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectControlPlaneError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectControlPlaneError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectControlPlaneError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectControlPlaneError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectControlPlaneError"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectControlPlaneError"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectControlPlaneError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectControlPlaneError"
+                }
+              }
+            },
+            "description": "Gateway Timeout"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Links",
+        "tags": [
+          "project-mailchimp-engagement-v3"
+        ]
+      }
+    },
+    "/api/platform/v3/projects/{project_id}/providers/mailchimp/campaigns/{campaign_id}/report": {
+      "get": {
+        "operationId": "project_mailchimp_engagement_report",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{1,62}$",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "destination_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[a-z][a-z0-9_.-]{2,63}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Destination Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EngagementReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectControlPlaneError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectControlPlaneError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectControlPlaneError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectControlPlaneError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectControlPlaneError"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectControlPlaneError"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectControlPlaneError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectControlPlaneError"
+                }
+              }
+            },
+            "description": "Gateway Timeout"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Report",
+        "tags": [
+          "project-mailchimp-engagement-v3"
+        ]
+      }
+    },
+    "/api/platform/v3/projects/{project_id}/providers/mailchimp/engagement-capabilities": {
+      "get": {
+        "operationId": "project_mailchimp_engagement_capabilities",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{1,62}$",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "destination_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[a-z][a-z0-9_.-]{2,63}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Destination Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EngagementCapabilities"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectControlPlaneError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectControlPlaneError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectControlPlaneError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectControlPlaneError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectControlPlaneError"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectControlPlaneError"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectControlPlaneError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectControlPlaneError"
+                }
+              }
+            },
+            "description": "Gateway Timeout"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Capabilities",
+        "tags": [
+          "project-mailchimp-engagement-v3"
+        ]
+      }
+    },
     "/api/platform/v3/projects/{project_id}/report-requests/claims": {
       "post": {
         "operationId": "claim_report_request_api_platform_v3_projects__project_id__report_requests_claims_post",
@@ -18761,6 +22524,146 @@
         ]
       }
     },
+    "/api/platform/v3/projects/{project_id}/research-designs": {
+      "get": {
+        "operationId": "personal_research_designs_list",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{1,62}$",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 1000000,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchDesignList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Listing",
+        "tags": [
+          "research-designs"
+        ]
+      }
+    },
+    "/api/platform/v3/projects/{project_id}/research-designs/{source_project_id}/{source_research_id}": {
+      "get": {
+        "operationId": "personal_research_designs_detail",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{1,62}$",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "source_project_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{1,62}$",
+              "title": "Source Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "source_research_id",
+            "required": true,
+            "schema": {
+              "pattern": "^research_[a-f0-9]{26}$",
+              "title": "Source Research Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchDesign"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Detail",
+        "tags": [
+          "research-designs"
+        ]
+      }
+    },
     "/api/platform/v3/projects/{project_id}/research/query-capabilities": {
       "get": {
         "operationId": "personal_research_query_capabilities",
@@ -18925,6 +22828,189 @@
         ]
       }
     },
+    "/api/platform/v3/projects/{project_id}/research/{research_id}/holdout": {
+      "get": {
+        "operationId": "personal_research_get_holdout",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "research_id",
+            "required": true,
+            "schema": {
+              "pattern": "^research_[a-f0-9]{26}$",
+              "title": "Research Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{1,62}$",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HoldoutStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Holdout",
+        "tags": [
+          "research-selection"
+        ]
+      },
+      "post": {
+        "operationId": "personal_research_configure_holdout",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "research_id",
+            "required": true,
+            "schema": {
+              "pattern": "^research_[a-f0-9]{26}$",
+              "title": "Research Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{1,62}$",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HoldoutConfigure"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HoldoutStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Configure Holdout",
+        "tags": [
+          "research-selection"
+        ]
+      }
+    },
+    "/api/platform/v3/projects/{project_id}/research/{research_id}/holdout/close": {
+      "post": {
+        "description": "This operation currently always fails closed. It does not release held-out users or accept caller assertions as closure evidence.",
+        "operationId": "personal_research_close_holdout",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "research_id",
+            "required": true,
+            "schema": {
+              "pattern": "^research_[a-f0-9]{26}$",
+              "title": "Research Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{1,62}$",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectControlPlaneError"
+                }
+              }
+            },
+            "description": "Study closure is unavailable until authoritative recovery and formal-report evidence is supported."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Close Holdout",
+        "tags": [
+          "research-selection"
+        ]
+      }
+    },
     "/api/platform/v3/projects/{project_id}/research/{research_id}/journey": {
       "get": {
         "operationId": "personal_research_journey_status",
@@ -18947,6 +23033,16 @@
               "pattern": "^research_[a-f0-9]{26}$",
               "title": "Research Id",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_exclusion_references",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Exclusion References",
+              "type": "boolean"
             }
           }
         ],

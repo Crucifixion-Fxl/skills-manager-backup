@@ -95,6 +95,9 @@ CLI 的 user identity 报权限错误时，先按
 - **无人直接发起的 Agent 自动流转**（定时任务、CI、Agent 自主推进产生的
   指派）：将同一发送命令的 `--as` 改为 `bot`，用该 profile 绑定应用的
   bot identity 发送，并在消息内容署明 Agent 代发
+- **Agent 向自己的主人报状态、阻塞或提问**：用主人个人应用的 bot 发到两者的单聊
+  （本机策略允许时）；`--as user` 发给本人没有提醒也无法回复。细则见
+  [agent-conventions](../feishu-safe-messaging/references/agent-conventions.md)
 - bot DM 不可达（应用可见范围、未建会话、scope 缺失）时如实报告未通知，
   不得改以个人身份冒名补发；两种身份都沿用本节的幂等键与回读规则
 
@@ -182,3 +185,9 @@ assignee / reviewer，使 A→B→A 改回同一人仍是新事件；同一变�
 先确认批准的 profile/user 身份；普通飞书操作固定走 lark-cli。
 只有任务明确属于效能应用业务域时，才使用对应业务应用。
 ```
+
+## 平台服务协作
+
+- 规划入口 `internal-apps` / `@internal-apps-desk`，专业分流 `lark`。待正式绑定及验收。
+
+按[平台服务转交流程](../../agent-harness/service-channel-setup/references/service-handoff.md)核对成员并由 AI 在已绑定的 Buzz Channel 提问或提需求。需要平台方动手时，交给已登记的本机 Buzz Agent，结果回原话题。

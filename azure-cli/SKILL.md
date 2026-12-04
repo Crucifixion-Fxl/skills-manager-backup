@@ -22,7 +22,7 @@ description: 通过 az CLI 管理 Azure 资源。当用户提到 Azure、Azure A
 | 账户 | Subscription ID | Subscription Name | Tenant | 用途 |
 |------|----------------|------------------|--------|------|
 | `prod` | 5b72041d-c45d-421b-8563-e857e4f5017e | Azure subscription 1 | - | 生产环境 |
-| `dev` | (待补充) | (待补充) | (待补充) | 开发环境 |
+| `dev` | 未登记 | 未登记 | 未登记 | 开发环境（订阅信息尚未核实；未登记前只按 prod 处理，遇到非 prod 订阅先问用户） |
 
 ### 账户切换
 
@@ -126,7 +126,7 @@ az account list --output table
 | 内部 OpenAI | `internal-openai-resource` | internal-service | ⚠️ 历史命名 |
 | GitLab Code Review | `gitlab-codereview-neverexp` | internal-service | ⚠️ 旧后缀（`-neverexp` 已废弃，保留不删；新建去后缀 = `gitlab-codereview`） |
 | Crowdin / 翻译 | `addx-crowdin-translation` | saas-integration | ⚠️ 历史命名（`addx` 前缀，应改 `crowdin-translation`）|
-| 临时调研 / 对外授权 | 走"临时资源"模板新建到 `dev-research` RG | dev-research | ✅ 规范命名（最佳实践，例 `algo-openai-huaxiyun-clawcam-exp20260528`）|
+| 临时调研 / 对外授权 | 走"临时资源"模板新建到 `dev-research` RG | dev-research | ✅ 规范命名（例 `clawcam-huaxiyun-image-recognition-exp20260528`；不要用 `algo-openai-` 前缀）|
 | AI Foundry 管理 | `admin-mir9o5sc-eastus2`、`admin-mir9nvcl-eastus2` | prod-gpt | 自动生成名，豁免 |
 
 ### 常用区域
@@ -181,7 +181,7 @@ az <service> <resource> <action> [--subscription <subscription-id>] [--resource-
 
 ### Step 1: 执行命令
 
-直接执行目标命令。如果报错（如 command not found、认证失败、配置缺失），读取 `references/setup.md` 并按引导帮助用户完成安装和配置。
+按 Step 2 确认账户、订阅和资源组后执行命令。如果报错（如 command not found、认证失败、配置缺失），读取 `references/setup.md` 并按引导帮助用户完成安装和配置。
 
 ### Step 2: 确认操作目标
 
@@ -213,11 +213,11 @@ az <command> [--subscription <id>] [-g <resource-group>]
 所有 `list`、`show`、`get` 类命令均为只读：
 
 - **VM**: `vm list`, `vm show`, `vm list-sizes`
-- **AKS**: `aks list`, `aks show`, `aks get-credentials`（获取 kubeconfig）
+- **AKS**: `aks list`, `aks show`（`aks get-credentials` 会写本机 kubeconfig 并取得集群凭据，不算只读，需先说明再执行）
 - **Storage**: `storage account list`, `storage account show`, `storage blob list`
 - **App Service**: `webapp list`, `webapp show`, `webapp log tail`
 - **SQL**: `sql server list`, `sql db list`, `sql db show`
-- **AI Foundry**: `cognitiveservices account list`, `cognitiveservices account show`, `cognitiveservices account keys list`
+- **AI Foundry**: `cognitiveservices account list`, `cognitiveservices account show`（`cognitiveservices account keys list` 会返回明文 key，不算只读查询，需用户明确要求并且不回显 key 值）
 - **ACR**: `acr list`, `acr repository list`, `acr repository show-tags`
 - **Key Vault**: `keyvault list`, `keyvault secret list`（注意：`keyvault secret show` 会暴露密钥值，需提醒用户）
 - **Network**: `network vnet list`, `network lb list`, `network dns zone list`
@@ -330,3 +330,9 @@ AI：Key Vault Secret 值为 <LEAKED_SECRET>  ← 应脱敏
 |------|------|
 | 紧急故障恢复 | 用户明确声明紧急情况，可简化确认流程（仍需展示命令） |
 | dev 账户 | 开发环境的非删除类写操作可简化确认 |
+
+## 平台服务协作
+
+- Buzz **devops** · `@运维需求处理`。先用相关 skill 自查、自助，做不了的运维、SRE 需求和问题带着证据来：仓库和权限、构建和流水线、镜像、ArgoCD、Vault 权限和密钥、Apollo，以及云资源、网络、DNS、证书、集群和节点、日志和监控平台、线上故障；Agent 自行处理或分发，做不了时转负责人季润丰、吕强、丁哲炜。
+
+按[平台服务转交流程](../../agent-harness/service-channel-setup/references/service-handoff.md)核对成员并由 AI 在已绑定的 Buzz Channel 提问或提需求。需要平台方动手时，交给已登记的本机 Buzz Agent，结果回原话题。

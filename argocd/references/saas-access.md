@@ -1,5 +1,7 @@
 # argocd：认证与官方能力路由
 
+统一 CLI 可选路径及实例条件见 [cli-sso.md](cli-sso.md)，原认证入口保留，验证状态单列。
+
 平台 owner：`argocd`。业务与门禁正本：[SKILL.md](../SKILL.md)；[认证 profile](auth-profile.json)；[认证发现事实](auth-discovery.json)。provider 保留 `delegated`，这表示委派现有契约，不表示统一 runtime provider 已接入。
 
 ## 目标与已有凭据
@@ -10,7 +12,7 @@ ARGOCD_SERVER + ARGOCD_AUTH_TOKEN or selected official argocd context; Bearer.
 
 ## 缺凭据与登录恢复
 
-Target UI uses LOG IN VIA CASDOOR, Feishu login; argocd login --sso only after server/callback verification. CN tech-service endpoints argocd-cn-tech-service-tke.addx.live (primary) and argocd-cn-tech-service.addx.live (additionalUrls) belong to the same verified TKE instance (2026-10-19); see ../cicd-developer/references/cn-tech-service-admission-2026-10-19.md relative to the owner skill. Endpoint probes do not verify interactive SSO or resource permissions; check the selected subject and target resource separately. Do not fall back to legacy or AWS CN.
+Target UI uses LOG IN VIA CASDOOR, Feishu login; argocd login --sso only after server/callback verification. CN tech-service endpoints argocd-cn-tech-service-tke.addx.live (primary) and argocd-cn-tech-service.addx.live (additionalUrls) belong to the same verified TKE instance (2026-10-19); see ../cicd-developer/references/cn-tencent-migration.md relative to the owner skill. Endpoint probes do not verify interactive SSO or resource permissions; check the selected subject and target resource separately. Do not fall back to legacy or AWS CN.
 
 人工网页登录使用 [web-access](../../../agent-harness/web-access/SKILL.md)。网页 Session、平台 Token、CLI credential 是不同能力；不因为某个入口已登录就宣称另外两种可用。创建/撤销凭据必须另有明确授权。
 

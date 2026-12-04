@@ -1,6 +1,6 @@
 ---
 name: gcp-cli
-description: 通过 gcloud CLI 管理多项目 GCP 资源。当用户提到 GCP、Google Cloud、GCE、GKE、Cloud Storage、Cloud SQL、Cloud Run、Cloud Functions、BigQuery、Pub/Sub、Cloud CDN、Cloud DNS、Cloud Load Balancing、Firewall、VPC、IAM、Gemini、Vertex AI、AI Platform、Artifact Registry、Secret Manager，或需要查询/操作 GCP 云资源、查看 GCP 费用时使用。即使用户只说"查一下 GCP 上的实例"、"看看 GKE 集群状态"、"Gemini 项目的配额"也应触发。
+description: 通过 gcloud CLI 管理多项目 GCP 资源。当用户提到 GCP、Google Cloud、GCE、GKE、Cloud Storage、Cloud SQL、Cloud Run、Cloud Functions、BigQuery、Pub/Sub、Cloud CDN、Cloud DNS、Cloud Load Balancing、Firewall、VPC、IAM、Gemini、Vertex AI、AI Platform、Artifact Registry、Secret Manager，或需要直接查询/操作 GCP 云资源、查看 GCP 费用时使用（主要面向运维，需要本机已有可用 gcloud 登录）。只想知道某个资源 / IP / 域名在哪个项目、区域时先用 cmdb。
 ---
 
 # gcp-cli
@@ -19,7 +19,7 @@ description: 通过 gcloud CLI 管理多项目 GCP 资源。当用户提到 GCP�
 
 | Project ID | Project Name | Project Number | 用途 |
 |-----------|-------------|----------------|------|
-| `a4xcloud-p` | a4xCloud-p | 128565888518 | 全球生产 |
+| `a4xcloud-p` | a4xCloud-p | 128565888518 | 旧全球生产项目（仍在运行，工作负载逐步迁往 `a4xcloud-p-us`） |
 | `a4xcloud-p-us` | a4xcloud-p-us | 316805749903 | 美区生产（含 GKE） |
 | `a4xcloud-p-eu` | a4xcloud-p-eu | 930188386332 | 欧区生产 |
 | `a4xcloud-p-gemini` | a4xcloud-p-gemini | 142954504100 | ⚠️ 已弃用（原生产 Gemini AI，由 `a4xcloud-diversion` 取代） |
@@ -40,7 +40,7 @@ description: 通过 gcloud CLI 管理多项目 GCP 资源。当用户提到 GCP�
 
 | 关键词 | 优先匹配 Project |
 |--------|-----------------|
-| 生产/prod + 全球/默认 | `a4xcloud-p` |
+| 生产/prod + 未指明区域 | 先用 cmdb 定位或询问区域；美区默认 `a4xcloud-p-us`，旧项目 `a4xcloud-p` 只在资源确认在旧项目时使用 |
 | 生产/prod + 美区/US | `a4xcloud-p-us` |
 | 生产/prod + 欧区/EU | `a4xcloud-p-eu` |
 | Gemini/AI + 生产 / 美区 | `cloud-p-us-gemini31-lite-gsu` |
@@ -97,9 +97,14 @@ gcloud <service> <resource> <action> --project=<project-id> [--region=<region>] 
 
 ## 执行流程
 
+### Step 0: 先判断要不要用云 CLI
+
+- 只读定位类问题（某个 IP / 域名 / 实例 / 数据库在哪个云、哪个账号和区域，某账号有多少某类资源，谁对公网开了端口）先用 [cmdb](../cmdb/SKILL.md) 查，不需要各云凭据。cmdb 数据最多落后约 4.5 小时；查不到、不在采集范围或要分钟级实时状态时再用本 skill。
+- 非运维人员且本机没有对应 profile / 凭据：不要引导配置 AK 或长期凭据，改走 cmdb；确实需要运维在云上查询或变更，按 [ops-collaboration-request](../../collaboration/ops-collaboration-request/SKILL.md) 提需求，被运维侧阻塞时走 [ops-escalation](../../delivery/cicd-developer/references/ops-escalation.md)。
+
 ### Step 1: 执行命令
 
-直接执行目标命令。如果报错（如 command not found、认证失败、配置缺失），读取 `references/setup.md` 并按引导帮助用户完成安装和配置。
+按 Step 2 确认目标项目后执行命令。如果报错（如 command not found、认证失败、配置缺失），读取 `references/setup.md` 并按引导帮助用户完成安装和配置。
 
 ### Step 2: 确认操作目标
 
@@ -107,7 +112,7 @@ gcloud <service> <resource> <action> --project=<project-id> [--region=<region>] 
 
 1. **目标项目**：匹配上方项目映射表，确定 `--project`
    - 如果有多个项目，且根据上下文和已有知识无法判断使用哪个项目，主动询问用户使用哪个项目
-   - 如果上下文可以明确推断（如"查看生产环境的 GCE"默认匹配 `a4xcloud-p`），告知用户使用的项目并直接执行
+   - 如果上下文可以明确推断（如"查看美区生产的 GCE"匹配 `a4xcloud-p-us`），告知用户使用的项目并直接执行；只说"生产"时不要默认旧项目 `a4xcloud-p`
 2. **目标区域**：根据项目和资源类型推断，或由用户指定
 3. **操作内容**：判断读/写操作
 
@@ -257,3 +262,9 @@ AI：Service Account Key 为 {"type":"service_account","private_key":"-----BEGIN
 |------|------|
 | 紧急故障恢复 | 用户明确声明紧急情况，可简化确认流程（仍需展示命令） |
 | 测试环境 (a4xcloud-t) | 非删除类写操作可简化确认 |
+
+## 平台服务协作
+
+- Buzz **devops** · `@运维需求处理`。先用相关 skill 自查、自助，做不了的运维、SRE 需求和问题带着证据来：仓库和权限、构建和流水线、镜像、ArgoCD、Vault 权限和密钥、Apollo，以及云资源、网络、DNS、证书、集群和节点、日志和监控平台、线上故障；Agent 自行处理或分发，做不了时转负责人季润丰、吕强、丁哲炜。
+
+按[平台服务转交流程](../../agent-harness/service-channel-setup/references/service-handoff.md)核对成员并由 AI 在已绑定的 Buzz Channel 提问或提需求。需要平台方动手时，交给已登记的本机 Buzz Agent，结果回原话题。

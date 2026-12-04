@@ -8,9 +8,9 @@ IDs from prose. Keep a one-sentence conclusion before the card when it helps.
 | --- | --- |
 | `项目与对象` | Project, Idea, Research and/or VOC names plus exact IDs needed to resume. A title alone is ambiguous. |
 | `当前状态` | The last verified phase and native status; if stopped, name the first blocker and its exact resource. Never say “sent” for a Draft. |
-| `关键数量` | Relevant selection/materialization/sync, Dataset item, or response counts with their denominator. For a native VOC report, list Dataset item counts actually read from owned pages; do not substitute provider run count, and do not invent channel names. For a rate, show distinct responses / actual send count (Brevo sent, else `operator_sent_count`); show “未知” when sent count is null. For an Idea summary, show `coverage` sums (missing round counts are 0) and do not unique-dedupe people across Research. |
+| `关键数量` | Relevant selection/materialization/sync, Dataset item, or response counts with their denominator. For a native VOC report, list Dataset item counts actually read from owned pages; do not substitute provider run count, and do not invent channel names. For a rate, show distinct responses / actual send count (Mailchimp sent, else `operator_sent_count`); show “未知” when sent count is null. For an Idea summary, show `coverage` sums (missing round counts are 0) and do not unique-dedupe people across Research. |
 | `简述` | One to three factual sentences on what was learned, produced, or still needs analysis. |
-| `核验链接` | Each available, exact API-returned, binding-matched Typeform edit `form_edit_url`, published no-submission preview `form_preview_url`, and respondent `form_url`; Brevo Campaign Draft URL; VOC provider Dataset/run URL; Idea/Research/VOC `idea_detail_url` / `research_detail_url` / `voc_detail_url`; materialized Research `audience_detail_url`; or published report `viewer_url`. Label the provider and purpose. If the API did not return one, write `未提供` instead of constructing it. |
+| `核验链接` | Each available, exact API-returned, binding-matched Typeform edit `form_edit_url`, published no-submission preview `form_preview_url`, and respondent `form_url`; Mailchimp Campaign Draft URL; VOC provider Dataset/run URL; Idea/Research/VOC `idea_detail_url` / `research_detail_url` / `voc_detail_url`; materialized Research `audience_detail_url`; or published report `viewer_url`. Label the provider and purpose. If the API did not return one, write `未提供` instead of constructing it. |
 | `本地文件` | For downloaded Dataset, response CSV or report: host attachment's local filename/path, format, size and SHA-256 when returned. Do not paste bytes or sample rows into the ordinary reply. |
 | `下一步` | The next authorized action or “等待用户在第三方平台操作/无”；do not invent sending or approval status. |
 
@@ -44,3 +44,28 @@ and the available API-returned `idea_detail_url` / `research_detail_url` / `voc_
 intentionally bounded, state the bound. When two records have the same title, present both IDs and ask the user to
 choose before a write. For a partial result, keep verified URLs and files visible and state the missing grant or
 unavailable statistic precisely.
+
+Mailchimp lifecycle counts are separate: `removed_count` is Segment removal, `archived_count` is recoverable contact archival, and `restored_count` is restoration. Report only returned counts; missing historical counters are unknown. A failed/ambiguous successor retains the previous cohort until reconciliation. No direct provider/NocoDB writes or campaign sending are permitted by this Skill.
+
+For a successful Research Mailchimp sync, include the receipt's business
+`segment_name` and `provider_resource_url` when present, alongside the actual
+outcome and known counts. A submitted name is only intent until the exact sync
+succeeds. Do not fabricate missing legacy links or names; use the returned
+Research detail URL as fallback. Never return only a URL.
+
+
+## Mailchimp engagement observations
+
+For an on-demand engagement query, report the selected campaign, observation
+window/time and whether tracking/data is available. Explain the overall signal
+and the most meaningful link differences; avoid a bare data dump. Keep total
+clicks, link-unique clicks and distinct clicking contacts separate. State
+unknown values and page/truncation limits without turning them into zero or a
+whole-history claim. Opens may include privacy-proxy activity and clicks may
+include scanners. Bot-filtered link statistics must not be presented as a
+bot-filtered aggregate unless the aggregate explicitly says so.
+
+Normal replies omit subscriber hashes, emails, IPs and raw personal URLs. Use
+only platform-projected safe host labels and opaque link IDs. Missing independent
+contact permission is a boundary, not a reason to use direct provider APIs.
+No new report command proves deployment, scheduling or email delivery.

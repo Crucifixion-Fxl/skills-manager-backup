@@ -23,7 +23,7 @@ class AllowlistTests(unittest.TestCase):
         self.assertIn("personal_audience_sync_capabilities", expected)
         self.assertIn("personal_idea_create", expected)
         self.assertEqual(
-            len({name for name in expected if name.startswith("personal_research_")}), 21
+            len({name for name in expected if name.startswith("personal_research_")}), 25
         )
         self.assertEqual(
             generated["personal_research_journey_responses_csv"].response_mode,

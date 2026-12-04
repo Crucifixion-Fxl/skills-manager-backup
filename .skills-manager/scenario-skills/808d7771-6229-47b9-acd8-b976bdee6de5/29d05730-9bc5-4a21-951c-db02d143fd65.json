@@ -4,9 +4,11 @@
   "skill_id": "29d05730-9bc5-4a21-951c-db02d143fd65",
   "sort_order": 114,
   "tools": {
+    "antigravity": true,
     "claude_code": true,
     "codex": true,
     "cursor": true,
+    "gemini_cli": true,
     "github_copilot": true,
     "opencode": true
   }

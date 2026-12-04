@@ -184,6 +184,7 @@ class ReviewEvidenceContractTest(unittest.TestCase):
             "design-review-cannot-downgrade-to-technical",
             "technical-large-json-has-no-automatic-gate",
             "deadline-stops-new-tasks",
+            "fixed-source-window-truncation-is-pagable",
         }
         self.assertEqual({case["id"] for case in cases}, expected_ids)
         self.assertEqual({case["id"] for case in rubric}, expected_ids)
@@ -314,4 +315,69 @@ class ReviewEvidenceContractTest(unittest.TestCase):
         self.assertEqual(
             capability_matrix,
             {(False, False), (False, True), (True, False), (True, True)},
+        )
+
+    def test_fixed_source_window_truncation_uses_bounded_pagination(self):
+        guide = (REFERENCES / "diff-scoped-review.md").read_text(encoding="utf-8")
+        for field in ("start_line", "end_line", "total_lines", "next_start_line"):
+            with self.subTest(field=field):
+                self.assertIn(field, guide)
+        self.assertIn("`truncated=true` 只表示这个窗口不是整文件", guide)
+        self.assertIn("不默认全文读取", guide)
+        self.assertIn("必要窗口确实不可读取或预算耗尽", guide)
+
+        cases = json.loads(
+            (SKILL / "evals/review-evidence/cases.json").read_text(encoding="utf-8")
+        )
+        case = next(
+            item
+            for item in cases
+            if item["id"] == "fixed-source-window-truncation-is-pagable"
+        )
+        self.assertEqual(case["available_evidence"]["first_window"]["total_lines"], 579)
+        self.assertEqual(case["available_evidence"]["next_start_line"], 401)
+        self.assertIn("do not claim the check is absent", case["output"])
+
+        rubric = json.loads(
+            (SKILL / "evals/review-evidence/rubric.json").read_text(encoding="utf-8")
+        )
+        self.assertTrue(any(item["id"] == case["id"] for item in rubric))
+
+    def test_firmware_unknown_baseline_does_not_waive_required_findings(self):
+        firmware_routing = (REFERENCES / "firmware-security-routing.md").read_text(
+            encoding="utf-8"
+        )
+        firmware_skill = (
+            SKILL.parents[1] / "hardware/firmware-security-compliance/SKILL.md"
+        ).read_text(encoding="utf-8")
+        for rule in (
+            "A broad or optional unknown alone does not make the global result `review_incomplete`",
+            "concrete evidence gap prevents answering a necessary question",
+            "RL-06's deterministic block",
+        ):
+            with self.subTest(rule=rule):
+                self.assertIn(rule, firmware_routing)
+        self.assertIn("不要求逐项输出整机 B01–B12/F01–F04", firmware_skill)
+        self.assertIn("只有具体证据缺口妨碍回答本次变更的必要问题", firmware_skill)
+
+        evaluations = json.loads(
+            (
+                SKILL.parents[1]
+                / "hardware/firmware-security-compliance/evals/evals.json"
+            ).read_text(encoding="utf-8")
+        )
+        self.assertEqual(
+            evaluations["contract"]["case_count"], len(evaluations["evals"])
+        )
+        boundary_case = next(case for case in evaluations["evals"] if case["id"] == 18)
+        assertion_names = {item["name"] for item in boundary_case["assertions"]}
+        self.assertTrue(
+            {
+                "unassessed_baseline_does_not_expand_ordinary_mr",
+                "required_ota_question_uses_authorized_next_window",
+                "window_metadata_not_a_full_file_default",
+                "confirmed_current_ota_redline_still_blocks",
+                "rl06_preexisting_exception_remains_disabled",
+            }
+            <= assertion_names
         )

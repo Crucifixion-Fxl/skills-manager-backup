@@ -5,7 +5,7 @@
 | 脚本 | 用途 |
 |---|---|
 | `nostrkit.py` | BIP-340 schnorr 签/验 + secp256k1 + bech32（nsec/npub）。**自带 BIP-340 官方测试向量自检**，改动后先跑一遍 |
-| `mint-agent.py <name>…` | 铸 agent 身份：密钥对 + owner 的 NIP-OA 背书 → `BUZZ_AUTH_TAG`。`-h`／`--help` 只打印用法（不读 owner 密钥、不铸密钥）；名字必须匹配 `[A-Za-z0-9][A-Za-z0-9._-]{0,62}`，详见下文「mint-agent 用法」 |
+| `mint-agent.py <name>…` | 历史兼容/离线测试及纯确定性发布者工具，不用于新模型worker；生成签名身份：密钥对 + owner 的 NIP-OA 背书 → `BUZZ_AUTH_TAG`。`-h`／`--help` 只打印用法（不读 owner 密钥、不铸密钥）；名字必须匹配 `[A-Za-z0-9][A-Za-z0-9._-]{0,62}`，详见下文「mint-agent 用法」 |
 | `nostr_sign.py` | stdin 收 `{seckey,kind,tags,content}` → stdout 出完整签名事件（NIP-01 id + sig） |
 | `publish_event.mjs` | NIP-42 认证后发布任意事件（challenge 是运行时才拿到的，必须现签）。**发 kind:30177 策略事件就靠它**；退役 agent 时也用它发 kind 5 删除事件（只能带一个 `a` 标签目标，见 [runtime-setup.md](../runtime-setup.md)「9. 退役 Agent」） |
 | `../../scripts/provision_gitlab_agent_token.py` | operator-only 配置 helper：GitLab 管理员在当前任务明确授权后，可信配置进程复用用户本地已登录的 `glab` 创建每 Agent 独立的 Project Access Token，随机 operation 名、sidecar lock、CAS env、PENDING journal、按档位设置 external（Planner／Reporter 标 external，会提 MR 的 Developer 不标）、唯一项目验证和无密钥 receipt。捕获异常自动回滚／撤销；突发终止按 journal 用 `glab api` 对账，不引导 UI。authorization ref 仅是证据，注册 Agent 必须读不到 helper 与 operator glab 配置 |
@@ -54,16 +54,15 @@ router 的协议消息与 machine Notes 不回显 raw title／description／labe
 
 ## 典型流程
 
+以下仅供维护已存在的旧身份及纯确定性发布者。**新建模型 worker 一律执行 [saas-identity](../saas-identity.md)，先 prepare 固定密钥，再由官方 Desktop 授权及完成公司账号绑定。**不得先 mint 新key再替换 prepare 的身份；旧Agent维护也不重新生成私钥。
+
 ```bash
 export PATH="$HOME/.nvm/versions/node/v24.14.0/bin:$PATH"   # 内置 WebSocket 要 Node ≥22
 BUZZ_CLI=/home/jchen/.local/opt/buzz-0.5.23/usr/bin/buzz
 # 必须是实际 absolute、regular、executable、非 symlink 的 ELF；不要调用不可靠的 --version
 # 也不要用会加载 owner key 的 ~/.local/bin/buzz wrapper（自动化／脚本／测试里禁用；区别见下文「wrapper 与原始 ELF」）
 
-# 1. 铸身份（先落到 Agent 配置目录，随后拆进各自 env）
-install -d -m 700 "$HOME/.config/buzz/agents"
-(umask 077; python3 mint-agent.py nh-desk nh-dev nh-bi > \
-  "$HOME/.config/buzz/agents/new-keys.json")
+# 1. 核对已存在身份的0600 env；不重新 mint。新 worker 改走 saas-identity 的完整入口。
 
 # 2. 用 agent 自己的身份注册档案 + 入频道
 ( set -a; source ~/.config/buzz/agents/nh-desk.env; set +a
@@ -129,9 +128,11 @@ python3 ../../scripts/issue_thread_router.py --config issue-thread-router.exampl
 
 ## mint-agent 用法
 
+仅历史兼容、离线测试或纯确定性发布者；新 worker 不调用。此工具会生成新key，不会给 prepare 的既有key补背书。
+
 ```bash
 python3 mint-agent.py -h            # 或 --help：只打印用法，退出 0
-python3 mint-agent.py nh-desk nh-dev  # 铸两个身份，JSON 输出到 stdout（含 nsec，见上文落盘方式）
+python3 mint-agent.py sync-publisher  # 仅纯确定性发布者/离线测试，输出含私钥，必须私有落盘；不是新worker入口
 ```
 
 - **`-h`／`--help` 只打印用法**，退出码 0，**不读 owner 密钥，不生成任何密钥**；用法文字里没有任何密钥字段。**不要为了试参数而铸密钥**：修复前的脚本没有 `--help`，会把 `--help` 当成 agent 名字，真的铸出一对密钥、用 owner 密钥签好 NIP-OA 背书，并把 nsec 打到 stdout。若曾经那样跑过，把那次输出当作已泄露：丢掉那对身份、不要拿去用，重定向落过盘的文件 `shred -u`。

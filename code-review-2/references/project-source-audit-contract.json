@@ -1,0 +1,7 @@
+{
+  "schema_version": 1,
+  "capability": "project-source-audit/v1",
+  "tool": "read_review_source",
+  "operation": "project-source-audit",
+  "flag": "CODE_REVIEW_PROJECT_SOURCE_AUDIT_ENABLED"
+}

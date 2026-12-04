@@ -45,6 +45,6 @@ spec:
 
 ## 注意事项
 
-1. ArgoCD 需要有 `DEV/buildbuddy` 仓库的读权限，首次部署需联系运维在 ArgoCD Settings → Repositories 中注册
+1. ArgoCD 通过 Deploy Token `Argocd-deploy`（Reporter，只读）读 Git：在 `DEV/buildbuddy` 仓库 Members 把 `Argocd-deploy` 加为 Reporter（AI 有 Maintainer 权限时代办，权限不足才请用户操作），不需要在 ArgoCD Settings → Repositories 逐仓注册
 2. `argocd-apps` 仓库的 main 是受保护分支，需要通过 MR 合入
 3. Image Updater 会自动更新镜像 tag 为最新的 commit SHA

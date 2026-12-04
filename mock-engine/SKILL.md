@@ -286,3 +286,9 @@ curl -s -X POST http://localhost:7777/device/bindoperation \
 
 - mock-engine 仓库：`gitlab.addx.ai/tools/mock-engine`
 - 设计文档：`mock-engine/docs/specs/2026-03-20-mock-engine-generalization-design.md`
+
+## 平台服务协作
+
+- 规划入口 `testing` / `@testing-desk`，专业分流 `fixture`。待正式绑定及验收。
+
+按[平台服务转交流程](../../agent-harness/service-channel-setup/references/service-handoff.md)核对成员并由 AI 在已绑定的 Buzz Channel 提问或提需求。需要平台方动手时，交给已登记的本机 Buzz Agent，结果回原话题。

@@ -1,5 +1,7 @@
 # Companion 与远程使用
 
+这里的私有 Node 包 `@a4x/saas-access`（命令 `web-access` / `web-view` / `platform-onboard`）与正式 Go `saas-access` CLI 不同。公司 Authentik CLI SSO 用 [authentik-saas-cli](../../../security/authentik-saas-cli/SKILL.md)；本运行库仍服务已登记的原生 Token 消费、浏览器与远程画面／受控转交通道。二者不互相覆盖安装，也不共用凭据格式或会话目录。
+
 Node >=20.18.1。在 `skills/agent-harness/web-access/runtime` 运行 `npm ci --ignore-scripts`；命令为 `node bin/web-access.js <command> --key=value`，可用本地 `npm link` 提供 `web-access` 命令。私有包名 `@a4x/saas-access`；尚未发布，不能使用公共 `npx @a4x/...` 假装已经安装。独立安装 tarball 的认证 CLI 需要已安装 AddX plugin，显式设置 `SAAS_SKILLS_ROOT=<plugin的绝对skills目录>`；平台 profile 和适配器继续读取专用 Skill 正本，不复制进 npm 包。未找到目录时返回 `PROFILE_CATALOG_REQUIRED`。独立 `web-view` 画面程序不依赖这些平台文件。
 
 ## 埋点平台：用户电脑
@@ -35,7 +37,7 @@ node bin/web-access.js disconnect
 
 ## 纯 API 消费方
 
-Superset 当前可执行 profile 只接受已注入 `SUPERSET_TOKEN` 或显式 `SUPERSET_ACCOUNT_TYPE=service` 的服务账号。个人 SSO 不进行密码登录。用 `serve --tool=superset --expected-subject=<Superset用户ID> --credentials-file=<绝对私有路径>` 或相同 tunnel，然后 `ensure` 与 `call --operation=me`。具体账号边界仍以 Superset Skill 为准。通用 operation registry 支持声明了类型/范围的 GET 分页、过滤和 ID 参数；租户绑定与返回归属均校验。复杂参数和写入仍由平台适配器处理。Marketing CMS 可使用 MARKETING_CMS_TOKEN 或显式 --transport=browser 的已核验 Cookie 契约；浏览器必须指定同一 session/profile/tab，身份仍由目标 /api/users/me 核验。维护者使用 bin/platform-onboard.js opencli-install --tool=marketing-cms 一次性安装受限查询入口；日常登录不安装、不扫描。Troubleshooting 的 TROUBLESHOOTING_TOKEN 使用 /api/current 的 result.data.userid 验证。
+Superset 当前可执行 profile 只接受已注入 `SUPERSET_TOKEN` 或显式 `SUPERSET_ACCOUNT_TYPE=service` 的服务账号。个人 SSO 使用 Superset owner 的 Go CLI SSO 契约，不调用此 provider 的密码登录。用 `serve --tool=superset --expected-subject=<Superset用户ID> --credentials-file=<绝对私有路径>` 或相同 tunnel，然后 `ensure` 与 `call --operation=me`。具体账号边界仍以 Superset Skill 为准。通用 operation registry 支持声明了类型/范围的 GET 分页、过滤和 ID 参数；租户绑定与返回归属均校验。复杂参数和写入仍由平台适配器处理。Marketing CMS 可使用 MARKETING_CMS_TOKEN 或显式 --transport=browser 的已核验 Cookie 契约；浏览器必须指定同一 session/profile/tab，身份仍由目标 /api/users/me 核验。维护者使用 bin/platform-onboard.js opencli-install --tool=marketing-cms 一次性安装受限查询入口；日常登录不安装、不扫描。Troubleshooting 的 TROUBLESHOOTING_TOKEN 使用 /api/current 的 result.data.userid 验证。
 
 Device Provider 已有协议测试，当前无生产 SaaS Device profile。接入时由维护 Skill 把 discovery 获取的同 issuer HTTPS endpoint、client ID 环境变量名、验证 URL allowlist、grant 与目标 Token 接受证据写入平台 profile，再启用。遵守 `interval`/`slow_down`，拒绝、到期、撤销是终态，Token 留在内存；通用认证 `ensure` 仍须完成目标身份验证。
 

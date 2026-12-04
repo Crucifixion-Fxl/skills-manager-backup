@@ -6,7 +6,7 @@ import json
 import os
 import subprocess
 import sys
-from datetime import UTC, datetime
+from datetime import timezone, datetime
 from pathlib import Path
 from urllib.parse import quote, urlencode
 
@@ -1297,7 +1297,7 @@ def test_non_promotion_audit_rechecks_live_attestation(tmp_path: Path) -> None:
         "pipeline_status": "success",
         "unresolved_discussions": 0,
         "mergeable": True,
-        "audited_at_utc": datetime.now(UTC).isoformat(),
+        "audited_at_utc": datetime.now(timezone.utc).isoformat(),
         "merge_integrity": merge_integrity_evidence(tmp_path, repo, env, sha),
         "release": {
             "workflow_evidence": {
@@ -1307,7 +1307,7 @@ def test_non_promotion_audit_rechecks_live_attestation(tmp_path: Path) -> None:
                 "observed_value": "sample-prod-us",
                 "verifier_tool": "GitLab API",
                 "evidence_file": str(evidence),
-                "verified_at_utc": datetime.now(UTC).isoformat(),
+                "verified_at_utc": datetime.now(timezone.utc).isoformat(),
             },
             "non_promotion_attestation_sha256": state["non_promotion"][
                 "attestation_sha256"

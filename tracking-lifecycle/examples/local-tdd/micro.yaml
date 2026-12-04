@@ -1,0 +1,26 @@
+schemaVersion: 1
+kind: localTdd
+version: 1-0-0
+baseline: baseline.yaml
+changes: [changes/issue-182.yaml]
+evidenceDir: docs/tracking
+report: issue-182-micro
+scenarios:
+  - id: new-ready
+    purpose: new
+    platform: node
+    scenario: scenarios/new-ready.yaml
+    argv: [node, driver.js, micro]
+    timeoutMs: 45000
+    contexts:
+      - schema: iglu:com.tracking_lab/client_context/jsonschema/1-0-0
+        fields: {platform: node-lab, environment: local}
+  - id: regression-leave
+    purpose: regression
+    platform: node
+    scenario: scenarios/regression-leave.yaml
+    argv: [node, driver.js, micro]
+    timeoutMs: 45000
+    contexts:
+      - schema: iglu:com.tracking_lab/client_context/jsonschema/1-0-0
+        fields: {platform: node-lab, environment: local}

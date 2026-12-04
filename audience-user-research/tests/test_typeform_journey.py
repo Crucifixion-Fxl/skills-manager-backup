@@ -189,10 +189,13 @@ class ResearchTransportTests(unittest.TestCase):
         self.assertEqual(request.get_method(), "POST")
         self.assertTrue(request.full_url.endswith("/research/" + research + "/selections"))
 
-    def test_all_fifteen_fixed_operations_are_packaged(self):
+    def test_fixed_research_operations_are_packaged(self):
         specs = generate_operation_specs()
         research = {name for name in specs if name.startswith("personal_research_")}
-        self.assertEqual(len(research), 21)
+        self.assertEqual(len(research), 25)
+        self.assertIn("personal_research_configure_holdout", research)
+        self.assertIn("personal_research_get_holdout", research)
+        self.assertNotIn("personal_research_close_holdout", research)
         self.assertIn("personal_research_query_capabilities", research)
         self.assertIn("personal_research_prepare_selection", research)
         self.assertIn("personal_research_journey_form_publish", research)

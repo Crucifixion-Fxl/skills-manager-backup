@@ -5,7 +5,7 @@ unknown and the next supported read/recovery. Do not expose upstream bodies, cre
 
 | Condition | Required recovery |
 | --- | --- |
-| Missing/invalid Project key | Stop before business calls. Use the Platform key setup path; never ask for Typeform/Brevo tokens. |
+| Missing/invalid Project key | Stop before business calls. Use the Platform key setup path; never ask for Typeform/Mailchimp tokens. |
 | Calls hit Admin, cluster DNS, or a guessed hostname (`origin_not_allowed`) | Stop. Use `https://audience-workflow-api-prod-us.addx.live` or `https://audience-workflow-api-staging-us.addx.live` plus the named `/api/platform/v3/` operation, or the host-injected origin on Hermes. The client rejects any other HTTPS host before attaching the Project key. Do not retry the wrong host. |
 | Self-context unavailable or response has no `project_id` | Discovery failed. Do not guess Project from token, product name or environment. Retry the exact personal-key read. Use a trusted host Project binding only when the client already verified it. |
 | Self-context `409` `project_binding_revision_stale` / `binding_revision_stale` | Retry the exact personal-key read. Do not treat it as a missing key or switch Project. |
@@ -38,11 +38,11 @@ unknown and the next supported read/recovery. Do not expose upstream bodies, cre
 | Materialization queued/running | Poll the same Research. Do not use a latest warehouse run or submit another request. |
 | Materialization failed/reconcile required | Preserve the request ID and safe error. Reconcile the exact request; a new attempt needs corrected current evidence. |
 | Link page missing/mismatched | Re-read exact form/batch receipt. Never build `uid` or URL locally. |
-| Research Brevo target/revision changed | Refresh readiness/status and submit a new deliberate request without `destination_id`; Platform owns target selection. |
-| Brevo sync partial/failed | Report aggregate added/removed/skipped and safe reasons. Do not expose contacts or create the Draft as if sync succeeded. |
+| Research Mailchimp target/revision changed | Refresh readiness/status and submit a new deliberate request without `destination_id`; Platform owns target selection. |
+| Mailchimp sync partial/failed | Report aggregate added/removed/skipped and safe reasons. Do not expose contacts or create the Draft as if sync succeeded. |
 | Contact ownership conflict | Preserve the other Research's URL and report conflict; never overwrite its pending invitation attribute. |
-| Ambiguous Brevo sync | Reconcile the exact request/receipt. Do not replay with a new key or create a second List. |
-| Campaign requested before successful sync | Stop before provider I/O. Bind the exact successful Brevo receipt for the same form/batch/List. |
+| Ambiguous Mailchimp sync | Reconcile the exact request/receipt. Do not replay with a new key or create a second List. |
+| Campaign requested before successful sync | Stop before provider I/O. Bind the exact successful Mailchimp receipt for the same form/batch/List. |
 | Ambiguous Campaign create | Read/reconcile the persisted campaign ID and replay only the identical key/`body` or the same `source_research_id` when the API contract allows it. Never create a replacement. |
 | Form/Draft sources mixed | Stop. Form sends exactly one of `body`, `source_research_id`, or `form_url`. Campaign Draft sends exactly one of `body` or `source_research_id` and must not send `form_url`. Do not POST a second form or Draft to “fix” the 422. |
 | Draft readback is not `draft`, List mismatches, or URL variable missing | Do not report completion. Correct only through the exact bound Draft operation after authoritative readback. |
@@ -73,3 +73,32 @@ unknown and the next supported read/recovery. Do not expose upstream bodies, cre
 Pending reads may repeat. A terminal failure, changed scope, changed count or changed destination requires current
 evidence and a deliberate corrected request. Keep the original idempotency key for identical replay; use a new key
 only for an intentionally different operation payload.
+
+Mailchimp lifecycle counts are separate: `removed_count` is Segment removal, `archived_count` is recoverable contact archival, and `restored_count` is restoration. Report only returned counts; missing historical counters are unknown. A failed/ambiguous successor retains the previous cohort until reconciliation. No direct provider/NocoDB writes or campaign sending are permitted by this Skill.
+
+Historical exclusion discovery absent/404, unsupported deployed schema, or unreadable snapshot: stop the requested selection and report the capability/snapshot gap. Never silently omit exclude_materializations or replace a fixed run. Empty discovery pages with next_cursor are not end-of-list.
+
+Research naming unavailable (`research_mailchimp_business_name_disabled`) or a
+missing/false naming capability: explain that named sync is not currently
+available; never silently resubmit without the name. A business-name conflict
+does not allow takeover of a matching Tag. After a revision has been claimed,
+changing the idempotency key cannot rename it; stop and explain that another
+business name requires an explicitly approved new Research/materialization or
+operator reconciliation. Do not silently create another Research.
+Preserve the exact original body/key for an ambiguous retry and inspect status
+before creating another request. Historical request readback remains usable.
+
+
+## Recurring batches
+
+- Missing successful materialize receipt `exclusion_reference`: the deployed server may lack Research Audience
+  exclusion support. Keep the exact Research/run evidence, report the gap, and do not construct aqp_/amrq_ aliases.
+- Historical snapshot unavailable, failed, stale or outside the authenticated Project: stop the selection; never
+  omit that reference or substitute a newer batch. More than20 chosen refs requires a supported platform plan.
+- Holdout required but no registered configure/read operation: stop before form binding or selection and request
+  the authorized operator's supported setup/readback. Do not add a guessed tool or claim a bundled path is callable.
+- A non-pristine root cannot be retrofitted with holdout. Preserve existing resources and reconcile the study plan;
+  do not create a replacement root or alter the controls silently. Close/release is unavailable (503), not success.
+- Pure read-only headcount request: selection preparation persists state. Do not call it, create an empty Research
+  or materialize an intermediate Audience to obtain counts. Separately authorized analyst aggregates remain external
+  evidence and do not satisfy Platform selection or materialization confirmation.

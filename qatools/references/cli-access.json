@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "auth_contract": "../../development/micro-app/references/auth-contract.json",
+  "generated_consumer": true,
+  "verification": {
+    "fixture": "private-protocol-and-consumer-tests-passed",
+    "runtime": "passed-scoped-employee-2026-12-03",
+    "scope_note": "仅staging Operations1-5，平台身份+原product/list；Free License/UC等维持独立身份。"
+  },
+  "identity": {
+    "path": "/api/auth/me",
+    "id_path": [
+      "feishuUserId"
+    ],
+    "id_type": "string",
+    "require": {
+      "status": "ENABLED"
+    }
+  },
+  "auth_origins": [
+    "https://micro-app-platform-us.addx.live"
+  ],
+  "targets": {
+    "staging": "https://qa-tools-staging.addx.live"
+  },
+  "target_identity_note": "No stable /me endpoint in pinned source; response local_user_id is Micro App subject, not a QA Tools user ID."
+}

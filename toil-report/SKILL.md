@@ -22,7 +22,7 @@ allowed-tools: Bash, Agent
 - **recap 绑定**：recap.timestamp 落在 task `[first_ts, last_ts + 5min]` 时间窗内即绑定（+5min 容忍 recap 在 3min idle 后触发超出 last_ts 的情况）
 - **Agent 数量**：N≤20 inline 归纳，N≤80 用 2 Agent，N≤160 用 4 Agent，N>160 最多 6 Agent
 - **Agent 并发**：num_agents≥2 时**必须在单条 assistant 响应里同时发出所有 Agent tool_use block**，禁止拆成多条响应（会串行化，浪费 50%+ 时间）
-- **Agent I/O 约定**：Agent 通过**读文件**接收任务输入（`/tmp/toil_batch_N_in.txt` 或 `/tmp/toil_compact.txt`），通过 **Bash heredoc 写独立输出文件**返回结果——**不使用 Write 工具**（subagent 对已有路径的 Write 会被 "File has not been read yet" 拦截）
+- **Agent I/O 约定**：Agent 通过**读文件**接收任务输入（`$TOIL_RUN_DIR/toil_batch_N_in.txt` 或 `$TOIL_RUN_DIR/toil_compact.txt`），通过 **Bash heredoc 写独立输出文件**返回结果——**不使用 Write 工具**（subagent 对已有路径的 Write 会被 "File has not been read yet" 拦截）
 - **分析 Agent 模式**：daily 只输出 top_insights（3 条洞察），weekly 输出全量分析（daily_summaries + P0/P1 + 自动化方案 + 路线图）
 - **降级策略**：任何 Agent 输出异常时写入空 JSON，render 脚本跳过对应区域，不阻塞报告生成
 - **安全**：HTML 输出统一 escape_html + safe_js 转义
@@ -74,12 +74,15 @@ echo "MODE: $TARGET_DATE"
 ## Step 2 — 执行提取脚本
 
 ```bash
-SKILL_DIR="$HOME/.claude/skills/infrastructure/toil-report"
+SKILL_DIR="<本 SKILL.md 所在目录>"   # 以实际加载路径为准，同步安装后通常是铺平的 <skills 根>/toil-report
+# 每次运行用独立目录，避免并发运行互相覆盖或清理对方的中间文件
+export TOIL_RUN_DIR="$(mktemp -d /tmp/toil-run.XXXXXX)"
+echo "TOIL_RUN_DIR=$TOIL_RUN_DIR"   # 记下该绝对路径；后续每条命令先 export 同一个值，派给子 Agent 的 prompt 里也替换成该绝对路径
 
 if [ "$TARGET_DATE" = "weekly" ]; then
-    python3 "$SKILL_DIR/scripts/extract.py" --weekly --json > /tmp/toil_raw.json
+    python3 "$SKILL_DIR/scripts/extract.py" --weekly --json > $TOIL_RUN_DIR/toil_raw.json
 else
-    python3 "$SKILL_DIR/scripts/extract.py" --date "$TARGET_DATE" --json > /tmp/toil_raw.json
+    python3 "$SKILL_DIR/scripts/extract.py" --date "$TARGET_DATE" --json > $TOIL_RUN_DIR/toil_raw.json
 fi
 ```
 
@@ -87,7 +90,7 @@ fi
 ```bash
 python3 -c "
 import json
-d = json.load(open('/tmp/toil_raw.json'))
+d = json.load(open('$TOIL_RUN_DIR/toil_raw.json'))
 print(f'任务数: {d[\"task_count\"]}，日期: {d[\"date_range\"]}')
 "
 ```
@@ -99,12 +102,13 @@ print(f'任务数: {d[\"task_count\"]}，日期: {d[\"date_range\"]}')
 ### 3.1 计算 Agent 数量 + 切 batches + 写入 batch 输入文件
 
 ```bash
-SKILL_DIR="$HOME/.claude/skills/infrastructure/toil-report"
+SKILL_DIR="<本 SKILL.md 所在目录>"   # 以实际加载路径为准，同步安装后通常是铺平的 <skills 根>/toil-report
 
 python3 - <<'PY'
 import json, math, os
+RUN = os.environ['TOIL_RUN_DIR']  # 本次运行独立目录，见 Step 2
 
-d = json.load(open('/tmp/toil_raw.json'))
+d = json.load(open(f'{RUN}/toil_raw.json'))
 tasks = d['tasks']
 N = len(tasks)
 
@@ -133,14 +137,14 @@ def format_task(t):
     lines.append(f"  耗时: {t.get('duration_min', 0)}min")
     return '\n'.join(lines)
 
-os.makedirs('/tmp', exist_ok=True)
+os.makedirs(RUN, exist_ok=True)
 for i in range(num_agents):
     batch = tasks[i * batch_size : (i + 1) * batch_size]
-    with open(f'/tmp/toil_batch_{i}_in.txt', 'w') as f:
+    with open(f'{RUN}/toil_batch_{i}_in.txt', 'w') as f:
         for t in batch:
             f.write(format_task(t) + '\n\n')
 
-with open('/tmp/toil_batch_meta.json', 'w') as f:
+with open(f'{RUN}/toil_batch_meta.json', 'w') as f:
     json.dump({'N': N, 'num_agents': num_agents, 'batch_size': batch_size}, f)
 
 print(f"N={N}, num_agents={num_agents}, batch_size={batch_size}")
@@ -149,7 +153,7 @@ PY
 
 ### 3.2 若 num_agents = 1（N ≤ 20）
 
-直接在当前会话内读 `/tmp/toil_batch_0_in.txt` + `$SKILL_DIR/references/taxonomy.md` 完成归纳，每个任务输出一行 JSON 追加到 `/tmp/toil_enriched_inline.txt`，然后用 bash heredoc 合并到 `/tmp/toil_enriched.json` 后跳到 Step 4.5。
+直接在当前会话内读 `$TOIL_RUN_DIR/toil_batch_0_in.txt` + `$SKILL_DIR/references/taxonomy.md` 完成归纳，每个任务输出一行 JSON 追加到 `$TOIL_RUN_DIR/toil_enriched_inline.txt`，然后用 bash heredoc 合并到 `$TOIL_RUN_DIR/toil_enriched.json` 后跳到 Step 4.5。
 
 ### 3.3 若 num_agents ≥ 2
 
@@ -160,12 +164,12 @@ PY
 ---
 你是 Toil 分类专家。
 
-**任务**：读取 `/tmp/toil_batch_{i}_in.txt` 中的全部任务，按 `~/.claude/skills/infrastructure/toil-report/references/taxonomy.md` 定义的 18 类分类体系和归纳规则，对每个任务输出一行 JSON。
+**任务**：读取 `$TOIL_RUN_DIR/toil_batch_{i}_in.txt` 中的全部任务，按 `<SKILL_DIR>/references/taxonomy.md`（主会话派发前替换成实际绝对路径） 定义的 18 类分类体系和归纳规则，对每个任务输出一行 JSON。
 
-**输出**：用 Bash heredoc 写入 `/tmp/toil_batch_{i}_out.txt`（**每行一个 JSON，无代码块标记，无其他文字**）：
+**输出**：用 Bash heredoc 写入 `$TOIL_RUN_DIR/toil_batch_{i}_out.txt`（**每行一个 JSON，无代码块标记，无其他文字**）：
 
 ```bash
-cat > /tmp/toil_batch_{i}_out.txt <<'EOF'
+cat > $TOIL_RUN_DIR/toil_batch_{i}_out.txt <<'EOF'
 {"id": N, "summary": "...", "category": "...", "trigger": "被动", "automation": "semi", "repeat_key": null}
 {"id": N+1, ...}
 ...
@@ -173,26 +177,29 @@ EOF
 ```
 
 **硬性要求**：
-1. 先 Read `~/.claude/skills/infrastructure/toil-report/references/taxonomy.md` 获取分类体系和归纳规则，不要凭记忆分类
-2. 再 Read `/tmp/toil_batch_{i}_in.txt` 获取任务列表
+1. 先 Read `<SKILL_DIR>/references/taxonomy.md`（主会话派发前替换成实际绝对路径） 获取分类体系和归纳规则，不要凭记忆分类
+2. 再 Read `$TOIL_RUN_DIR/toil_batch_{i}_in.txt` 获取任务列表
 3. **禁止使用 Write 工具**写输出文件（subagent 会被 "File has not been read yet" 拦截），只用 Bash heredoc
 4. 输出任务数必须等于输入任务数，id 字段原样保留，不得合并或跳过
 5. category 必须严格使用 taxonomy.md 的 18 个分类名之一
 
-完成后返回一句确认（"已写入 N 条到 /tmp/toil_batch_{i}_out.txt"），不要把 JSON 正文回显到响应里。
+完成后返回一句确认（"已写入 N 条到 $TOIL_RUN_DIR/toil_batch_{i}_out.txt"），不要把 JSON 正文回显到响应里。
 
 ---
 
 ## Step 4 — 合并归纳结果 + 条数校验
 
-各子 Agent 独立写出 `/tmp/toil_batch_*_out.txt` 后，主会话用 cat 合并并做 task_count 核对（若少于输入任务数则报错，防止遗漏）：
+各子 Agent 独立写出 `$TOIL_RUN_DIR/toil_batch_*_out.txt` 后，主会话用 cat 合并并做 task_count 核对（若少于输入任务数则报错，防止遗漏）：
 
 ```bash
 python3 - <<'PY'
 import json, glob
+import os
+RUN = os.environ['TOIL_RUN_DIR']  # 本次运行独立目录，见 Step 2
 
 result = []
-for path in sorted(glob.glob('/tmp/toil_batch_*_out.txt')):
+meta = json.load(open(f'{RUN}/toil_batch_meta.json'))
+for path in [f'{RUN}/toil_batch_{i}_out.txt' for i in range(meta['num_agents'])]:
     with open(path) as f:
         for line in f:
             line = line.strip()
@@ -202,13 +209,13 @@ for path in sorted(glob.glob('/tmp/toil_batch_*_out.txt')):
                 except json.JSONDecodeError:
                     pass
 
-meta = json.load(open('/tmp/toil_batch_meta.json'))
+meta = json.load(open(f'{RUN}/toil_batch_meta.json'))
 expected = meta['N']
 actual = len(result)
 ids = {r['id'] for r in result}
 missing = [i for i in range(1, expected + 1) if i not in ids]
 
-with open('/tmp/toil_enriched.json', 'w') as f:
+with open(f'{RUN}/toil_enriched.json', 'w') as f:
     json.dump(result, f, ensure_ascii=False)
 
 print(f"合并完成 {actual}/{expected} 条")
@@ -226,12 +233,14 @@ PY
 ```bash
 python3 - <<'PY'
 import json
+import os
+RUN = os.environ['TOIL_RUN_DIR']  # 本次运行独立目录，见 Step 2
 
-enriched = json.load(open('/tmp/toil_enriched.json'))
-raw = json.load(open('/tmp/toil_raw.json'))
+enriched = json.load(open(f'{RUN}/toil_enriched.json'))
+raw = json.load(open(f'{RUN}/toil_raw.json'))
 by_id = {t['id']: t for t in raw['tasks']}
 
-with open('/tmp/toil_compact.txt', 'w') as f:
+with open(f'{RUN}/toil_compact.txt', 'w') as f:
     for e in enriched:
         t = by_id.get(e['id'], {})
         rk = e.get('repeat_key') or 'null'
@@ -247,7 +256,7 @@ meta = {
     'total_duration_min': total_dur,
     'num_days': num_days,
 }
-with open('/tmp/toil_compact_meta.json', 'w') as f:
+with open(f'{RUN}/toil_compact_meta.json', 'w') as f:
     json.dump(meta, f, ensure_ascii=False)
 print(f"compact: {raw['task_count']} tasks | {total_dur}min | {num_days} days | mode={meta['mode']}")
 PY
@@ -257,7 +266,7 @@ PY
 
 ### 4.5.2 派 1 个分析 Agent（prompt 只给路径，不内联数据）
 
-**🚨 注意**：分析 Agent 必须**通过 Read 工具读取 `/tmp/toil_compact.txt` 和 `/tmp/toil_compact_meta.json`**，**不能**把任务数据内联到 prompt 里（这次执行就是因为主会话手动拼 prompt 导致 #31 被复制两次）。
+**🚨 注意**：分析 Agent 必须**通过 Read 工具读取 `$TOIL_RUN_DIR/toil_compact.txt` 和 `$TOIL_RUN_DIR/toil_compact_meta.json`**，**不能**把任务数据内联到 prompt 里（这次执行就是因为主会话手动拼 prompt 导致 #31 被复制两次）。
 
 Agent prompt 模板：
 
@@ -265,8 +274,8 @@ Agent prompt 模板：
 你是 SRE Toil 分析专家。
 
 **准备工作**（必须先执行）：
-1. Read `/tmp/toil_compact_meta.json` 获取 `mode`（daily 或 weekly）、`date_range`、`task_count`、`total_duration_min`、`num_days`
-2. Read `/tmp/toil_compact.txt` 获取全部任务列表（每行一条任务）
+1. Read `$TOIL_RUN_DIR/toil_compact_meta.json` 获取 `mode`（daily 或 weekly）、`date_range`、`task_count`、`total_duration_min`、`num_days`
+2. Read `$TOIL_RUN_DIR/toil_compact.txt` 获取全部任务列表（每行一条任务）
 3. **禁止**把任务列表写回响应正文或再次拼回下一步的输入——直接基于 Read 得到的内容推理
 
 **严格输出一个 JSON 对象。**
@@ -314,15 +323,15 @@ Agent prompt 模板：
     - no_automation: 不自动化预测（每周+5%）
     - with_automation: 按计划自动化预测（每项扣除 weekly_save）
 
-**输出方式**：用 Bash heredoc 把 JSON 写入 `/tmp/toil_analysis.json`（**禁止使用 Write 工具**）：
+**输出方式**：用 Bash heredoc 把 JSON 写入 `$TOIL_RUN_DIR/toil_analysis.json`（**禁止使用 Write 工具**）：
 
 ```bash
-cat > /tmp/toil_analysis.json <<'EOF'
+cat > $TOIL_RUN_DIR/toil_analysis.json <<'EOF'
 { ... 你生成的 JSON ... }
 EOF
 ```
 
-完成后返回一句确认（"已写入 /tmp/toil_analysis.json"），**不要把 JSON 回显到响应正文**（避免触发 Claude Code 把 JSON 再 echo 回主会话、浪费 tokens）。
+完成后返回一句确认（"已写入 $TOIL_RUN_DIR/toil_analysis.json"），**不要把 JSON 回显到响应正文**（避免触发 Claude Code 把 JSON 再 echo 回主会话、浪费 tokens）。
 ---
 
 ### 4.5.3 主会话校验分析 Agent 输出
@@ -330,7 +339,9 @@ EOF
 ```bash
 python3 - <<'PY'
 import json, re, pathlib
-path = pathlib.Path('/tmp/toil_analysis.json')
+import os
+RUN = os.environ['TOIL_RUN_DIR']  # 本次运行独立目录，见 Step 2
+path = pathlib.Path(f'{RUN}/toil_analysis.json')
 try:
     obj = json.loads(path.read_text())
     # sanity check：top_insights 至少 1 条
@@ -346,16 +357,16 @@ PY
 ## Step 5 — 渲染 HTML
 
 ```bash
-SKILL_DIR="$HOME/.claude/skills/infrastructure/toil-report"
+SKILL_DIR="<本 SKILL.md 所在目录>"   # 以实际加载路径为准，同步安装后通常是铺平的 <skills 根>/toil-report
 
 if [ "$TARGET_DATE" = "weekly" ]; then
-    LAST_DATE=$(python3 -c "import json; d=json.load(open('/tmp/toil_raw.json')); print(d['date_range'].split(' ~ ')[1])")
-    python3 "$SKILL_DIR/scripts/render_weekly.py" /tmp/toil_raw.json /tmp/toil_enriched.json /tmp/toil_analysis.json > "/tmp/toil-weekly-$LAST_DATE.html"
-    open "/tmp/toil-weekly-$LAST_DATE.html"
+    LAST_DATE=$(python3 -c "import json; d=json.load(open('$TOIL_RUN_DIR/toil_raw.json')); print(d['date_range'].split(' ~ ')[1])")
+    python3 "$SKILL_DIR/scripts/render_weekly.py" $TOIL_RUN_DIR/toil_raw.json $TOIL_RUN_DIR/toil_enriched.json $TOIL_RUN_DIR/toil_analysis.json > "/tmp/toil-weekly-$LAST_DATE.html"
+    [ "$(uname)" = Darwin ] && open "/tmp/toil-weekly-$LAST_DATE.html"   # 可选：仅 macOS 自动打开
     echo "/tmp/toil-weekly-$LAST_DATE.html"
 else
-    python3 "$SKILL_DIR/scripts/render_daily.py" /tmp/toil_raw.json /tmp/toil_enriched.json /tmp/toil_analysis.json > "/tmp/toil-daily-$TARGET_DATE.html"
-    open "/tmp/toil-daily-$TARGET_DATE.html"
+    python3 "$SKILL_DIR/scripts/render_daily.py" $TOIL_RUN_DIR/toil_raw.json $TOIL_RUN_DIR/toil_enriched.json $TOIL_RUN_DIR/toil_analysis.json > "/tmp/toil-daily-$TARGET_DATE.html"
+    [ "$(uname)" = Darwin ] && open "/tmp/toil-daily-$TARGET_DATE.html"   # 可选：仅 macOS 自动打开
     echo "/tmp/toil-daily-$TARGET_DATE.html"
 fi
 ```

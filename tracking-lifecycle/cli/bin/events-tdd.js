@@ -132,7 +132,26 @@ async function runCommand(command, args, env, browser) {
       throw new ContractError('PROTECTED_CI_REQUIRED', 'publish only runs on the selected protected release branch');
     }
   }
-  if (command === 'run-hook') {
+  if (['run-local', 'check-local-evidence'].includes(command) && args.ci !== undefined && args.ci !== 'gitlab') {
+    throw new ContractError('INVALID_ARG', '--ci must be gitlab');
+  }
+  if (['run-local', 'check-local-evidence'].includes(command) && args.impact !== undefined && args.ci !== 'gitlab') {
+    throw new ContractError('INVALID_ARG', '--impact requires --ci=gitlab');
+  }
+  if (command === 'run-local') {
+    if (args.ci && args['no-changes'] !== undefined) {
+      throw new ContractError('INVALID_ARG', 'CI skip must be decided by job scope before running scenarios');
+    }
+    const config = requireArg(args, 'config');
+    const result = args['no-changes'] !== undefined
+      ? require('../src/local-evidence-check').noChanges(config, args['no-changes'])
+      : await require('../src/local-tdd').runLocal(config, env, { ci: args.ci === 'gitlab', evidenceDir: args['evidence-dir'], impactPolicy: args.impact });
+    writeOutput(result, args);
+    if (result.status === 'FAIL') throw new ContractError('LOCAL_TDD_FAILED', 'local tracking scenarios failed; see evidencePath');
+  } else if (command === 'check-local-evidence') {
+    writeOutput(require('../src/local-evidence-check').checkLocalEvidence(
+      requireArg(args, 'config'), requireArg(args, 'evidence'), { ci: args.ci === 'gitlab', env, impactPolicy: args.impact }), args);
+  } else if (command === 'run-hook') {
     const configPath = requireArg(args, 'config');
     const result = await runHook(readYaml(configPath), requireArg(args, 'hook'),
       args.root || path.dirname(path.resolve(configPath)));

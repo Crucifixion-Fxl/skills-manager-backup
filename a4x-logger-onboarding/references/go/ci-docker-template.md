@@ -221,7 +221,7 @@ echo "go.work.sum" >> .gitignore
 
 ## 为什么要这么严
 
-本文档里这几条"credential 必须同层清理"、"credential RUN 禁止 `-x`"、"加静态 CI check"的规则,都是从真实接入踩坑事件来的。具体案例(包括发生在哪个 MR 的哪一轮 review、什么 commit 修复的)见 [case-studies/naturehood.md](case-studies/naturehood.md) 的 "Challenge 3 / 4 / 7"。
+本文档里这几条"credential 必须同层清理"、"credential RUN 禁止 `-x`"、"加静态 CI check"的规则,都是从真实接入踩坑事件来的。具体案例(包括发生在哪个 MR 的哪一轮 review、什么 commit 修复的)见 [case-studies/naturehood.md](../case-studies/naturehood.md) 的 "Challenge 3 / 4 / 7"。
 
 **教训抽象**:
 - credential 不能跨 layer 残留(kaniko cache push 到 cache-repo,任何能读 cache 的人能拿 token)

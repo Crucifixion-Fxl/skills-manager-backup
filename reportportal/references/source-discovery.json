@@ -18,9 +18,9 @@
   ],
   "needsResearch": [
     "Resolve reportportal-plugin source commit and actual prod/staging ingress association",
-    "Read deployment image/chart/API-service revision without Secret access",
+    "Read deployment image/chart revision without Secret access (API service version: anonymous GET /api/info)",
     "Actual SSO provider, user subject, project roles and key lifecycle",
-    "Official MCP deployed/installed version and compatibility; private plugin/API extensions"
+    "Official MCP 1.x requires API service >=5.14.0 and is incompatible with 5.12.0; re-check after upgrade. Private plugin/API extensions pending"
   ],
   "apiDiscovery": {
     "method": "Prefer version-matched official ReportPortal MCP README/releases and actual tools/list; fallback to official generated service-api documentation. GET /api/v1/{project}/launch with small pagination is a resource-only probe; subject/role evidence is separate. Mutations/imports/analysis require owner authorization and readback.",
@@ -34,7 +34,7 @@
   },
   "consumerEvidence": [
     {
-      "path": "skills/device-cloud-test-management/scripts/trigger_cloud_job.py",
+      "path": "skills/quality/testing-runtime/scripts/trigger_cloud_job.py",
       "origins": [
         "https://reportportal.builder.addx.live",
         "https://reportportal-staging.builder.addx.live"

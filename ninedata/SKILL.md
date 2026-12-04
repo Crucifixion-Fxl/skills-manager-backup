@@ -199,3 +199,9 @@ Why this is right: state-changing SQL is confirmed with the user, then submitted
 - 网页访问并存，可用于登录、权限/身份核验、辅助取得已有授权凭据，或官方API缺能力时的读取。网页Session不是OpenAPI签名凭据；不得用Cookie代替官方签名。
 - 需要网页登录态原生fallback时，先核对当前部署的实际只读main/aux请求、认证/CSRF与副作用契约，再实现严格目标/path/DTO白名单的独立OpenCLI能力。这里不声称该fallback已实现、Session已能在远端使用或已完成native验收。
 - 关闭tab不等于登出或profile清理；已实际登出时不可假定旧Session仍有效。恢复后检测目标登录完成再继续；不输出Cookie/JWT/密码/签名或数据库连接凭据。两端验收须各自主机实际原生执行并与安全网页字段对照，租约回调本机不算远端原生。
+
+## 平台服务协作
+
+- 规划入口 `data` / `@data-desk`，专业分流 `bi`。待正式绑定及验收。
+
+按[平台服务转交流程](../../agent-harness/service-channel-setup/references/service-handoff.md)核对成员并由 AI 在已绑定的 Buzz Channel 提问或提需求。需要平台方动手时，交给已登记的本机 Buzz Agent，结果回原话题。

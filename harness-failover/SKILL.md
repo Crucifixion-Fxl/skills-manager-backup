@@ -151,3 +151,9 @@ sed -i 's/BUZZ_ACP_MODEL=sonnet/BUZZ_ACP_MODEL=gpt-6-astra/' ~/.config/buzz/agen
 $H detect            # …末尾: 1 unclassified error sample(s) — run `harness-failover learn --propose`
 $H learn --propose   # 脱敏样本 + 签名/fixture 草稿 → 先红后绿 → MR（references/self-update.md）
 ```
+
+## 平台服务协作
+
+- 规划入口 `internal-apps` / `@internal-apps-desk`，专业分流 `agent`。待正式绑定及验收。
+
+按[平台服务转交流程](../service-channel-setup/references/service-handoff.md)核对成员并由 AI 在已绑定的 Buzz Channel 提问或提需求。需要平台方动手时，交给已登记的本机 Buzz Agent，结果回原话题。

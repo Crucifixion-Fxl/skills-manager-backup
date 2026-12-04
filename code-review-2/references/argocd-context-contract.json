@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "capability": "argocd-config-context/v1",
+  "tool": "read_review_source",
+  "operation": "argocd-config",
+  "source": "root",
+  "project_id": 1146,
+  "coverage": "static_argocd_contract_fields_only",
+  "raw_yaml": false,
+  "render": false
+}

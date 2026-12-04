@@ -17,7 +17,7 @@
 | 740315635167 | eu-prod | eu-central-1 | 10.220.0.0/16 | aws-740315635167-eu-prod |
 | 010840394398 | eu-tech-service | eu-central-1 | 10.222.0.0/16 | aws-010840394398-eu-tech-service |
 | 125710977284 | sg-devops | ap-southeast-1 | 10.223.0.0/16 | aws-125710977284-sg-devops |
-| 343938550037 | kr-dev | ap-northeast-2 | 10.234.0.0/16 | aws-343938550037-kr-dev |
+| 343938550037 | AWS dev 账号（原 kr-dev，EKS 集群已删；cmdb 不采集） | ap-northeast-2 | 10.234.0.0/16 | 以本机 STS 校验为准 |
 
 ### GCP 项目
 
@@ -30,7 +30,8 @@
 | gcp-a4xcloud-p-eu | eu-prod | europe-west1 | - |
 | gcp-a4xcloud-tech-service-eu | eu-tech-service | europe-west1 | - |
 | gcp-a4xcloud-t | test | multi-region | 10.10.0.0/20 |
-| gcp-a4xcloud-diversion | gemini-us | us-central1 | N/A |
+| cloud-p-us-gemini31-lite-gsu | gemini-us（现行，含 GSU 预留吞吐） | - | N/A |
+| gcp-a4xcloud-diversion | gemini-us (old，由 cloud-p-us-gemini31-lite-gsu 取代) | us-central1 | N/A |
 | gcp-a4xcloud-diversion-eu | gemini-eu | europe-west1 | N/A |
 | gcp-a4xcloud-p-gemini | gemini-us (old) | us-central1 | N/A |
 | gcp-a4xcloud-p-eu-gemini | gemini-eu (old) | europe-west1 | N/A |
@@ -42,6 +43,7 @@
 | 账户 ID | 环境 | Region | GitOps 集群目录 |
 |---------|------|--------|----------------|
 | 100014919455 | CN prod（cn-main） | ap-beijing | tencent-100014919455-cn-main |
+| 100052802231 | CN prod（cn-prod，`cls-302bzai9`） | ap-beijing | tencent-100052802231-cn-prod |
 | 100052802231 | CN staging | ap-beijing | tencent-100052802231-cn-staging |
 | 100052802231 | CN tech-service | ap-beijing | tencent-100052802231-cn-tech-service |
 
@@ -79,7 +81,7 @@
 - `10.220.x.x` → eu-prod (aws-740315635167)
 - `10.222.x.x` → eu-tech-service (aws-010840394398)
 - `10.223.x.x` → sg-devops (aws-125710977284)
-- `10.234.x.x` → kr-dev (aws-343938550037)
+- `10.234.x.x` → AWS dev 账号 (aws-343938550037)
 - `10.224.x.x` → us-prod (old) (gcp-a4xcloud-p)
 - `10.225.x.x` → us-tech-service (old) (gcp-a4xcloud-tech-service)
 - `10.230.x.x` → us-prod (gcp-a4xcloud-p-us)

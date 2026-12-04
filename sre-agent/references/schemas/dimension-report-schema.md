@@ -60,7 +60,7 @@ trend_data: []                     # 数值型趋势序列（主要用于 promet
 | dimension | 含义 |
 |-----------|------|
 | `k8s` | Kubernetes 资源状态（Pod、Node、Ingress、Events） |
-| `prometheus` | Prometheus/Thanos 指标趋势 |
+| `prometheus` | Prometheus/VictoriaMetrics 指标趋势 |
 | `sentry` | 应用错误和异常 |
 | `cloud` | 云厂商资源状态（CLB、RDS、VPC 等） |
 | `preceding` | 告警前后的变更/部署事件 |

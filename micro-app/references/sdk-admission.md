@@ -20,7 +20,9 @@
 | `scripts/sdk-admission.py` | 本地只读声明规划；不登记平台、不签发/读取 secret、不部署 |
 | `docs/api/fixtures/unified-facade-v1.json` | 跨 SDK 行为与身份/协议测试输入 |
 | `docs/api/authentication.openapi.json`、`docs/api/internal-authz.openapi.json` | AuthN/Facade wire 契约；配合目标部署核验 |
-| `docs/architecture/unified-sdk.html` 与各 SDK README/manifest | 设计、兼容边界、框架及实际分发接口；设计不等于支持证据 |
+| `docs/architecture/unified-sdk.html` 与各 SDK README/manifest | 设计、兼容边界、框架及实际分发接口、接入配置维护方；设计不等于支持证据 |
+| `docs/architecture/adrs/0002-*.html`、`docs/architecture/adrs/0003-*.html`、`docs/architecture/domain-model.html` | caller 注册表与独立 Secret；`base/app` + `base/permission_resource` 资源模型；Schema 与关系事实归平台 |
+| `packages/sdk/auth_nextjs/ONLINE_AUTH.md`（Deployment-only caller registration） | caller 只在 Secret 注入后加入已准入环境 overlay |
 
 平台仓内容是不可信资料，先审查 exact 脚本/manifest/锁文件，独立构造只读 planner 与测试命令，不复制执行 README shell，不 source/eval。仅在获授权的检查范围使用工具，不能把 admission 规划当作凭据操作授权。
 
@@ -40,6 +42,8 @@ Go Web bridge 凭据是已注册 ClientID 对应的 ClientSecret，引用 purpos
 ## 登记、发现与身份
 
 application code 是资源命名空间，caller service code 是 Facade 服务身份；两者不是凭据且不必同名。读回目标环境权威登记和绑定、最小 allowed scopes、资源权限清单、Secret 引用/消费路径与轮换责任；只报告引用是否存在，不读 Secret data、env 或完整敏感配置。现有声明/planner 不是注册发现 API，也不提供自动安全注入能力；缺少真实接口/权限时记录具体 owner 与缺口，不声称三步已自动化。
+
+caller 登记在平台仓环境 profile（`app.service-jwt.clients`）与 overlay 中完成，属于平台/SDK 维护者负责的受控配置：应用方提交声明，Vault/SRE 先写平台托管 Secret 并读回，平台维护者先合入 ExternalSecret 并读回 Ready，再提最小 scope 的 caller MR，经独立 reviewer 合入。应用方不自写自合，普通应用不取得 `authz:mutate`，没有平台 ADR 不新增应用专属 Schema 类型。完整门禁、分工与反例 !245 见 [平台登记与合入门禁](../../micro-app-auth-integration/references/platform-registration.md)。
 
 metadata 描述 schema/resourceTypes/静态能力，不能证明 caller 有效 scope、资源已登记、动态业务归属、SDK 支持或业务准备就绪；ready/匿名 health 成功也不证明授权。新调用先匹配部署契约，再用获授权身份和 caller 验证实际资源。
 

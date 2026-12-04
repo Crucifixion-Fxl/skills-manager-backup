@@ -29,6 +29,14 @@ class ChannelIssueWorkflowTest(unittest.TestCase):
         self.assertNotIn('{{trigger.message_id}}',text) # schedule has no original human message
         self.assertNotIn('22:00前完成',text)
 
+    def test_creation_is_explicit_and_wake_is_short(self):
+        self.assertIn('仅更新已有 Issue', self.workflow()['steps'][0]['text'])
+        w = yaml.load(m.render('desk', issue_mode='create-or-update'), Loader=yaml.BaseLoader)
+        self.assertIn('更新或创建 Issue', w['steps'][0]['text'])
+        self.assertLess(len(w['steps'][0]['text']), 350)
+        with self.assertRaises(ValueError):
+            m.render('desk', issue_mode='create-unrestricted')
+
     def test_yaml_injection_and_unverified_agent_name_rejected(self):
         for agent in ['', 'desk\nsteps: evil','@desk','<desk-name>','A-desk','a'*65]:
             with self.subTest(agent=agent),self.assertRaises(ValueError):m.render(agent)
@@ -40,7 +48,6 @@ class ChannelIssueWorkflowTest(unittest.TestCase):
         self.assertIn('写前查重',daily)
         self.assertIn('写后回读',daily)
         self.assertIn('best-effort',runtime)
-        self.assertIn('best-effort',self.workflow()['steps'][0]['text'])
         method=(ROOT.parents[2]/'skills/collaboration/channel-issue-progress/SKILL.md').read_text()
         self.assertIn('不提供原子幂等或 exactly-once 保证',method)
 

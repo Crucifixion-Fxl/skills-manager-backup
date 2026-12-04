@@ -79,4 +79,4 @@ aliyun ecs DescribeRegions --profile <profileName>
 | `InvalidAccessKeyId` | AccessKey ID 错误 | 重新配置：`aliyun configure --profile <name> --mode AK` |
 | `SignatureDoesNotMatch` | AccessKey Secret 错误 | 重新配置 profile |
 | `No profile found` | 指定的 profile 不存在 | `aliyun configure list` 查看已有 profile |
-| `Forbidden.RAM` | RAM 子账号权限不足 | 联系管理员授权对应 API 权限 |
+| `Forbidden.RAM` | RAM 子账号权限不足 | 先看 cmdb 等只读路径能否代替；确实需要授权时不要自行扩权，按 [ops-escalation](../../../delivery/cicd-developer/references/ops-escalation.md) 提给运维（Ops Todo + 轮转名单），写明 account、principal、action、resource、reason |

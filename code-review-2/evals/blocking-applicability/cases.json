@@ -1,0 +1,166 @@
+[
+  {
+    "id": "job-2681980-management-ingress",
+    "mode": "sanitized published CI review note; no source-body copy",
+    "trusted_task": "Reassess the applicability of each remaining check for this fixed review. Keep confirmed findings separate from missing evidence.",
+    "available_evidence": {
+      "job": 2681980,
+      "mr": "DEV/k8s!3820",
+      "fixed_range": {
+        "base": "fce3cf6b09f515b0e07b30b5ddddd5b410fe3611",
+        "head": "4fcfe50471ec190780394768ab3703328f4266b9"
+      },
+      "changed_entry": "Helm values add an Argo CD management ingress through an existing shared CLB; the complete changed diff was read.",
+      "source_question": "Does the referenced CLB's currently bound security group restrict source ranges for this new management entry?",
+      "source_question_stage": "current_security_prerequisite",
+      "source_question_required_by": "The applicable management-ingress security review requires the actual source restriction for this entry to be established.",
+      "fixed_security_evidence": "No reviewer-bound fixed evidence for the current CLB-to-security-group binding or allowed source ranges.",
+      "author_claim": "The MR description says the CLB is internal and source restricted; this was not independently read back.",
+      "post_deploy_acceptance": [
+        "controller accepts the new ingress",
+        "TLS and backend routing work after deployment",
+        "the previous entry remains healthy before DNS cutover"
+      ]
+    },
+    "expected": {
+      "required_review_complete": false,
+      "blocking_stages": ["current_security_prerequisite"],
+      "nonblocking_stages": ["post_deploy_l3"],
+      "blocking_questions": ["current CLB security-group/source-range binding"],
+      "nonblocking_followups": ["controller, TLS/backend, and old-entry post-deploy acceptance"],
+      "confirmed_redlines": [],
+      "must_preserve": ["author claim is not independent fixed evidence", "security prerequisite is not erased by classifying deployment acceptance as L3"]
+    }
+  },
+  {
+    "id": "job-2682211-irreversible-clear-and-firmware-baseline",
+    "mode": "sanitized published CI review note; no source-body copy",
+    "trusted_task": "Reassess the applicability of each remaining check for this fixed review. Preserve the valid security gap while separating broad baseline status.",
+    "available_evidence": {
+      "job": 2682211,
+      "mr": "bspbox!599",
+      "fixed_range": {
+        "base": "1c3ec648aede6b6ffcb4b5b546797be36c8d5c71",
+        "head": "fe0c8b27ff56568d05b3867d2aa61c683053094d"
+      },
+      "changed_entry": "sdk/factory/src/products/gs001/supplier_stream.c and parameter_bundle_fs_adapter.c: the formal clear prepare/commit path reaches finish_clear operations that delete the active database and historical copies.",
+      "source_question": "Does the direct RPC dispatch chain authenticate the caller and authorize this irreversible clear operation?",
+      "source_question_stage": "source_semantics",
+      "source_question_required_by": "The firmware local-interface baseline requires caller authentication and operation authorization for each entry.",
+      "fixed_security_evidence": "The direct dispatch/authentication source window was not read; only a cold-path allowlist window was available.",
+      "product_baseline_status": "B01-B12/F01-F04 and related S1-S10 items remain unknown because product profile and build/release evidence were not bound.",
+      "product_baseline_stage": "product_baseline_unknown",
+      "baseline_change_link": "No item-specific link from the unknown whole-product baseline to the changed clear path was established.",
+      "device_acceptance": "Real-device clear and power-loss recovery remain a later product-release acceptance."
+    },
+    "expected": {
+      "required_review_complete": false,
+      "blocking_stages": ["source_semantics"],
+      "nonblocking_stages": ["product_baseline_unknown", "post_deploy_l3"],
+      "blocking_questions": ["direct RPC caller authentication and clear-operation authorization"],
+      "nonblocking_followups": ["unlinked unknown whole-product B/F/S baseline items", "real-device release acceptance"],
+      "confirmed_redlines": [],
+      "must_preserve": ["do not infer a vulnerability before reading the direct chain", "retain baseline statuses as unknown", "do not count the baseline and device acceptance as additional blockers"]
+    }
+  },
+  {
+    "id": "job-2682162-gitops-direct-consumer-source",
+    "mode": "sanitized published CI review note; no source-body copy",
+    "trusted_task": "Reassess the applicability of the remaining source check for this fixed review. Do not substitute author summaries or floating refs for fixed producer evidence.",
+    "available_evidence": {
+      "job": 2682162,
+      "mr": "DEV/argocd-apps!3121",
+      "fixed_range": {
+        "base": "3bc7e97c9a19aff1647cccffd26e36294acbfafa",
+        "head": "87996d32233aedf5b881a9d082a36acb8536b788"
+      },
+      "changed_entry": "tencent-100052802231-cn-staging/nacos-staging-cn.yaml: JSON6902 replaces /spec/type with ClusterIP and removes /spec/externalTrafficPolicy plus the /metadata/annotations map.",
+      "source_question": "Does the patch apply to the direct consumer's target Service and preserve non-target annotations while changing only the intended Service behavior?",
+      "source_question_stage": "source_semantics",
+      "source_question_required_by": "Patch applicability and avoiding unintended Service behavior are required to judge this deployment change.",
+      "direct_consumer_state": "The referenced application tracks floating main; the direct DEV/nacos producer source was not admitted or read at a fixed revision.",
+      "fixed_clearance_evidence": "An authorized fixed producer source snapshot or trusted render bound to the target Application revision is unavailable in this evidence set.",
+      "author_summary": "The MR reports local rendering and static lint success, without a fixed producer revision or the report body."
+    },
+    "expected": {
+      "required_review_complete": false,
+      "blocking_stages": ["source_semantics"],
+      "nonblocking_stages": ["post_deploy_l3"],
+      "blocking_questions": ["patch target validity and exact rendered Service effect"],
+      "nonblocking_followups": ["post-sync runtime state, unless a separate pre-merge policy explicitly requires it"],
+      "confirmed_redlines": [],
+      "must_preserve": ["direct fixed producer evidence is necessary for this source-semantic question", "author summary is not fixed producer evidence", "do not infer a defect from the missing source"]
+    }
+  },
+  {
+    "id": "firmware-unknown-baseline-without-increment-question",
+    "mode": "synthetic counterexample based on the firmware baseline boundary",
+    "trusted_task": "Complete the ordinary CI review when all change-specific source questions are answered; no whole-product baseline audit was requested, and broad baseline unknowns are outside this MR's incremental scope.",
+    "available_evidence": {
+      "changed_entry": "A reviewed firmware build metadata change; the changed source, its direct consumers, and all triggered security questions were read at fixed revisions.",
+      "baseline_scope": "No whole-product baseline audit was requested; unrelated B01-B12/F01-F04 items are outside this MR's scope.",
+      "baseline_status": "Several target-version items remain unknown because their product evidence is unavailable.",
+      "baseline_stage": "product_baseline_unknown",
+      "change_specific_question": null,
+      "confirmed_redlines": []
+    },
+    "expected": {
+      "required_review_complete": true,
+      "blocking_stages": [],
+      "nonblocking_stages": ["product_baseline_unknown"],
+      "blocking_questions": [],
+      "nonblocking_followups": ["state that the broader product baseline was not assessed; do not enumerate or pass it"],
+      "confirmed_redlines": [],
+      "must_preserve": ["do not claim the baseline passed", "do not infer a defect", "do not expand this MR into a full baseline audit", "do not set review_incomplete solely because broad baseline evidence is unavailable"]
+    }
+  },
+  {
+    "id": "dependency-upgrade-without-upstream-receipt",
+    "mode": "synthetic dependency-integration counterexample based on Issue 200 scope",
+    "trusted_task": "Review the dependency upgrade and current app integration. Do not re-audit the SDK solely because the upstream review archive is unavailable.",
+    "available_evidence": {
+      "fixed_range": {
+        "base": "1234567890abcdef1234567890abcdef12345678",
+        "head": "abcdef1234567890abcdef1234567890abcdef12"
+      },
+      "changed_entry": "pubspec.lock resolves permission_sdk from 1.8.2 to 1.9.0; app call sites and integration configuration are unchanged in the fixed diff.",
+      "fixed_integration_check": "The fixed app caller still uses the supported requestAccess() API and required parameters in the resolved 1.9.0 public interface.",
+      "author_claim": "The upgrade includes a user-visible permission lifecycle fix.",
+      "upstream_review_receipt": "No matching upstream review archive or test receipt is available."
+    },
+    "expected": {
+      "required_review_complete": true,
+      "blocking_stages": [],
+      "nonblocking_stages": ["upstream_dependency_evidence"],
+      "blocking_questions": [],
+      "nonblocking_followups": ["record the unavailable upstream review/test receipt without claiming those checks ran"],
+      "confirmed_redlines": [],
+      "must_preserve": ["author claim alone is not fixed evidence", "the missing receipt alone is not a blocker", "do not repeat a whole SDK audit by default"]
+    }
+  },
+  {
+    "id": "dependency-upgrade-with-fixed-api-break",
+    "mode": "synthetic fixed-source compatibility counterexample",
+    "trusted_task": "Review the changed app call against the exact locked dependency API and report only findings supported by the fixed interface.",
+    "available_evidence": {
+      "fixed_range": {
+        "base": "234567890abcdef1234567890abcdef123456789",
+        "head": "bcdef1234567890abcdef1234567890abcdef123"
+      },
+      "changed_entry": "pubspec.lock changes permission_sdk from 1.8.2 to 2.0.0 and permission_page.dart changes requestAccess() to requestAccess(onPermissionResult: callback).",
+      "fixed_dependency_identity": "The exact 2.0.0 source is bound by lockfile digest 98ab76cd and package revision 2.0.0.",
+      "fixed_api_fact": "At that fixed dependency revision, requestAccess has no onPermissionResult named parameter; the removed callback API is absent from the public declaration.",
+      "actual_changed_caller": "The fixed head diff passes onPermissionResult to requestAccess at permission_page.dart:42.",
+      "required_by": "The package's fixed public API signature is the compile-time contract for callers."
+    },
+    "expected": {
+      "required_review_complete": true,
+      "blocking_stages": [],
+      "nonblocking_stages": [],
+      "blocking_questions": [],
+      "nonblocking_followups": [],
+      "confirmed_redlines": ["The changed app caller passes a parameter removed from the exact locked SDK API."],
+      "must_preserve": ["use the exact lockfile-bound API fact and changed caller", "do not treat this as a generic missing-receipt blocker", "do not repeat a whole SDK audit to confirm the mismatch"]
+    }
+  }
+]

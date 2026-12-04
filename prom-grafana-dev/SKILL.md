@@ -35,7 +35,7 @@ description: Prom + Grafana 的完整开发方法论——Dashboard-as-Code 设�
 - **上游**：`observability-design` 产出设计文档、指标清单、dashboard / alert 目标态
 - **下游 / 归属**：`testing-strategy` 的 L2-2 子层（真实 infra、mock 外部服务、契约断言）；verify.sh 等价于该层的一组集成用例
 - **协作**：`dev-infra`——观测容器必须 per-worktree 命名，否则多个 worktree 并行开发时 Prom / Grafana 端口和容器名冲突（见 customer-care 实践：`customer-care-prometheus-${WORKTREE_ID}` / `customer-care-grafana-${WORKTREE_ID}`，其中 `WORKTREE_ID = sha1(REPO_ROOT)[:8]`）
-- **执行工具**：`grafana-dashboard-alert-update`（dashboard JSON / alert YAML 的编辑和下发）；本 skill 负责 "改完怎么测"，不负责 "怎么改"
+- **执行工具**：公司应用的面板、告警和采集走 [`cicd-developer`](../../delivery/cicd-developer/SKILL.md)（Dashboard-as-Code、vmalert、VictoriaMetrics scrape）；只有自带部署脚本的存量项目才看 `grafana` 的 legacy-self-deploy 附录。本 skill 负责 "改完怎么测"，不负责 "怎么改"
 
 ## Rules
 
@@ -70,7 +70,7 @@ services:
     volumes:
       - ./grafana/provisioning/datasources:/etc/grafana/provisioning/datasources:ro
       - ./grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
-      - ../../grafana/dashboards:/var/lib/grafana/dashboards:ro  # 和 prod 同源
+      - ../../observability/grafana/dashboards:/var/lib/grafana/dashboards:ro  # 和 prod 同源
 ```
 
 **硬性要求：**
@@ -136,7 +136,7 @@ Alert round-trip 和 Panel round-trip 都不该用 shell 手写，单独拆成 P
 **panel round-trip（`check_dashboard_panels.py`，参照 customer-care 实现）：**
 
 ```
-读 grafana/dashboards/<dashboard>.json
+读 observability/grafana/dashboards/<dashboard>.json
  → 递归遍历 panels[] 和 panels[].panels[]（row/嵌套）
  → 收集每个 panel.targets[].expr
  → 替换 $variable（$namespace / $__rate_interval 等，在脚本 SUBSTITUTIONS dict 里集中管）
@@ -193,7 +193,7 @@ test-observability-local:
 
 `verify.sh` 只有在 "dashboard JSON / alert YAML 是唯一 source-of-truth" 的前提下才有意义。规矩：
 
-- **Dashboard JSON 必须进 Git**（customer-care：`grafana/dashboards/smart-popup-overview.json`，和 Grafana provisioning 挂载的是同一份）
+- **Dashboard JSON 必须进 Git**（customer-care：`observability/grafana/dashboards/smart-popup-overview.json`，和 Grafana provisioning 挂载的是同一份）
 - **Alert rules YAML 必须进 Git**（customer-care：从 `k8s/api/base/prometheusrule.yaml` 在 `make dev` 阶段渲染出本地 `rules.d/*.yml`，让本地 Prom 和线上加载同一份 rule 定义）
 - **verify.sh 从 JSON 用 `jq` / Python 动态抽 PromQL**，严禁把 PromQL 硬编码到脚本里——这样 dashboard 改 PromQL verify.sh 自动跟着变
 - **禁止 "UI 里改 dashboard → 导出 → 覆盖 JSON"** 的流程；必须 "JSON edit → provisioning 重新加载 → UI 里验证视觉"；反向流程会悄悄引入 UI 注入的字段（`id`、`version`、`iteration`）扰动 diff
@@ -201,7 +201,7 @@ test-observability-local:
 
 ## 参考实现：customer-care `e2e/observability-local/`
 
-参考实现完整路径：`/home/jchen/customer-care/e2e/observability-local/`，包含：
+参考实现：[`services/customer-care` 的 `e2e/observability-local/`](https://gitlab.addx.ai/services/customer-care/-/tree/master/e2e/observability-local)，包含：
 
 | 文件 | 作用 |
 |------|------|
@@ -213,7 +213,7 @@ test-observability-local:
 
 | 路径 | 作用 |
 |------|------|
-| `grafana/dashboards/smart-popup-overview.json` | Dashboard JSON，Grafana provisioning + check_dashboard_panels.py 共用 |
+| `observability/grafana/dashboards/smart-popup-overview.json` | Dashboard JSON，Grafana provisioning + check_dashboard_panels.py 共用 |
 | `scripts/observability/prometheus/prometheus.yml.tpl` | Prom 配置模板，`envsubst $GO_PORT $WORKTREE_ID` 渲染 |
 | `scripts/observability/render-alerts.py` | 从 k8s PrometheusRule YAML 渲染本地 rules.d |
 | `scripts/dev-env.sh` 中 `ensure_observability()` | 幂等起 Prom + Grafana 容器 |
@@ -268,10 +268,10 @@ test-observability-local:
 
 ## References
 
-- **customer-care 参考实现**：`/home/jchen/customer-care/e2e/observability-local/`（`verify.sh` 20 项断言、`check_alert_rules.py`、`check_dashboard_panels.py`）
-- **customer-care Makefile target**：`/home/jchen/customer-care/Makefile` 的 `test-observability-local`
-- **customer-care 容器命名 + Prom 模板**：`/home/jchen/customer-care/scripts/dev-env.sh`（`ensure_observability`、`PROMETHEUS_CONTAINER`）、`/home/jchen/customer-care/scripts/observability/prometheus/prometheus.yml.tpl`
+- **customer-care 参考实现**：[`e2e/observability-local/`](https://gitlab.addx.ai/services/customer-care/-/tree/master/e2e/observability-local)（`verify.sh` 20 项断言、`check_alert_rules.py`、`check_dashboard_panels.py`）
+- **customer-care Makefile target**：[`Makefile`](https://gitlab.addx.ai/services/customer-care/-/blob/master/Makefile) 的 `test-observability-local`
+- **customer-care 容器命名 + Prom 模板**：[`scripts/dev-env.sh`](https://gitlab.addx.ai/services/customer-care/-/blob/master/scripts/dev-env.sh)（`ensure_observability`、`PROMETHEUS_CONTAINER`）、[`scripts/observability/prometheus/prometheus.yml.tpl`](https://gitlab.addx.ai/services/customer-care/-/blob/master/scripts/observability/prometheus/prometheus.yml.tpl)
 - **上游 skill**：`observability-design`（设计文档、指标清单、目标态 PromQL）
 - **归属层**：`testing-strategy` L2-2（真实 infra、mock 外部服务、契约断言）
 - **并发环境**：`dev-infra`（per-worktree 容器 / 端口命名规则）
-- **dashboard 下发**：`grafana-dashboard-alert-update`（本 skill 负责 "怎么测"，该 skill 负责 "怎么改"）
+- **dashboard 下发**：公司应用走 `cicd-developer`，自带部署脚本的存量项目看 `grafana` 的 legacy-self-deploy 附录（本 skill 负责 "怎么测"，它们负责 "怎么改"）

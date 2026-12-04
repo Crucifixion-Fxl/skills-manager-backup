@@ -8,13 +8,16 @@
 
 ```
 0.1 Superset 权限验证
-    - 要求用户提供 Superset 凭据（用户名/密码）
-    - 调用 Superset login 接口验证 → 获取 JWT Token
-    - 失败时：提示检查凭据或联系管理员
+    - 按 Superset owner（data/superset）消费宿主私有注入的凭据，不向用户索要密码
+    - 按 owner 的登录流程验证目标页和 API 可读
+    - 失败时：按 Superset owner 恢复认证；缺权限时按 owner 记录的申请路径处理
+      （Buzz Agent 专用 Superset 账号由 buzz-data-access-admin 开通：陈敬敏审批、李文斑执行），
+      附上账号、目标实例和失败的接口
 
 0.2 dapp API 权限验证
     - 如用户已配置环境变量 DAPP_TOKEN → 直接使用
-    - 否则要求用户提供用户名（邮箱），调用 POST /api/v1/auth/token/session 生成会话 Token
+    - 否则按 dapp owner 恢复：宿主注入 DAPP_TOKEN 或 owner 记录的飞书登录；
+      不调用任何按用户名签发 Token 的接口
     - 调用 POST /api/v1/sla_metric/list 验证 Token 可用性
     - 失败时：检查用户名是否正确、Token 是否过期
 
@@ -225,5 +228,6 @@
 **关键协作点：**
 - Superset 操作通过 MCP 工具自动完成
 - dapp 指标 CRUD 通过后端 API 自动完成
-- 仅「构建 Grafana 资源」和「删除」需要用户在 Web UI 手动操作
+- 「构建 Grafana 资源」由 AI 用 web-access 在 dapp Web UI 代点并回读结果；只有需要用户本人飞书登录时才交给用户
+- 「删除」必须由用户在 Web UI 手动操作
 - 引导时应提供具体的参数值（如阈值、应用域），减少用户手动输入

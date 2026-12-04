@@ -105,7 +105,7 @@ AB 实验的指标不是平铺一个列表，而是按"时效 × 用途"分四�
 
 ## 实例：SmartPopup 12 指标按四层分布
 
-来自 [customer-care observability.md §1.6](../../customer-care/docs/architecture/smart_popup/observability.md)。全部基于数仓宽表 `dwm_smart_popup_funnel_hi` 计算。
+来自 [customer-care SmartPopup 链路① 业务指标](https://gitlab.addx.ai/services/customer-care/-/blob/master/docs/architecture/smart_popup/observability/link-1-business-metrics.md)。全部基于数仓宽表 `dwm_smart_popup_funnel_hi` 计算。
 
 ### 北极星（3 个）
 

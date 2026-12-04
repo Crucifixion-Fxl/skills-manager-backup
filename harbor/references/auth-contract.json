@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "contract_id": "harbor-web-session",
+  "contract_version": "1.1.0",
+  "logout_scope": "unknown",
+  "session_api_version": 1,
+  "required_capabilities": [
+    "http.request",
+    "cookie.select",
+    "credential.propose",
+    "candidate.validate"
+  ],
+  "runtime": {
+    "name": "python3",
+    "minimum_version": "3.10"
+  },
+  "entrypoint": "scripts/saas_access_auth.py",
+  "files": [
+    "scripts/saas_access_auth.py"
+  ],
+  "application_match": {
+    "slug_patterns": [
+      "^(ax-)?harbor([-_].+)?$"
+    ]
+  },
+  "options": {
+    "mode": "cookie",
+    "login_path": "/c/oidc/login",
+    "identity_path": "/api/v2.0/users/current",
+    "cookie_names": [
+      "sid"
+    ],
+    "identity_id_path": [
+      "user_id"
+    ],
+    "identity_id_type": "integer"
+  },
+  "actions": [
+    "Acquire",
+    "Validate"
+  ]
+}

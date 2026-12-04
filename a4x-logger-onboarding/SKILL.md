@@ -223,3 +223,9 @@ logging.info("...")    # JSON shape 不一致,trace_id 不注入
 ```
 
 完整反例和事故场景详见各语言:[Go](references/go/common-pitfalls.md) / [Java](references/java/common-pitfalls.md) / [Python](references/python/common-pitfalls.md)。
+
+## 平台服务协作
+
+- 规划入口 `data` / `@data-desk`，专业分流 `logs`。待正式绑定及验收。
+
+按[平台服务转交流程](../../agent-harness/service-channel-setup/references/service-handoff.md)核对成员并由 AI 在已绑定的 Buzz Channel 提问或提需求。需要平台方动手时，交给已登记的本机 Buzz Agent，结果回原话题。

@@ -6,6 +6,10 @@ ArgoCD PVC Application does not become Healthy, or the PVC remains `Pending`.
 
 ## Checks
 
+Developer path (ArgoCD UI, SSO read-only): PVC Application → resource tree → PVC → **Events** (provisioning errors) and **Live Manifest** (`storageClassName`, `accessModes`, `status.phase`).
+
+The kubectl below is 运维执行 (`gitlab-runner` is not `staging-*`, and StorageClass is cluster-scoped); request it through [Ops escalation](../../cicd-developer/references/ops-escalation.md):
+
 ```bash
 kubectl -n gitlab-runner get pvc
 kubectl -n gitlab-runner describe pvc <pvc-name>

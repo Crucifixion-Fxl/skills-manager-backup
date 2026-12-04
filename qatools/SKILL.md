@@ -1,17 +1,21 @@
 ---
 name: qatools
-description: Use when QA or developers need to create internal test accounts, create or manage test VIP or subscription state, replay payment lifecycle events, adjust test VIP expiry, exercise Free License test scenarios, or create/mark/mint a login token for a user-center (Golf/neopace) test account.
+description: Use when QA or developers need to manage internal test accounts, test VIP or subscriptions, replay payment lifecycle events, set VIP expiry, exercise Free License, manage user-center (Golf/neopace) test accounts, or create and verify Mock PIR device events (设备造事件) through QA Tools in Staging-US or enabled Prod-US.
 ---
 
 # qatools
 
-Use the qa-tools REST API for controlled test-account, VIP, subscription, and
-Free License scenarios. Select the operation here, then read only the reference
+Use QA Tools for controlled test-account, VIP, subscription, Free License, and
+Mock PIR scenarios. Select the operation here, then read only the reference
 required for that operation.
+
+## 统一 CLI 登录
+
+无已配置的合法凭据且需要本人/Agent 访问时，先读 [CLI 登录与原凭据消费](references/cli-sso.md)，调用已发行 `saas-access`；AI 处理安装、当前 profile、应用目录、SSO 和身份核验，员工只完成必要的本人授权。原有凭据/命令优先级和业务门禁保留，失败不静默换身份。
 
 ## Description
 
-首次接入/变更扫描与日常认证入口见 [SaaS 接入](references/saas-access.md)；已有平台业务契约与授权门禁仍在本 Skill 维护。
+平台接入与 Operations 1–5 的 staging 认证见 [SaaS 接入](references/saas-access.md)。Mock PIR、Free License 和 UC 的认证按各自的操作参考执行。
 
 | Operation | Use when |
 |---|---|
@@ -22,11 +26,12 @@ required for that operation.
 | `set-vip-endtime` | Move one known VIP record to an exact expiry time |
 | `free-license-lifecycle` | Query, create, refresh, revoke, reset, and clean up controlled `1002/1005/1006` scenarios |
 | `uc-test-account` | Create, list, mark, or mint a login token for a user-center (Golf/`neopace`) test account |
+| `mock-pir` | Generate PIR album events for an internal test account's exclusive device and verify media and tags by traceId |
 
 Operations 1–5 are staging-only unless an authorized qa-tools contributor
 explicitly requests the local override. Free License is a separate operation
 with explicit `staging`, `pre`, or `prod` environment selection and separate
-credentials.
+credentials. Mock PIR has its own deployment, target, and confirmation checks.
 
 Do not use this skill for real customer accounts, production subscription
 changes, real payment operations, or production data repair.
@@ -56,9 +61,12 @@ Read the linked reference completely when its condition applies:
   [uc-test-account.md](references/uc-test-account.md). It defines the
   user-center (Golf/`neopace`) register/mark/list/mint-token endpoints, the
   `internal=true` precondition for minting a token, and tenant scope rules.
-- Read [api-reference.md](references/api-reference.md) only when exact endpoint
-  fields, response envelopes, error codes, or local iot-service debugging facts
-  are needed.
+- For `mock-pir`, read [mock-pir.md](references/mock-pir.md). It defines live
+  readiness, internal-user and exclusive-device checks, Prod-US confirmation,
+  and result lookup without replay.
+- For Operations 1–5, read [api-reference.md](references/api-reference.md) when
+  exact endpoint fields, response envelopes, error codes, or local iot-service
+  debugging facts are needed.
 
 All references are one hop from this file. Do not follow an old copied procedure
 instead of the referenced source.
@@ -74,6 +82,7 @@ instead of the referenced source.
 | Set one existing VIP to an exact time | `set-vip-endtime` |
 | Exercise Free License or `1002/1005/1006` | `free-license-lifecycle` |
 | Golf app / user-center / `neopace` test account | `uc-test-account` |
+| QA Tools 造设备事件 / Mock PIR album event in staging or prod | `mock-pir` |
 
 Do not run `register-and-vip` for an existing `userId`; that creates another
 account. Do not translate Free License requests into product, Stripe, or ordinary
@@ -85,7 +94,8 @@ the UC and iot-service `userId` spaces are not interchangeable (see
 
 1. Select exactly one target environment. Operations 1–5 default to staging;
    local requires the explicit contributor-only override. Free License never
-   inherits a staging choice for pre/prod.
+   inherits a staging choice for pre/prod. Mock PIR requires an explicit
+   environment and uses that deployment's own credentials.
 2. Load credentials according to the selected operation's reference. Never ask
    the user to paste a token into chat and never print, log, or persist a token in
    generated output.
@@ -147,3 +157,9 @@ For success, report:
 For failure, report the failed step, returned code/message, all earlier steps
 that succeeded, data already created, and the next safe action. Never imply an
 automatic rollback.
+
+## 平台服务协作
+
+- 规划入口 `testing` / `@testing-desk`，专业分流 `fixture`。待正式绑定及验收。
+
+按[平台服务转交流程](../../agent-harness/service-channel-setup/references/service-handoff.md)核对成员并由 AI 在已绑定的 Buzz Channel 提问或提需求。需要平台方动手时，交给已登记的本机 Buzz Agent，结果回原话题。

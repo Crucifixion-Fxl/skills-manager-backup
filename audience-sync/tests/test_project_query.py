@@ -37,6 +37,7 @@ CAPABILITY = {
         "preview_available": False,
         "materialization_available": False,
         "brevo_sync_available": False,
+        "mailchimp_sync_available": False,
         "relations": [
             {
                 "relation_id": "audience_profile",
@@ -174,7 +175,7 @@ class ProjectQueryTests(unittest.TestCase):
         destination = {
             "destination_id": "brevo-test",
             "destination_revision": "pdr_" + "b" * 64,
-            "kind": "brevo",
+            "kind": "mailchimp",
             "label": "Staging destination",
             "is_default": False,
         }
@@ -312,9 +313,52 @@ class ProjectQueryTests(unittest.TestCase):
                 )
         self.assertEqual(send.call_count, 1)
 
-    def test_sync_requires_explicit_folder_target_semantic(self):
+    def test_custom_tag_name_requires_live_capability_before_any_write(self):
+        capability = copy.deepcopy(CAPABILITY)
+        capability["resource"]["mailchimp_sync_available"] = True
+        for available in (None, False, True):
+            if available is not None:
+                capability["resource"]["mailchimp_business_name_available"] = available
+            client = self.client()
+            body = {"segment_name": "新品体验用户", "destination_id": "brevo-test",
+                    "destination_revision": "pdr_" + "b" * 64}
+            with patch.object(client, "call", side_effect=[
+                capability, self.project_sync_capabilities("list")
+            ]) as call:
+                if available is True:
+                    self.assertEqual(client._preflight_project(
+                        Op.SYNC_AUDIENCE_QUERY, {"project_id": PROJECT}, body), REVISION)
+                    self.assertEqual(call.call_count, 2)
+                else:
+                    with self.assertRaisesRegex(SafeApiError, "business_name_disabled"):
+                        client._preflight_project(
+                            Op.SYNC_AUDIENCE_QUERY, {"project_id": PROJECT}, body)
+                    self.assertEqual(call.call_count, 1)
+
+    def test_custom_name_validation_and_bound_readback(self):
+        body = {"materialization_request_id": "amrq_" + "a" * 26,
+                "materialization_run_id": "run-123", "expected_member_count": 2,
+                "destination_id": "brevo-test", "destination_revision": "pdr_" + "b" * 64,
+                "idempotency_key": "sync-1234", "confirmed": True,
+                "segment_name": "  新品 Cafe\u0301  "}
+        valid = validate_operation_request(Op.SYNC_AUDIENCE_QUERY, body)
+        self.assertEqual(valid["segment_name"], "新品 Café")
+        for name in (" ", "bad\nname", "中" * 101, 123):
+            with self.subTest(name=name), self.assertRaises(ContractViolation):
+                validate_operation_request(Op.SYNC_AUDIENCE_QUERY, {**body, "segment_name": name})
+        resource = {"status": "queued", "segment_name": "新品 Café",
+                    **{k: body[k] for k in (
+                        "materialization_run_id", "destination_id", "destination_revision")}}
+        response = {"project_id": PROJECT, "resource": resource}
+        validate_response_binding(Op.SYNC_AUDIENCE_QUERY, response, {"project_id": PROJECT}, body)
+        resource["segment_name"] = "另一个标签"
+        with self.assertRaises(ContractViolation):
+            validate_response_binding(Op.SYNC_AUDIENCE_QUERY, response,
+                                      {"project_id": PROJECT}, body)
+
+    def test_sync_requires_explicit_mailchimp_list_target_semantic(self):
         query_capability = copy.deepcopy(CAPABILITY)
-        query_capability["resource"]["brevo_sync_available"] = True
+        query_capability["resource"]["mailchimp_sync_available"] = True
         body = {
             "materialization_request_id": "amrq_" + "a" * 26,
             "materialization_run_id": "run-123",
@@ -324,7 +368,7 @@ class ProjectQueryTests(unittest.TestCase):
             "confirmed": True,
             "idempotency_key": "sync-target-123",
         }
-        for target_type in ("list", None, "missing"):
+        for target_type in ("folder", None, "missing"):
             client = self.client()
             responses = iter(
                 (query_capability, self.project_sync_capabilities(target_type))
@@ -342,6 +386,64 @@ class ProjectQueryTests(unittest.TestCase):
                     )
             self.assertEqual(send.call_count, 2)
             self.assertTrue(all(call.args[0].method == "GET" for call in send.call_args_list))
+
+    def test_mailchimp_list_preflight_accepts_only_current_matching_destination(self):
+        capability = copy.deepcopy(CAPABILITY)
+        capability["resource"]["mailchimp_sync_available"] = True
+        body = {
+            "destination_id": "brevo-test",
+            "destination_revision": "pdr_" + "b" * 64,
+        }
+        for change, error in (
+            ({}, None),
+            ({"kind": "brevo", "target_type": "folder"}, "project_destination_unavailable"),
+            ({"destination_revision": "pdr_" + "c" * 64}, "project_destination_unavailable"),
+        ):
+            destination = self.project_sync_capabilities("list")
+            destination["destinations"][0].update(change)
+            client = self.client()
+            with patch.object(client, "call", side_effect=[capability, destination]) as call:
+                if error:
+                    with self.assertRaisesRegex(SafeApiError, error):
+                        client._preflight_project(Op.SYNC_AUDIENCE_QUERY,
+                                                  {"project_id": PROJECT}, body)
+                else:
+                    self.assertEqual(client._preflight_project(
+                        Op.SYNC_AUDIENCE_QUERY, {"project_id": PROJECT}, body), REVISION)
+            self.assertEqual(call.call_count, 2)
+            self.assertTrue(all(c.args[0].name.startswith("GET_")
+                                for c in call.call_args_list))
+
+    def test_brevo_ready_does_not_authorize_mailchimp_sync(self):
+        capability = copy.deepcopy(CAPABILITY)
+        capability["resource"]["brevo_sync_available"] = True
+        client = self.client()
+        with patch.object(client, "call", return_value=capability) as call:
+            with self.assertRaisesRegex(SafeApiError, "project_query_unavailable"):
+                client._preflight_project(Op.SYNC_AUDIENCE_QUERY,
+                                          {"project_id": PROJECT}, {})
+        call.assert_called_once()
+
+    def test_mailchimp_duplicate_users_and_compliance_are_separate_skip_reasons(self):
+        response = self.successful_sync_response(
+            missing_alias_count=0, malformed_alias_count=0, unapproved_domain_count=0,
+            duplicate_alias_count=20, suppression_skipped_count=3, skipped_count=23,
+        )
+        client = self.client()
+        path = {"project_id": PROJECT, "plan_id": response["resource"]["plan_id"],
+                "request_id": response["resource"]["sync_request_id"]}
+        with patch.object(
+            client._opener, "open", return_value=BytesIO(json.dumps(response).encode())
+        ):
+            self.assertEqual(client.call(Op.GET_AUDIENCE_QUERY_SYNC, path=path), response)
+        for invalid in (None, 0, 2, True, -1, "3"):
+            changed = copy.deepcopy(response)
+            changed["resource"]["suppression_skipped_count"] = invalid
+            with self.subTest(invalid=invalid), self.assertRaises(ContractViolation):
+                validate_response_binding(Op.GET_AUDIENCE_QUERY_SYNC, changed, path, None)
+        # Existing absent/null provider-suppression metadata keeps Brevo's sum.
+        legacy = self.successful_sync_response(suppression_skipped_count=None)
+        validate_response_binding(Op.GET_AUDIENCE_QUERY_SYNC, legacy, path, None)
 
     def test_sync_readback_transports_closed_terminal_audit_projection(self):
         client = self.client()

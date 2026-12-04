@@ -70,8 +70,8 @@ def validate_acceptance_note(
         note.get("created_at"), "staging acceptance note.created_at"
     )
     try:
-        accepted = datetime.fromisoformat(note_at)
-        merged = datetime.fromisoformat(merged_at)
+        accepted = datetime.fromisoformat(note_at[:-1] + "+00:00" if note_at.endswith("Z") else note_at)
+        merged = datetime.fromisoformat(merged_at[:-1] + "+00:00" if merged_at.endswith("Z") else merged_at)
     except ValueError as exc:
         raise InputError("invalid staging merge or acceptance timestamp") from exc
     if accepted.tzinfo is None or merged.tzinfo is None:

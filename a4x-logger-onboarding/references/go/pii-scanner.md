@@ -6,7 +6,7 @@
 
 business code 里的日志调用(`log.Info` / `log.Error` / `log.Warn` / `log.Debug`),**message 字符串**里有 `<PII-keyword><separator>%<verb>` 模式,且对应位置实参是**裸标量**(不是 struct field)。
 
-**6 个 PII 关键字**(含变体,见 [fields-and-idtype.md](fields-and-idtype.md) 完整表):
+**6 个 PII 关键字**(含变体,见 [fields-and-idtype.md](../fields-and-idtype.md) 完整表):
 
 | canonical | 变体 |
 |---|---|

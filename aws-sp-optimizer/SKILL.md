@@ -42,6 +42,7 @@ READ `references/output-interpretation.md`
 - `status: "ok"` 且 `risks[].must_review_before_acting: true` → READ `references/failure-handling.md` 的"风险点处理"段（严禁直接给购买建议）
 - `status: "ok_with_adjustment"` → READ `references/presentation-template.md`，按九段式模板渲染；§7 必填 `adjustments_made[]` 内容
 - `status: "needs_human_decision"` → READ `references/failure-handling.md` 的"硬失败处理"段
+- `status: "needs_validation_fix"` → READ `references/failure-handling.md` 的 "`needs_validation_fix`" 段：逐条列出 `blockers[].message`，按 `llm_next_action` 修正环境或配置后重跑，修好前不给购买建议
 - `status: "needs_setup"` → 回 Step 0
 - `status: "needs_cache_refresh"` → READ `references/cache-refresh-handling.md`
 
@@ -69,6 +70,7 @@ READ `references/troubleshooting.md`
 
 ## 快速参考
 
+- 执行目录：以下命令都在本 skill 目录（本 SKILL.md 所在目录）下执行，`scripts` 是该目录下的 Python 包，在别的目录运行会报 `No module named scripts`
 - 主命令：`python -m scripts.aws_sp_optimizer --org <alias>`
 - 常用参数：`--window-days`、`--window-end`、`--prefer freshness|sample-size|balanced`
 - 调试：`python -m scripts.aws_sp_optimizer --org <alias> 2>&1 >/dev/null`

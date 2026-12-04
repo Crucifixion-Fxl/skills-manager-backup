@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # /// script
-# requires-python = ">=3.11"
+# requires-python = ">=3.10"
 # dependencies = []
 # ///
 """只读实时核验并记录 Issue 绑定准入（admit）或受控退休（retire），追加到 drive state history。

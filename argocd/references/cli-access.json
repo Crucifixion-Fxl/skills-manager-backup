@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "auth_contract": "references/auth-contract.json",
+  "runtime_source": "authentik-saas-cli/owner-session-v1",
+  "generated_consumer": true,
+  "verification": {
+    "fixture": "private-protocol-and-consumer-tests-passed",
+    "runtime": "passed-scoped-employee-2026-12-03",
+    "scope_note": "仅SG已验；其他实例须先通过原settings中的Authentik issuer检查。"
+  },
+  "identity": {
+    "path": "/api/v1/session/userinfo",
+    "id_path": [
+      "username"
+    ],
+    "id_type": "string",
+    "require": {
+      "loggedIn": true
+    }
+  }
+}

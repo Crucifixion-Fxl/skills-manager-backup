@@ -178,3 +178,9 @@ limits into a new workload, or delete the old Key before the replacement has rea
 For a verified historical example only, read
 [Naturehood moderation](references/naturehood-moderation.md). Its values are not a template or a
 default for another business, environment, or region.
+
+## 平台服务协作
+
+- 规划入口 `internal-apps` / `@internal-apps-desk`，专业分流 `model`。待正式绑定及验收。
+
+按[平台服务转交流程](../../agent-harness/service-channel-setup/references/service-handoff.md)核对成员并由 AI 在已绑定的 Buzz Channel 提问或提需求。需要平台方动手时，交给已登记的本机 Buzz Agent，结果回原话题。

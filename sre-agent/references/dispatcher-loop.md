@@ -64,7 +64,7 @@ python3 scripts/pagerduty_api.py oncall-poll --since {last_poll_at} --json
 
 1. 调用 `state_manager.create_cg(incidents, service, environment)` → 获得 CG-{id}
 2. 调用 `state_manager.mark_processed(incident_ids)`
-3. 在首个安全检查点按 lifecycle contract 创建/复用 Incident Issue，验证 open + assignee，并把 Root/Incident binding 持久化到 CG；若建单受阻，保留 `ISSUE_BINDING_UNVERIFIED`，不阻止紧急可逆缓解，但阻止 durable remediation、RCA final 和关闭声明。
+3. Incident Issue：dispatcher 目前不会自动建单或绑定（自动化缺口），但 SKILL.md 的 lifecycle 契约照常生效。在首个安全检查点由执行者按契约创建或复用 open、assigned Incident Issue 并持久化 binding；durable remediation、RCA final 和关闭声明前必须确认 binding。确认不了就保留 `ISSUE_BINDING_UNVERIFIED`，只允许紧急可逆缓解，停止持久修复、RCA final 和关闭声明；L5 派发同样适用，dispatcher 不代为校验。
 4. 发 Phase 1 飞书通知（模板: `feishu-cards/phase1-new-alert.md`）：
    - 使用 `scripts/feishu_notify.py send-elements` 发送
    - 颜色按 PagerDuty urgency: high=red, low=yellow
@@ -146,7 +146,7 @@ for (cg_id, idx) in approaching:
 
 遍历 approvals/ 中 status == "executed_success" 的 solution：
 
-在触发 Pattern Extraction 前，先把 execution revision、approval、环境、动作、结果、runtime readback、rollback 状态和未验证边界幂等写回 Incident Issue/Execution Task 并回读。`executed_success` 只表示动作完成，不表示事故关闭。
+dispatcher 当前不会把执行记录写回 Incident Issue（未实现建单和绑定，见 SKILL.md）；有人工建立的 Issue 时，由操作人把 execution revision、approval、环境、动作、结果、runtime readback、rollback 状态和未验证边界写回并回读。`executed_success` 只表示动作完成，不表示事故关闭。
 
 ```
 if not already_extracted:

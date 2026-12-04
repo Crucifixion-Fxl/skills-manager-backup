@@ -10,7 +10,10 @@
       "verification": "source-verified",
       "runtimeVerification": "pending",
       "authDiscovery": "skills/observability/tracking-lifecycle/references/auth-discovery.json",
-      "sourceDiscovery": "skills/observability/tracking-lifecycle/references/source-discovery.json"
+      "sourceDiscovery": "skills/observability/tracking-lifecycle/references/source-discovery.json",
+      "cliAccess": "skills/observability/tracking-lifecycle/references/cli-access.json",
+      "cliRuntimeVerification": "see-inventory",
+      "cliEvidence": "docs/requirements/485/saas-cli-inventory.json"
     },
     {
       "id": "troubleshooting",
@@ -22,7 +25,10 @@
       "verification": "source-verified",
       "runtimeVerification": "pending",
       "authDiscovery": "skills/observability/troubleshooting/references/auth-discovery.json",
-      "sourceDiscovery": "skills/observability/troubleshooting/references/source-discovery.json"
+      "sourceDiscovery": "skills/observability/troubleshooting/references/source-discovery.json",
+      "cliAccess": "skills/observability/troubleshooting/references/cli-access.json",
+      "cliRuntimeVerification": "see-inventory",
+      "cliEvidence": "docs/requirements/485/saas-cli-inventory.json"
     },
     {
       "id": "micro-app",
@@ -37,7 +43,10 @@
       "sourceDiscovery": "skills/development/micro-app/references/source-discovery.json",
       "businessConsumers": [
         "micro-app-auth-integration"
-      ]
+      ],
+      "cliAccess": "skills/development/micro-app/references/cli-access.json",
+      "cliRuntimeVerification": "see-inventory",
+      "cliEvidence": "docs/requirements/485/saas-cli-inventory.json"
     },
     {
       "id": "feishu",
@@ -64,7 +73,10 @@
       "sourceDiscovery": "skills/delivery/gitlab/references/source-discovery.json",
       "businessConsumers": [
         "gitlab-mr"
-      ]
+      ],
+      "cliAccess": "skills/delivery/gitlab/references/cli-access.json",
+      "cliRuntimeVerification": "see-inventory",
+      "cliEvidence": "docs/requirements/485/saas-cli-inventory.json"
     },
     {
       "id": "grafana",
@@ -75,7 +87,10 @@
       "strategy": "existing-native-or-api",
       "verification": "source-verified",
       "runtimeVerification": "pending",
-      "authDiscovery": "skills/observability/grafana/references/auth-discovery.json"
+      "authDiscovery": "skills/observability/grafana/references/auth-discovery.json",
+      "cliAccess": "skills/observability/grafana/references/cli-access.json",
+      "cliRuntimeVerification": "see-inventory",
+      "cliEvidence": "docs/requirements/485/saas-cli-inventory.json"
     },
     {
       "id": "sentry",
@@ -98,7 +113,10 @@
       "strategy": "existing-native-or-api",
       "verification": "source-verified",
       "runtimeVerification": "pending",
-      "authDiscovery": "skills/delivery/argocd/references/auth-discovery.json"
+      "authDiscovery": "skills/delivery/argocd/references/auth-discovery.json",
+      "cliAccess": "skills/delivery/argocd/references/cli-access.json",
+      "cliRuntimeVerification": "see-inventory",
+      "cliEvidence": "docs/requirements/485/saas-cli-inventory.json"
     },
     {
       "id": "growthbook",
@@ -149,7 +167,10 @@
       "authDiscovery": "skills/data/superset/references/auth-discovery.json",
       "businessConsumers": [
         "sla-alert-analysis"
-      ]
+      ],
+      "cliAccess": "skills/data/superset/references/cli-access.json",
+      "cliRuntimeVerification": "see-inventory",
+      "cliEvidence": "docs/requirements/485/saas-cli-inventory.json"
     },
     {
       "id": "ninedata",
@@ -221,7 +242,10 @@
       "businessConsumers": [
         "sla-metric",
         "sla-alert-analysis"
-      ]
+      ],
+      "cliAccess": "skills/observability/dapp/references/cli-access.json",
+      "cliRuntimeVerification": "see-inventory",
+      "cliEvidence": "docs/requirements/485/saas-cli-inventory.json"
     },
     {
       "id": "nocodb",
@@ -295,15 +319,24 @@
     },
     {
       "id": "device-cloud",
-      "label": "Device Cloud Test",
-      "owner": "device-cloud-test-management",
-      "reference": "skills/quality/device-cloud-test-management/references/saas-access.md",
-      "accessProfile": "skills/quality/device-cloud-test-management/references/auth-profile.json",
+      "label": "Device Cloud",
+      "owner": "device-cloud",
+      "reference": "skills/hardware/device-cloud/references/saas-access.md",
+      "accessProfile": "skills/hardware/device-cloud/references/auth-profile.json",
       "strategy": "existing-native-or-api",
       "verification": "source-verified",
       "runtimeVerification": "pending",
-      "authDiscovery": "skills/quality/device-cloud-test-management/references/auth-discovery.json",
-      "sourceDiscovery": "skills/quality/device-cloud-test-management/references/source-discovery.json"
+      "authDiscovery": "skills/hardware/device-cloud/references/auth-discovery.json",
+      "sourceDiscovery": "skills/hardware/device-cloud/references/source-discovery.json",
+      "businessConsumers": [
+        "device-cloud-host-usage",
+        "kb-testing",
+        "vh-testing",
+        "vn-testing",
+        "guard-testing",
+        "firmware-testing",
+        "golf-testing"
+      ]
     },
     {
       "id": "qatools",
@@ -315,7 +348,22 @@
       "verification": "source-verified",
       "runtimeVerification": "pending",
       "authDiscovery": "skills/quality/qatools/references/auth-discovery.json",
-      "sourceDiscovery": "skills/quality/qatools/references/source-discovery.json"
+      "sourceDiscovery": "skills/quality/qatools/references/source-discovery.json",
+      "cliAccess": "skills/quality/qatools/references/cli-access.json",
+      "cliRuntimeVerification": "see-inventory",
+      "cliEvidence": "docs/requirements/485/saas-cli-inventory.json"
+    },
+    {
+      "id": "app-regression-report",
+      "label": "App 回归测试报告平台",
+      "owner": "app-regression-report",
+      "reference": "skills/quality/app-regression-report/references/saas-access.md",
+      "accessProfile": "skills/quality/app-regression-report/references/auth-profile.json",
+      "strategy": "existing-native-or-api",
+      "verification": "source-verified",
+      "runtimeVerification": "pending",
+      "authDiscovery": "skills/quality/app-regression-report/references/auth-discovery.json",
+      "sourceDiscovery": "skills/quality/app-regression-report/references/source-discovery.json"
     },
     {
       "id": "litellm",
@@ -330,7 +378,10 @@
       "sourceDiscovery": "skills/infrastructure/litellm/references/source-discovery.json",
       "businessConsumers": [
         "litellm-cend-integration"
-      ]
+      ],
+      "cliAccess": "skills/infrastructure/litellm/references/cli-access.json",
+      "cliRuntimeVerification": "see-inventory",
+      "cliEvidence": "docs/requirements/485/saas-cli-inventory.json"
     },
     {
       "id": "prometheus",
@@ -374,7 +425,10 @@
       "strategy": "existing-native-or-api",
       "verification": "source-verified",
       "runtimeVerification": "pending",
-      "authDiscovery": "skills/delivery/harbor/references/auth-discovery.json"
+      "authDiscovery": "skills/delivery/harbor/references/auth-discovery.json",
+      "cliAccess": "skills/delivery/harbor/references/cli-access.json",
+      "cliRuntimeVerification": "see-inventory",
+      "cliEvidence": "docs/requirements/485/saas-cli-inventory.json"
     },
     {
       "id": "jenkins",
@@ -385,7 +439,10 @@
       "strategy": "existing-native-or-api",
       "verification": "source-verified",
       "runtimeVerification": "pending",
-      "authDiscovery": "skills/delivery/jenkins/references/auth-discovery.json"
+      "authDiscovery": "skills/delivery/jenkins/references/auth-discovery.json",
+      "cliAccess": "skills/delivery/jenkins/references/cli-access.json",
+      "cliRuntimeVerification": "see-inventory",
+      "cliEvidence": "docs/requirements/485/saas-cli-inventory.json"
     },
     {
       "id": "temporal",
@@ -769,7 +826,8 @@
       "verification": "source-verified",
       "runtimeVerification": "pending",
       "businessConsumers": [
-        "sre-agent"
+        "sre-agent",
+        "sre-oncall-handover"
       ]
     },
     {
@@ -803,17 +861,15 @@
     {
       "id": "argocd-fleet-scanner",
       "label": "Argo CD Fleet Scanner",
-      "owner": "argocd-fleet-scanner",
-      "reference": "skills/infrastructure/argocd-fleet-scanner/references/saas-access.md",
-      "accessProfile": "skills/infrastructure/argocd-fleet-scanner/references/auth-profile.json",
-      "authDiscovery": "skills/infrastructure/argocd-fleet-scanner/references/auth-discovery.json",
-      "sourceDiscovery": "skills/infrastructure/argocd-fleet-scanner/references/source-discovery.json",
+      "owner": "argocd-fleet-scan",
+      "reference": "skills/infrastructure/argocd-fleet-scan/references/saas-access.md",
+      "accessProfile": "skills/infrastructure/argocd-fleet-scan/references/auth-profile.json",
+      "authDiscovery": "skills/infrastructure/argocd-fleet-scan/references/auth-discovery.json",
+      "sourceDiscovery": "skills/infrastructure/argocd-fleet-scan/references/source-discovery.json",
       "strategy": "official-first-or-private-source-contract",
       "verification": "source-verified",
       "runtimeVerification": "pending",
-      "businessConsumers": [
-        "argocd-fleet-scan"
-      ]
+      "businessConsumers": []
     },
     {
       "id": "resourcespace",
@@ -833,6 +889,19 @@
       "strategy": "existing-native-or-api",
       "verification": "source-verified",
       "runtimeVerification": "pending"
+    },
+    {
+      "id": "agent-identity",
+      "label": "Agent身份管理平台",
+      "owner": "agent-identity",
+      "reference": "skills/security/agent-identity/references/saas-access.md",
+      "accessProfile": "skills/security/agent-identity/references/auth-profile.json",
+      "strategy": "native-cli-owner-session",
+      "verification": "fixture-verified",
+      "runtimeVerification": "partial",
+      "businessConsumers": [
+        "buzz-agent-setup"
+      ]
     }
   ],
   "platformTriage": [

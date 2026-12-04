@@ -129,7 +129,7 @@ class ContractTests(unittest.TestCase):
         request = document["components"]["schemas"]["OperationRequest"]
         self.assertEqual(
             request["properties"]["operation"]["enum"],
-            ["materialize", "prepare_personalized_links", "sync_brevo"],
+            ["materialize", "prepare_personalized_links", "sync_brevo", "sync_mailchimp"],
         )
         for field in (
             "approved_selection_id",
@@ -253,7 +253,7 @@ class ContractTests(unittest.TestCase):
         self.assertIn("`form_url` 只适用于 `materialized_audience`", skill)
         self.assertIn("never bare", journey)
         self.assertIn("not a bare URL", platform)
-        self.assertIn("without selection, materialization, Brevo or Campaign Draft", prompt)
+        self.assertIn("without selection, materialization, Mailchimp or Campaign Draft", prompt)
 
     def test_typeform_preview_guidance_uses_only_api_returned_published_sandbox(self) -> None:
         skill = (ROOT / "SKILL.md").read_text(encoding="utf-8")
@@ -399,22 +399,30 @@ class ContractTests(unittest.TestCase):
         ):
             self.assertIn(marker, host)
 
-    def test_host_configuration_uses_packaged_cli_path(self) -> None:
+    def test_shared_publication_paths_and_alias(self) -> None:
         host = (ROOT / "references/host-configuration.md").read_text(encoding="utf-8")
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
         for script in ("preflight.py", "api.py"):
-            packaged_path = f"/absolute/path/to/skills/product/audience-user-research/scripts/{script}"
-            self.assertIn(packaged_path, host)
-            self.assertIn(packaged_path, readme)
+            path = f"/absolute/path/to/skills/product/audience-user-research/scripts/{script}"
+            self.assertIn(path, host)
+            self.assertIn(path, readme)
             self.assertTrue((ROOT / "scripts" / script).is_file())
-        self.assertNotIn("/absolute/path/to/user-research/scripts/", host)
+        for directory, filename in (
+            (ROOT, "SKILL.md"),
+            (ROOT / "profiles/mailchimp-invitation", "PROFILE.md"),
+        ):
+            skill = (directory / filename).read_text(encoding="utf-8")
+            prompt = (directory / "agents/openai.yaml").read_text(encoding="utf-8")
+            self.assertIn("name: audience-user-research\n", skill)
+            self.assertIn("$audience-user-research ", prompt)
+            self.assertNotIn("$user-research ", prompt)
 
     def test_semantics_define_token_only_discovery_and_safe_stops(self) -> None:
         skill = (ROOT / "SKILL.md").read_text(encoding="utf-8").lower()
         for marker in (
             "self-context",
             "typeform",
-            "sync_brevo",
+            "sync_mailchimp",
             "campaign draft",
             "source_materialization_run_id",
             "unmatched",
@@ -619,7 +627,7 @@ class ContractTests(unittest.TestCase):
         journey = (ROOT / "references/typeform-research.md").read_text(encoding="utf-8")
         runtime = (ROOT / "references/runtime-guidance.md").read_text(encoding="utf-8")
         for marker in (
-            "VOC 采集、物化 audience、创建 Typeform、同步 Brevo",
+            "VOC 采集、物化 audience、创建 Typeform、同步 Mailchimp",
             "不是必填",
             "不得因缺渠道/关键词拒绝执行",
         ):
@@ -677,8 +685,8 @@ class ContractTests(unittest.TestCase):
         self.assertNotIn("contracts/source.json", source["files"])
         self.assertFalse(any(".egg-info/" in relative for relative in source["files"]))
         self.assertIn("references/datahub-schema-search.md", source["files"])
-        self.assertNotIn(".gitlab-ci.yml", source["files"])
-        self.assertNotIn("skills/data/datahub-schema-search/SKILL.md", source["files"])
+        self.assertIn(".gitlab-ci.yml", source["files"])
+        self.assertNotIn("skills/datahub-schema-search/SKILL.md", source["files"])
         for relative, expected in source["files"].items():
             self.assertEqual(hashlib.sha256((ROOT / relative).read_bytes()).hexdigest(), expected)
 

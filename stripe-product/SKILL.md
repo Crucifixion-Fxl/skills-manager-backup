@@ -433,3 +433,9 @@ curl https://api.stripe.com/v1/products/prod_xxx \
 - [Stripe Prices API](https://docs.stripe.com/api/prices)
 - [Stripe 货币与金额](https://docs.stripe.com/currencies)
 - [Stripe 定价模型](https://docs.stripe.com/products-prices/pricing-models)
+
+## 平台服务协作
+
+- 规划入口 `vas` / `@vas-desk`，专业分流 `payment`。待正式绑定及验收。
+
+按[平台服务转交流程](../../agent-harness/service-channel-setup/references/service-handoff.md)核对成员并由 AI 在已绑定的 Buzz Channel 提问或提需求。需要平台方动手时，交给已登记的本机 Buzz Agent，结果回原话题。

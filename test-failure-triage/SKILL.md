@@ -95,3 +95,9 @@ Appium 列出 WEBVIEW context，但调用发生在 NATIVE_APP；该 Client 版�
 现网 PAT 诊断权限缺口与固定项目 RP GET 代理见 [取证契约](references/platform-contract.md)。
 可用 `rp_direct.py` 补精确 UUID 映射、后代 item 日志与媒体；原平台取数失败仍保留为缺项。
 详细采集预算超额时保留失败清单，写“尚未归因”，不能按样本外推全周根因占比。
+
+## 平台服务协作
+
+- 规划入口 `testing` / `@testing-desk`，专业分流 `test`。待正式绑定及验收。
+
+按[平台服务转交流程](../../agent-harness/service-channel-setup/references/service-handoff.md)核对成员并由 AI 在已绑定的 Buzz Channel 提问或提需求。需要平台方动手时，交给已登记的本机 Buzz Agent，结果回原话题。

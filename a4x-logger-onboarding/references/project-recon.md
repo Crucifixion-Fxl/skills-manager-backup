@@ -55,7 +55,7 @@ Grep -c 'f".*{.*}\|\.format(.*)\|.*%.*%' --type=py                 # f-string / 
 
 ### 项目现状判定(二分,**不分源库**)
 
-| 判定 | 信号 | 走哪条流程(见 [execution.md](execution.md))|
+| 判定 | 信号 | 走哪条流程(见对应语言的 execution.md:[Go](go/execution.md) / [Java](java/execution.md) / [Python](python/execution.md))|
 |---|---|---|
 | **全新接入**(greenfield)| 所有日志库总命中 < 10 + Logic 文件 0/极少 | Step 4/5/7 跳过,demo 在 Step 10 |
 | **已有日志**(has-existing)| 任意日志库总命中 > 10 | Step 5 走机械替换 4 规则(任意源统一 recipe)|

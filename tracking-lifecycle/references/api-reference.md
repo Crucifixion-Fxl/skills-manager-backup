@@ -127,7 +127,7 @@ Token 仅在创建时返回明文，请妥善保存到环境变量或文件中�
 - `type` 固定为 `0`（APPLICATION 类型）
 - `point` 必须符合 snake_case 命名（`^[a-z][a-z0-9]*(_[a-z0-9]+)*$`）
 - ID 自增分配，创建后不可修改
-- 普通用户无权限调用，需联系管理员
+- 普通用户无权限调用。需要建应用时，由埋点平台管理员创建：经 [`ops-collaboration-request`](../../../collaboration/ops-collaboration-request/SKILL.md) 提协作请求，写明应用名称 `name`、`point`（snake_case）和用途；平台管理员的具体人员未登记
 
 ## 埋点事件管理
 

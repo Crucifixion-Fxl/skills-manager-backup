@@ -43,3 +43,10 @@ Agent：在原会话读 inbox，说明“已确认下载阶段失败；权限与
 用户：“把这个草稿提交。”
 
 Agent：绑定当前展示的草稿和 hash，在 policy 允许时查重、提交、回读；若回执丢失则进入 WRITE_AMBIGUOUS，核实后给出原 Issue 链接，不重试 POST。
+
+## 平台服务协作
+
+- Buzz **skill** · `@skill-desk`。Skill 缺口、缺陷和文档反馈，查重及建单。
+- 规划入口 `internal-apps` / `@internal-apps-desk`，专业分流 `agent`。待正式绑定及验收。
+
+按[平台服务转交流程](../service-channel-setup/references/service-handoff.md)核对成员并由 AI 在已绑定的 Buzz Channel 提问或提需求。需要平台方动手时，交给已登记的本机 Buzz Agent，结果回原话题。

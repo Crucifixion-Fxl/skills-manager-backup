@@ -621,7 +621,7 @@ class NativeVocJourneyTests(unittest.TestCase):
         try:
             with tempfile.TemporaryDirectory() as directory:
                 temporary = Path(directory)
-                installed = temporary / "skills" / "product" / "user-research"
+                installed = temporary / "skills" / "user-research"
                 shutil.copytree(
                     ROOT,
                     installed,

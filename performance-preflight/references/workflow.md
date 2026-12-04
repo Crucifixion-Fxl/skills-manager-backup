@@ -106,7 +106,7 @@ Anything not measurable goes to Step 6 contract list with `[CONTRACT:C<n>]`.
 | Sentry errors / release health | `sentry` skill |
 | GrowthBook A/B status | `growthbook` skill |
 | File issue for a found gap | `gitlab-issue-sop` skill |
-| Add metrics + alerts after the assessment | `observability-design` + `grafana-dashboard-alert-update` + `sla-metric` skills |
+| Add metrics + alerts after the assessment | `observability-design` + `cicd-developer` + `sla-metric` skills |
 | Write code (kill switch / cache) | `dev-workflow` or `small-feature-flow` skill |
 | Real incident root-cause | `root-cause-analysis` skill |
 

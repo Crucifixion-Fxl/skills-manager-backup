@@ -18,6 +18,7 @@
 from __future__ import annotations
 
 import argparse
+import ast
 import contextlib
 import datetime as dt
 import fnmatch
@@ -32,8 +33,12 @@ import stat
 import subprocess
 import sys
 import tempfile
+import time
 from collections import Counter, defaultdict
+from concurrent.futures import ThreadPoolExecutor
+from functools import lru_cache
 from itertools import combinations
+from urllib.parse import urlsplit
 
 SCHEMA_VERSION = 2
 JSCPD_VERSION = "4.3.0"
@@ -42,6 +47,7 @@ MAX_LINE_CHARS = 2000           # 超长行（压缩代码、数据）不做正�
 MAX_SUBJECT_CHARS = 500
 MAX_IGNORE_BYTES = 256_000
 GIT_TIMEOUT = 600
+RENAME_HISTORY_TIMEOUT = 60
 
 LANG_BY_EXT = {
     ".go": "go",
@@ -94,6 +100,10 @@ FILE_IDS = {"M18", "M19"}         # 文件级：身份是文件路径，指纹�
 FIX_RE = re.compile(r"^\s*(fix|hotfix|bugfix)(\([^)]*\))?!?\s*[:：]", re.I)
 FEAT_RE = re.compile(r"^\s*feat(\([^)]*\))?!?\s*[:：]", re.I)
 LOG_HEADER = re.compile(r"[0-9a-f]{40}(?:[0-9a-f]{24})?\x1f[^\x1f\n]*\x1f")
+COMMIT_SHA = re.compile(r"[0-9a-f]{40}(?:[0-9a-f]{24})?")
+GITLAB_HOSTNAME = re.compile(r"[a-z0-9][a-z0-9.-]*\.[a-z0-9]+")
+BUG_ISSUE_PATH = re.compile(r"(?:[\w.-]+/)+-/issues/[1-9][0-9]*", re.ASCII)
+BUG_ISSUE_DECLARATION = re.compile(r"^Issue:[ \t]*(\S+)[ \t]*$", re.M)
 CONTROL_CHARS = re.compile(r"[\x00-\x1f\x7f]")
 JSCPD_FORMATS = (
     "go,python,typescript,javascript,tsx,jsx,java,kotlin,dart,swift,c,cpp,c-header,cpp-header"
@@ -188,6 +198,39 @@ def count_nloc(text: str, lang: str) -> int:
 
 def count_lines(text: str) -> int:
     return text.count("\n") + (1 if text and not text.endswith("\n") else 0)
+
+
+def python_branch_evidence(text: str) -> dict | None:
+    """Find the function with the most explicit branch points."""
+    try:
+        tree = ast.parse(text)
+    except (SyntaxError, ValueError, RecursionError):
+        return None
+    functions = (ast.FunctionDef, ast.AsyncFunctionDef)
+    scopes = (*functions, ast.ClassDef, ast.Lambda)
+    branches = (ast.If, ast.For, ast.AsyncFor, ast.While, ast.IfExp, ast.ExceptHandler)
+    best = None
+    for node in ast.walk(tree):
+        if not isinstance(node, functions):
+            continue
+        pending = list(node.body)
+        points = 0
+        while pending:
+            child = pending.pop()
+            if isinstance(child, scopes):
+                continue
+            if isinstance(child, branches):
+                points += 1
+            elif isinstance(child, ast.BoolOp):
+                points += len(child.values) - 1
+            elif isinstance(child, ast.comprehension):
+                points += 1 + len(child.ifs)
+            elif isinstance(child, ast.Match):
+                points += len(child.cases) - 1 + sum(case.guard is not None for case in child.cases)
+            pending.extend(ast.iter_child_nodes(child))
+        if best is None or (points, -node.lineno) > (best["branch_points"], -best["line"]):
+            best = {"function": node.name, "line": node.lineno, "branch_points": points}
+    return best
 
 
 def path_matches(path: str, mpath: str) -> bool:
@@ -701,13 +744,16 @@ def _git_env() -> dict:
     return env
 
 
-def _git_out(repo: str, args: list[str], timeout: int = 60) -> str | None:
+def _git_out(repo: str, args: list[str], timeout: float = 60, *, errors: str = "replace",
+             reject_warnings: bool = False) -> str | None:
     try:
         proc = subprocess.run(["git", "-C", repo, "-c", "core.fsmonitor=false", *args], capture_output=True,
                               env=_git_env(), timeout=timeout)
     except (subprocess.TimeoutExpired, OSError):
         return None
-    return proc.stdout.decode("utf-8", "replace").strip() if proc.returncode == 0 else None
+    if proc.returncode != 0 or (reject_warnings and proc.stderr.strip()):
+        return None
+    return proc.stdout.decode("utf-8", errors).strip()
 
 
 def parse_git_log(out: str) -> list[dict]:
@@ -726,7 +772,7 @@ def parse_git_log(out: str) -> list[dict]:
     return commits
 
 
-def git_log(repo: str, since: str | None) -> tuple[list[dict], str | None]:
+def git_log(repo: str, since: str | None, head: str | None = None) -> tuple[list[dict], str | None]:
     """近期提交，路径相对 repo（可以是大仓的子目录）；不做重命名检测，partial clone 不会按需联网拉 blob。"""
     if not shutil.which("git"):
         return [], f"git not found; {'/'.join(GIT_IDS)} skipped"
@@ -735,6 +781,8 @@ def git_log(repo: str, since: str | None) -> tuple[list[dict], str | None]:
            "--format=%x00%H%x1f%aI%x1f%s", "--name-only"]
     if since:
         cmd.append(f"--since={since}")
+    if head:
+        cmd.append(head)
     cmd += ["--", "."]
     try:
         proc = subprocess.run(cmd, capture_output=True, env=_git_env(), timeout=GIT_TIMEOUT)
@@ -753,6 +801,219 @@ def git_head(repo: str) -> str | None:
     if not shutil.which("git"):
         return None
     return _git_out(repo, ["rev-parse", "HEAD"]) or None
+
+
+def _name_status_rows(log: str):
+    """Parse NUL-delimited paths from git log --name-status -z."""
+    sha = ""
+    fields = iter(log.split("\x00"))
+    for field in fields:
+        status = field.lstrip("\n")
+        if not status:
+            continue
+        if COMMIT_SHA.fullmatch(status):
+            sha = status
+            continue
+        if not re.fullmatch(r"[ACDMRTUXB][0-9]*", status):
+            break
+        path = next(fields, "")
+        old = path if status[0] in "RC" else ""
+        if old:
+            path = next(fields, "")
+        if not path:
+            break
+        yield sha, status[0], old, path
+
+
+def collect_rename_history(repo: str, head: str, since: str | None,
+                           files: dict, commits: list[dict]) -> tuple[dict, str | None]:
+    """Trace current file identities only for paths seen in a Git rename."""
+    deadline = time.monotonic() + RENAME_HISTORY_TIMEOUT
+    root = _git_out(repo, ["rev-parse", "--show-toplevel"], timeout=RENAME_HISTORY_TIMEOUT)
+    if not root:
+        return {}, "改名历史不可用，文件活动按当前路径统计"
+    scope = os.path.relpath(os.path.realpath(repo), os.path.realpath(root))
+    prefix = "" if scope == "." else scope.replace(os.sep, "/") + "/"
+    common = ["--find-renames", "--name-status", "-z"]
+    window = [f"--since={since}"] if since else []
+    remaining = deadline - time.monotonic()
+    changes = (_git_out(root, ["log", *common, *window, "--no-merges", "--diff-filter=R", "--format=", head, "--", "."],
+                        timeout=remaining, errors="surrogateescape", reject_warnings=True)
+               if remaining > 0 else None)
+    if changes is None:
+        return {}, "改名历史不可用，文件活动按当前路径统计"
+    paths = {p[len(prefix):] for _, status, old, new in _name_status_rows(changes) if status == "R"
+             for p in (old, new) if p.startswith(prefix)}
+    paths = sorted(p for p in paths & files.keys() if not (files[p]["test"] or files[p]["generated"]))
+    if not paths:
+        return {}, None
+    known_shas = {c["sha"] for c in commits}
+
+    def read_trace(path, history_option):
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            return None
+        log = _git_out(root, ["--literal-pathspecs", "log", *common, history_option, "--follow",
+                              "--format=%x00%H", head, "--", path],
+                       timeout=remaining, errors="surrogateescape", reject_warnings=True)
+        if log is None:
+            return None
+        current = path
+        previous_paths = []
+        touches = set()
+        segment_touches = set()
+        segments = []
+        seen = False
+        for sha, status, old, new in _name_status_rows(log):
+            if new != current:
+                continue
+            seen = True
+            if status == "D":
+                break
+            if sha in known_shas and (new.startswith(prefix) or (old and old.startswith(prefix))):
+                touches.add(sha)
+                segment_touches.add(sha)
+            if status in ("A", "C", "R") and segment_touches:
+                segments.append((sha, segment_touches))
+                segment_touches = set()
+            if status in ("A", "C"):
+                break
+            if status == "R":
+                previous_paths.append(old)
+                current = old
+        return (previous_paths, touches, segments) if seen and not segment_touches else None
+
+    @lru_cache(maxsize=32)
+    def descendants(anchor):
+        remaining = deadline - time.monotonic()
+        if remaining <= 0 or not COMMIT_SHA.fullmatch(anchor):
+            return frozenset()
+        log = _git_out(root, ["rev-list", "--ancestry-path", f"{anchor}..{head}"], timeout=remaining)
+        return frozenset([anchor, *log.splitlines()]) if log is not None else frozenset()
+
+    def trace(path):
+        full_path = prefix + path
+        all_history = read_trace(full_path, "--no-merges")
+        mainline = read_trace(full_path, "--first-parent")
+        if all_history is None or mainline is None:
+            return None
+        previous_paths, touches, segments = all_history
+        mainline_paths, mainline_touches, _ = mainline
+        # A conflicting same-path creation in a side branch can stop --follow
+        # before a rename that actually survives on the first-parent history.
+        if previous_paths[:len(mainline_paths)] != mainline_paths or not mainline_touches <= touches:
+            return None
+        # Other branches can modify the same name without inheriting this
+        # file generation. Each path segment must descend from its own A/R.
+        if any(not segment <= descendants(anchor) for anchor, segment in segments):
+            return None
+        return {"previous_paths": [p[len(prefix):] for p in previous_paths if p.startswith(prefix)],
+                "commits": sorted(touches)}
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        history = {path: entry for path, entry in zip(paths, pool.map(trace, paths)) if entry is not None}
+    missing = len(paths) - len(history)
+    note = f"{missing} 个文件的改名历史不可用，按当前路径统计" if missing else None
+    return history, note
+
+
+def _gitlab_get(hostname: str, endpoint: str, timeout: float = 20):
+    try:
+        proc = subprocess.run(["glab", "api", "--hostname", hostname, "--method", "GET", endpoint],
+                              capture_output=True, timeout=timeout, check=True)
+        return json.loads(proc.stdout)
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None
+
+
+def gitlab_origin(repo: str) -> tuple[str | None, str | None]:
+    """Read a host and project path without retaining URL credentials."""
+    remote = _git_out(repo, ["config", "--local", "--get", "remote.origin.url"])
+    if not remote:
+        return None, None
+    scp = re.fullmatch(r"[^@/:]+@([^/:]+):(.+)", remote)
+    if scp:
+        hostname, path = scp[1].lower(), scp[2]
+    else:
+        try:
+            parsed = urlsplit(remote)
+            if parsed.scheme not in ("https", "ssh") or not parsed.hostname:
+                return None, None
+        except ValueError:
+            return None, None
+        hostname, path = parsed.hostname, parsed.path.lstrip("/")
+    path = path.removesuffix(".git")
+    if (not GITLAB_HOSTNAME.fullmatch(hostname) or not re.fullmatch(r"(?:[\w.-]+/)+[\w.-]+", path, re.ASCII)
+            or {".", ".."} & set(path.split("/"))):
+        return None, None
+    return hostname, path
+
+
+def _bug_issue_url(hostname: str, url) -> bool:
+    prefix = f"https://{hostname}/"
+    return isinstance(url, str) and url.startswith(prefix) and bool(BUG_ISSUE_PATH.fullmatch(url[len(prefix):]))
+
+
+def collect_gitlab_bug_evidence(raw: dict, hostname: str, project: int, limit: int) -> dict:
+    """Verify commit-to-MR links and collect explicitly associated bug issues."""
+    head = raw.get("head") or ""
+    if not isinstance(head, str) or not COMMIT_SHA.fullmatch(head):
+        raise ValueError("raw.json 缺少可核验的 Git HEAD")
+    project_path = raw.get("gitlab_project_path")
+    if not project_path:
+        raise ValueError("原始扫描缺少 GitLab origin，请重新采集")
+    hostname = hostname.lower()
+    if not GITLAB_HOSTNAME.fullmatch(hostname) or hostname != raw.get("gitlab_hostname"):
+        raise ValueError("指定的 GitLab 主机与原始扫描的 origin 不一致")
+    deadline = time.monotonic() + 90
+
+    def get(endpoint):
+        remaining = deadline - time.monotonic()
+        return _gitlab_get(hostname, endpoint, min(20, remaining)) if remaining > 0 else None
+
+    project_api = f"projects/{project}"
+    project_info = get(project_api)
+    if not isinstance(project_info, dict) or project_info.get("id") != project or project_info.get("path_with_namespace") != project_path:
+        raise ValueError("GitLab 项目与原始扫描的 origin 不一致")
+    head_info = get(f"{project_api}/repository/commits/{head}")
+    if not isinstance(head_info, dict) or head_info.get("id") != head:
+        raise ValueError("GitLab 项目中无法核验该次扫描的 Git HEAD")
+
+    @lru_cache(maxsize=None)
+    def issues_for_mr(iid, declared):
+        mr_api = f"{project_api}/merge_requests/{iid}"
+        closed_by_mr = get(f"{mr_api}/closes_issues?per_page=100")
+        related = get(f"{mr_api}/related_issues?per_page=100") if declared else []
+        if any(not isinstance(rows, list) or len(rows) >= 100 for rows in (closed_by_mr, related)):
+            return None
+        issues = closed_by_mr + [issue for issue in related if issue.get("web_url") in declared]
+        return {issue["web_url"] for issue in issues
+                if "type::bug" in (issue.get("labels") or ()) and issue.get("confidential") is False
+                and _bug_issue_url(hostname, issue.get("web_url"))}
+
+    # A missing key means that commit was outside the sample or could not
+    # be verified. An empty list records a checked commit with no link.
+    selected = list(dict.fromkeys(c["sha"] for c in raw.get("commits", [])
+                                  if COMMIT_SHA.fullmatch(c["sha"]) and FIX_RE.match(c["subject"])))[:limit]
+    checked = {}
+    for sha in selected:
+        mrs = get(f"{project_api}/repository/commits/{sha}/merge_requests?per_page=100")
+        if not isinstance(mrs, list) or len(mrs) >= 100:
+            continue
+        linked = set()
+        for mr in mrs:
+            if mr.get("state") != "merged" or mr.get("project_id") != project:
+                continue
+            declared = tuple(sorted({url for url in BUG_ISSUE_DECLARATION.findall(mr.get("description") or "")
+                                     if _bug_issue_url(hostname, url)}))
+            issues = issues_for_mr(mr["iid"], declared)
+            if issues is None:
+                break
+            linked.update(issues)
+        else:
+            checked[sha] = sorted(linked)
+    return {"head": head, "project_id": project, "gitlab_hostname": hostname, "gitlab_project_path": project_path,
+            "sampled_commits": len(selected), "checked": checked}
 
 
 def _run_isolated(cmd: list[str], cwd: str, env: dict, timeout: int):
@@ -907,7 +1168,7 @@ def draft_modules(files: dict[str, dict], index: RepoIndex):
 
 
 def collect(repo: str, since: str | None = "6 months ago", use_git: bool = True,
-            use_jscpd: bool = True, jscpd_timeout: int = 600) -> dict:
+            use_jscpd: bool = True, jscpd_timeout: int = 600, follow_renames: bool = True) -> dict:
     root = os.path.abspath(repo)
     if not os.path.isdir(root):
         raise FileNotFoundError(f"仓库路径不存在或不是目录：{root}")
@@ -928,6 +1189,10 @@ def collect(repo: str, since: str | None = "6 months ago", use_git: bool = True,
             continue
         files[f] = {"lang": lang, "nloc": count_nloc(text, lang), "lines": count_lines(text),
                     "test": is_test_path(f), "generated": is_generated(f)}
+        if lang == "python" and not (files[f]["test"] or files[f]["generated"]):
+            evidence = python_branch_evidence(text)
+            if evidence is not None:
+                files[f]["python_branch_evidence"] = evidence
         # 超长行不做正则解析，保留行号
         texts[f] = "\n".join(line if len(line) <= MAX_LINE_CHARS else "" for line in text.splitlines())
     index = RepoIndex(root, files, texts, all_files, notes)
@@ -952,21 +1217,29 @@ def collect(repo: str, since: str | None = "6 months ago", use_git: bool = True,
             for line, table, kind in sql_tables(text):
                 tables.append({"src": f, "line": line, "table": table, "kind": kind})
 
-    commits, git_note = (git_log(root, since) if use_git else ([], f"git disabled; {'/'.join(GIT_IDS)} skipped"))
+    head = git_head(root) if use_git else None
+    commits, git_note = (git_log(root, since, head) if use_git else ([], f"git disabled; {'/'.join(GIT_IDS)} skipped"))
+    rename_history, rename_note = collect_rename_history(root, head, since, files, commits) if head and commits and follow_renames else ({}, None)
+    if rename_history:
+        notes.append(f"已核对 {len(rename_history)} 个涉及改名的当前文件，文件活动按各自历史统计")
     clones, jscpd_note = (run_jscpd(root, 10, 70, jscpd_timeout) if use_jscpd else (None, "jscpd disabled; M17 skipped"))
     drafts, build_units = draft_modules(files, index)
+    gitlab_hostname, gitlab_project_path = gitlab_origin(root) if head else (None, None)
     return {
         "schema_version": SCHEMA_VERSION,
         "repo": root,
-        "head": git_head(root) if use_git else None,
+        "head": head,
+        "gitlab_hostname": gitlab_hostname,
+        "gitlab_project_path": gitlab_project_path,
         "generated_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
         "since": since,
-        "notes": notes + [n for n in (git_note, jscpd_note) if n],
+        "notes": notes + [n for n in (git_note, rename_note, jscpd_note) if n],
         "files": files,
         "edges": edges,
         "external_imports": external,
         "sql_tables": tables,
         "commits": commits,
+        "file_rename_history": rename_history,
         "clones": clones,
         "draft_modules": drafts,
         "build_units": build_units,
@@ -1229,13 +1502,44 @@ def _merged_len(regions) -> int:
     return total
 
 
+def _calendar_day(value) -> dt.date | None:
+    try:
+        return dt.datetime.fromisoformat(value or "").date()
+    except (TypeError, ValueError):
+        return None
+
+
 def analyze(raw: dict, map_spec: dict | None = None, ignore: list | None = None,
-            previous: dict | None = None, thresholds: dict | None = None) -> dict:
+            previous: dict | None = None, thresholds: dict | None = None,
+            recency_half_life: int | None = None, bug_evidence: dict | None = None) -> dict:
     if map_spec is None:
         map_spec = {"modules": [{"name": m["name"], "paths": m["paths"]} for m in raw.get("draft_modules", [])]}
     if not isinstance(map_spec, dict):
         raise ValueError("module-map 顶层必须是 JSON 对象")
     notes = list(raw.get("notes", []))
+    as_of = None
+    if recency_half_life is not None:
+        if recency_half_life < 1:
+            raise ValueError("近期加权半衰期必须是正整数天数")
+        as_of = _calendar_day(raw.get("generated_at"))
+        if as_of is None:
+            notes.append("原始扫描没有有效采集日期，近期加权榜未查")
+    checked_bugs = {}
+    if bug_evidence is not None:
+        if not isinstance(bug_evidence, dict) or not raw.get("head") or bug_evidence.get("head") != raw["head"]:
+            raise ValueError("GitLab 缺陷证据的 HEAD 与原始扫描不一致")
+        if not raw.get("gitlab_project_path") or bug_evidence.get("gitlab_project_path") != raw["gitlab_project_path"]:
+            raise ValueError("GitLab 缺陷证据的项目与原始扫描不一致")
+        hostname = raw.get("gitlab_hostname") or ""
+        if not GITLAB_HOSTNAME.fullmatch(hostname) or bug_evidence.get("gitlab_hostname") != hostname:
+            raise ValueError("GitLab 缺陷证据的主机与原始扫描不一致")
+        checked_bugs = bug_evidence.get("checked")
+        if not isinstance(checked_bugs, dict) or any(
+            not isinstance(sha, str) or not COMMIT_SHA.fullmatch(sha) or not isinstance(urls, list)
+            or any(not _bug_issue_url(hostname, url) for url in urls)
+            for sha, urls in checked_bugs.items()
+        ):
+            raise ValueError("GitLab 缺陷证据包含无效的提交或工单链接")
     th = dict(DEFAULT_THRESHOLDS)
     map_th = map_spec.get("thresholds") or {}
     for k, v in (map_th.items() if isinstance(map_th, dict) else []):
@@ -1416,8 +1720,22 @@ def analyze(raw: dict, map_spec: dict | None = None, ignore: list | None = None,
 
     # C 组：演化
     churn, fixes = Counter(), Counter()
-    fchurn, ffixes = Counter(), Counter()   # 文件级（M18 / M19）
+    fchurn, ffixes = Counter(), Counter()
+    recent_weights = Counter()
+    checked_fixes = Counter()
+    file_bug_issues = defaultdict(set)
+    file_days: dict[str, set[dt.date | None]] = defaultdict(set)
+    file_fix_days: dict[str, set[dt.date | None]] = defaultdict(set)
+    file_history = {
+        f: entry for f, entry in raw.get("file_rename_history", {}).items()
+        if f in files and code_file(f) and mm.assign(f)
+    }
+    traced_touches = defaultdict(set)
+    for f, entry in file_history.items():
+        for sha in entry["commits"]:
+            traced_touches[sha].add(f)
     pair = Counter()
+    pair_evidence = defaultdict(list)
     fix_ev = defaultdict(list)
     ffix_ev = defaultdict(list)
     feat_spread = []
@@ -1427,36 +1745,54 @@ def analyze(raw: dict, map_spec: dict | None = None, ignore: list | None = None,
             continue
         mods = {mm.assign(f) for f in cm["files"] if code_file(f)}
         mods.discard(None)
-        if not mods:
+        touched_files = {f for f in cm["files"] if f in files and f not in file_history and code_file(f) and mm.assign(f)}
+        touched_files.update(traced_touches.get(cm["sha"], ()))
+        if not (mods or touched_files):
             continue
         subject = cm["subject"][:MAX_SUBJECT_CHARS]
         is_fix = bool(FIX_RE.match(subject))
-        fix_line = f"{cm['sha'][:10]} {subject[:80]}"
-        used += 1
-        used_fix += is_fix
-        for f in cm["files"]:   # 只算现存、已归入模块的代码文件；已删除的文件不再有意义
-            if f in files and code_file(f) and mm.assign(f):
-                fchurn[f] += 1
-                if is_fix:
-                    ffixes[f] += 1
-                    if len(ffix_ev[f]) < 5:   # 证据只用最近 5 次（git log 新的在前）
-                        ffix_ev[f].append(fix_line)
+        commit_line = f"{cm['sha'][:10]} {subject[:80]}"
+        day = _calendar_day(cm.get("date"))
+        weight = None
+        if as_of is not None and day is not None:
+            weight = 2 ** (-max((as_of - day).days, 0) / recency_half_life)
+        if mods:
+            used += 1
+            used_fix += is_fix
+        for f in touched_files:
+            fchurn[f] += 1
+            file_days[f].add(day)
+            if weight is not None:
+                recent_weights[f] += weight
+            if is_fix:
+                ffixes[f] += 1
+                file_fix_days[f].add(day)
+                if len(ffix_ev[f]) < 5:   # 证据只用最近 5 次（git log 新的在前）
+                    ffix_ev[f].append(commit_line)
+                if cm["sha"] in checked_bugs:
+                    checked_fixes[f] += 1
+                    file_bug_issues[f].update(checked_bugs[cm["sha"]])
         for m in mods:
             churn[m] += 1
             if is_fix:
                 fixes[m] += 1
-                fix_ev[m].append(fix_line)
-        for a, b in combinations(sorted(mods), 2):
-            pair[(a, b)] += 1
-        if FEAT_RE.match(subject):
+                fix_ev[m].append(commit_line)
+        for modules in combinations(sorted(mods), 2):
+            pair[modules] += 1
+            if len(pair_evidence[modules]) < 5:
+                pair_evidence[modules].append(commit_line)
+        if mods and FEAT_RE.match(subject):
             feat_spread.append(len(mods))
     repo_fix = used_fix / used if used else 0.0
     for (a, b), n in sorted(pair.items()):
         coupling = n / min(churn[a], churn[b])
         if n >= th["cochange_min"] and coupling >= th["coupling_min"]:
             implicit = (a, b) not in medges and (b, a) not in medges
-            add("M11", [a, b], f"{a} ↔ {b} 共同修改 {n} 次，耦合度 {coupling:.0%}" + ("（无依赖关系：隐性耦合）" if implicit else ""),
-                [f"churn {a}={churn[a]} {b}={churn[b]}"])
+            detail = (f"{a} ↔ {b} 共同修改 {n} 次，"
+                      f"{a} → {b} {n}/{churn[a]} ({n / churn[a]:.0%})，"
+                      f"{b} → {a} {n}/{churn[b]} ({n / churn[b]:.0%})")
+            add("M11", [a, b], detail + ("（无依赖关系：隐性耦合）" if implicit else ""),
+                pair_evidence[(a, b)])
     for n in names:
         if not churn[n] or not fixes[n]:
             continue
@@ -1467,9 +1803,11 @@ def analyze(raw: dict, map_spec: dict | None = None, ignore: list | None = None,
 
     # 文件级：超长文件（M18）、文件缺陷热点（M19）；两者叠在同一个文件上就是热点文件
     has_git = used > 0   # 有提交但全是批量提交 / 没改到代码文件，也算没有可用数据
+    has_file_git = has_git or bool(fchurn)
     if raw.get("commits") and not has_git:
-        notes.append(f"窗口内的提交都是批量提交或没改到代码文件；{'/'.join(GIT_IDS)} 本期无数据")
-    hot_files = []
+        missing = GIT_IDS[:2] if has_file_git else GIT_IDS
+        notes.append(f"窗口内的提交都是批量提交或没改到代码文件；{'/'.join(missing)} 本期无数据")
+    file_metrics = []
     for f, meta in sorted(files.items()):
         if meta["test"] or meta["generated"]:
             continue
@@ -1478,22 +1816,45 @@ def analyze(raw: dict, map_spec: dict | None = None, ignore: list | None = None,
             continue
         long_file = meta["nloc"] >= th["long_file_nloc"]
         fix_hot = ffixes[f] > 0 and ffixes[f] >= th["file_fix_min"]
-        if not (long_file or fix_hot):
+        if not (fchurn[f] or long_file or fix_hot):
             continue
-        history = f"近期 {fchurn[f]} 次提交，其中 fix {ffixes[f]} 次" if has_git else "没有可用的 git 提交"
+        history = f"近期 {fchurn[f]} 次提交，其中 fix {ffixes[f]} 次" if has_file_git else "没有可用的 git 提交"
         if long_file:
             add("M18", [m], f"{f} 有 {meta['nloc']} 行有效代码（{history}）",
                 [f"{f}：{meta['nloc']} 行有效代码 / {meta.get('lines', meta['nloc'])} 物理行"], key=f)
         if fix_hot:
+            baseline = f"{repo_fix:.0%}" if has_git else "未知"
             add("M19", [m], f"{f} 近期 {fchurn[f]} 次提交中 {ffixes[f]} 次是 fix"
-                f"（{ffixes[f] / fchurn[f]:.0%}，全仓基线 {repo_fix:.0%}）", ffix_ev[f], key=f)
-        hot_files.append({"path": f, "module": m, "nloc": meta["nloc"], "churn": fchurn[f], "fixes": ffixes[f],
-                          "long": long_file, "fix_hot": fix_hot})
+                f"（{ffixes[f] / fchurn[f]:.0%}，全仓基线 {baseline}）", ffix_ev[f], key=f)
+        days = file_days.get(f, set())
+        fix_days = file_fix_days.get(f, set())
+        active_weeks = None
+        last_change_date = None
+        if has_file_git and None not in days:
+            dated_days = [day for day in days if day is not None]
+            active_weeks = len({day.isocalendar()[:2] for day in dated_days})
+            latest = max(dated_days, default=None)
+            last_change_date = latest.isoformat() if latest else None
+        row = {"path": f, "module": m, "nloc": meta["nloc"], "churn": fchurn[f], "fixes": ffixes[f],
+               "long": long_file, "fix_hot": fix_hot, "active_weeks": active_weeks,
+               "fix_days": len(fix_days) if has_file_git and None not in fix_days else None,
+               "last_change_date": last_change_date}
+        previous_paths = file_history.get(f, {}).get("previous_paths")
+        if previous_paths:
+            row["previous_paths"] = previous_paths
+        if "python_branch_evidence" in meta:
+            row["python_branch_evidence"] = meta["python_branch_evidence"]
+        if bug_evidence is not None:
+            row["bug_fix_commits_checked"] = checked_fixes[f]
+            row["bug_issues"] = sorted(file_bug_issues[f]) if checked_fixes[f] or not ffixes[f] else None
+        file_metrics.append(row)
 
     # 本期没查的信号：它们的旧发现不能算「已修」
     unchecked: set[str] = set()
     if not has_git:
-        unchecked |= set(GIT_IDS)
+        unchecked.update(GIT_IDS[:2])
+    if not has_file_git:
+        unchecked.add("M19")
     if raw.get("clones") is None:
         unchecked.add("M17")
     if not libs:
@@ -1528,11 +1889,20 @@ def analyze(raw: dict, map_spec: dict | None = None, ignore: list | None = None,
     kept = [c for c in all_c if not ignored(c)]
     skipped = [c for c in all_c if ignored(c)]
     ignored_files = {(c["id"], c.get("key")) for c in skipped if c["id"] in FILE_IDS}   # 被忽略的不再进热点文件
-    for h in hot_files:
+    for h in file_metrics:
         h["long"] = h["long"] and ("M18", h["path"]) not in ignored_files
         h["fix_hot"] = h["fix_hot"] and ("M19", h["path"]) not in ignored_files
-    hot_files = sorted((h for h in hot_files if h["long"] or h["fix_hot"]),
+    hot_files = sorted((h for h in file_metrics if h["long"] or h["fix_hot"]),
                        key=lambda h: (0 if h["long"] and h["fix_hot"] else 1, -h["fixes"], -h["nloc"], h["path"]))
+    change_hotspots = sorted((h for h in file_metrics if h["churn"]),
+                             key=lambda h: (-h["churn"], h["path"]))
+    recent = {}
+    if recency_half_life is not None:
+        ranked = sorted((h for h in change_hotspots if h["path"] in recent_weights and h["active_weeks"] is not None),
+                        key=lambda h: (-recent_weights[h["path"]], h["path"]))
+        recent = {"recency_half_life_days": recency_half_life,
+                  "recent_change_hotspots": [dict(h, recency_weight=round(recent_weights[h["path"]], 6))
+                                             for h in ranked[:100]]}
     comparison = None
     if previous is not None:
         prev = {mm.rename_fp(c["fingerprint"]) for c in previous.get("candidates", [])
@@ -1592,6 +1962,10 @@ def analyze(raw: dict, map_spec: dict | None = None, ignore: list | None = None,
         "unmapped_count": len(unmapped),
         "hot_files": hot_files[:100],
         "hot_files_count": len(hot_files),
+        "change_hotspots": change_hotspots[:100],
+        "change_hotspots_count": len(change_hotspots),
+        **recent,
+        **({"bug_evidence_project": raw["gitlab_project_path"]} if bug_evidence is not None else {}),
     }
 
 
@@ -1675,6 +2049,7 @@ def main(argv=None) -> int:
     c.add_argument("--out", required=True)
     c.add_argument("--since", default="6 months ago", help='git 统计窗口，默认 "6 months ago"；传空串表示全部历史')
     c.add_argument("--no-git", action="store_true", help="不读 git（没有演化信号）")
+    c.add_argument("--no-rename-history", action="store_true", help="文件活动仅按当前路径统计")
     c.add_argument("--no-jscpd", action="store_true", help="不跑重复代码检测（M17 本期未查）")
     c.add_argument("--jscpd-timeout", type=int, default=600, help="jscpd 超时秒数，超时整组进程杀掉")
     a = sub.add_parser("analyze", help="按模块地图聚合并产出候选发现")
@@ -1683,7 +2058,15 @@ def main(argv=None) -> int:
     a.add_argument("--ignore", help=".arch-ignore.yaml")
     a.add_argument("--previous", help="上期 findings.json")
     a.add_argument("--threshold", action="append", default=[], metavar="KEY=VALUE", help="临时覆盖阈值")
+    a.add_argument("--recency-half-life", type=int, metavar="DAYS", help="附加近期加权榜，指定正整数半衰期天数")
+    a.add_argument("--bug-evidence", help="使用 gitlab-bugs 采集的缺陷证据 JSON")
     a.add_argument("--out", required=True)
+    b = sub.add_parser("gitlab-bugs", help="只读核验原始扫描中的 fix 提交及 GitLab bug Issue 关联")
+    b.add_argument("raw")
+    b.add_argument("--hostname", required=True)
+    b.add_argument("--project-id", type=int, required=True)
+    b.add_argument("--limit", type=int, default=30, help="核验最近多少条 fix 提交")
+    b.add_argument("--out", required=True)
     p = sub.add_parser("compare", help="对比两期 AI 复核后的 reviewed.json")
     p.add_argument("--previous", required=True)
     p.add_argument("--current", required=True)
@@ -1694,7 +2077,8 @@ def main(argv=None) -> int:
     if args.cmd == "collect":
         try:
             raw = collect(args.repo, since=args.since or None, use_git=not args.no_git,
-                          use_jscpd=not args.no_jscpd, jscpd_timeout=args.jscpd_timeout)
+                          use_jscpd=not args.no_jscpd, jscpd_timeout=args.jscpd_timeout,
+                          follow_renames=not args.no_rename_history)
         except FileNotFoundError as exc:
             ap.error(str(exc))
         _dump(raw, args.out)
@@ -1702,6 +2086,17 @@ def main(argv=None) -> int:
               f"clones={'-' if raw['clones'] is None else len(raw['clones'])} draft_modules={len(raw['draft_modules'])}")
         for note in raw["notes"]:
             say(f"note: {note}")
+        return 0
+
+    if args.cmd == "gitlab-bugs":
+        if args.project_id < 1 or args.limit < 1:
+            ap.error("GitLab project ID 和 fix 提交数必须为正整数")
+        try:
+            result = collect_gitlab_bug_evidence(_load_json(args.raw), args.hostname, args.project_id, args.limit)
+        except (OSError, ValueError) as exc:
+            ap.error(str(exc))
+        _dump(result, args.out)
+        print(f"sampled={result['sampled_commits']} checked={len(result['checked'])}")
         return 0
 
     if args.cmd == "compare":
@@ -1735,6 +2130,7 @@ def main(argv=None) -> int:
         raw = _load_json(args.raw)
         spec = _load_json(args.modules) if args.modules else None
         previous = _load_json(args.previous) if args.previous else None
+        bug_evidence = _load_json(args.bug_evidence) if args.bug_evidence else None
     except (OSError, ValueError) as exc:
         ap.error(f"读取输入失败：{exc}")
     try:
@@ -1742,7 +2138,8 @@ def main(argv=None) -> int:
     except Exception as exc:  # noqa: BLE001 — YAML 语法错误等一律按参数错误报告
         ap.error(f"忽略名单无法读取：{type(exc).__name__}: {exc}")
     try:
-        result = analyze(raw, map_spec=spec, ignore=ignore, previous=previous, thresholds=thresholds)
+        result = analyze(raw, map_spec=spec, ignore=ignore, previous=previous, thresholds=thresholds,
+                         recency_half_life=args.recency_half_life, bug_evidence=bug_evidence)
     except ValueError as exc:
         ap.error(str(exc))
     _dump(result, args.out)

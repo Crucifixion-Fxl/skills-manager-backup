@@ -21,7 +21,8 @@ description: 通过 Harbor API 管理镜像仓库项目和 Robot Account。为�
 | SG 源 Harbor | `harbor-12571-sg-devops.addx.live` | base/internal image fanout 源头；provider/sentry-onboard 等平台镜像先推这里 |
 | 每集群 Harbor | `harbor-00249-us-tech.addx.live`、`harbor-39070-us-staging.addx.live`、`harbor-02231-cn-staging.addx.live`、`harbor-a4xp-us-prod.addx.live` | 当前主路径。具体列表以 `DEV/base-images/.gitlab-ci.yml` 和 `k8s/clusters/*/harbor*/values*` 为准 |
 | 历史共享 Harbor | `harbor-us-internal.addx.live`、`registry-harbor-cn.addx.live`、`registry-harbor-sg.addx.live` | 兼容旧镜像和旧 pull secret，不要作为新项目默认目标 |
-| CN Prod TKE | `harbor-cn.addx.live` | `tencent-100014919455-cn-main` |
+| CN Prod TKE（老账号 cn-main） | `harbor-cn.addx.live` | `tencent-100014919455-cn-main` |
+| CN Prod TKE（新账号 cn-prod，`cn-tke-prod`） | `harbor-02231-cn-prod.addx.live`；受限公网 `harbor-02231-cn-prod-pub.addx.live` | `tencent-100052802231-cn-prod`；入口事实以 [clusters.yaml](../cicd-developer/references/data/clusters.yaml) 为准 |
 | CN Staging TKE 内网 | `harbor-02231-cn-staging.addx.live` | `tencent-100052802231-cn-staging`；集群内镜像引用的默认入口 |
 | CN Staging TKE 受限公网 | `harbor-02231-cn-staging-pub.addx.live` | 同一 Harbor 的外部入口；SG 镜像同步、获准来源的外部 API / 推拉访问 |
 | CN Tech Service TKE 内网（2026-10-19 已核验） | `harbor-02231-cn-tech-service.addx.live` | `tencent-100052802231-cn-tech-service`；已核验的集群默认入口 |
@@ -54,7 +55,7 @@ CN 当前全部在腾讯云；`harbor-74192-cn-prod` / `harbor-80144-cn-staging`
 ### CN tech-service 双入口（2026-10-19 已核验）
 
 账号 `100052802231`、北京 TKE `cls-o0gwzdpz`；完整
-[准入回执](../cicd-developer/references/cn-tech-service-admission-2026-10-19.md)记录 live 来源与限制。
+[准入说明](../cicd-developer/references/cn-tencent-migration.md)记录 live 来源与限制。
 
 - 集群默认私网 registry 为 `harbor-02231-cn-tech-service.addx.live` → `10.2.0.6`；
   获准的外部 API / 推拉使用 `harbor-02231-cn-tech-service-pub.addx.live` → `62.234.5.152`。
@@ -69,17 +70,28 @@ CN 当前全部在腾讯云；`harbor-74192-cn-prod` / `harbor-80144-cn-staging`
 - 本机对私网 registry 超时不代表目标 TKE 不可用；不要因此将部署默认值切成公网。
   本回执没有重新验收全部 fanout/replication、业务 push 权限或最终应用拉取。
 
+## 统一 CLI 登录
+
+无已配置的合法凭据且需要本人/Agent 访问时，先读 [CLI 登录与原凭据消费](references/cli-sso.md)，调用已发行 `saas-access`；AI 处理安装、当前 profile、应用目录、SSO 和身份核验，员工只完成必要的本人授权。原有凭据/命令优先级和业务门禁保留，失败不静默换身份。
+
 ## 认证
 
-所有 API 请求使用 Basic Auth，需要 Harbor 管理员账号。
+按用途选身份，不默认要求管理员账号：
+
+- **只读查项目 / 仓库 / tag / digest**：先用该项目已有的项目 robot（pull 权限，凭据由批准机制注入，如
+  CI 变量或 Vault），或在 Harbor 网页登录后到项目 → 仓库 → Artifacts 查看。Harbor 网页的 SSO
+  模式按实例核验：OIDC 可走上文 CLI Cookie 入口，LDAP 不套用；没有可用只读身份时，按下一条申请只读 robot，不向用户索要管理员密码。
+- **创建 Robot / 项目、删除 Robot 等管理操作**：需要 Harbor 管理员，开发者不持有。经 cicd-developer 的
+  [Ops escalation](../cicd-developer/references/ops-escalation.md) 建 Ops Todo，写明 Harbor 实例、项目、Robot 名、权限（pull / push+pull）、有效期和凭据写入位置
+  （Vault 路径或 GitLab CI 变量名），由运维执行下面的 Step 3–4。
+
+API 使用 Basic Auth，凭据通过环境变量私密注入（不在聊天、命令参数或日志里出现）：
 
 ```bash
-# 环境变量（运行前设置）
-export HARBOR_USERNAME="admin"
-export HARBOR_PASSWORD="<admin-password>"
+# 只读：项目 robot；管理操作：已授权的管理员会话
+export HARBOR_USERNAME="<robot-or-admin-name>"
+export HARBOR_PASSWORD  # 由批准机制注入
 ```
-
-如果用户未提供凭证，引导用户设置以上环境变量。
 
 ## 执行流程
 
@@ -93,7 +105,8 @@ export HARBOR_PASSWORD="<admin-password>"
 | 某个集群内项目需要 Robot | 使用该集群 Harbor，如 `harbor-00249-us-tech.addx.live` |
 | 历史 US/EU 项目仍在共享 Harbor | `harbor-us-internal.addx.live` |
 | 历史 CN AWS 项目 | `registry-harbor-cn.addx.live`（只读追溯；CN dev/staging 新 Robot 一律建在 CN staging TKE） |
-| CN prod TKE 项目 | `harbor-cn.addx.live` |
+| CN prod TKE 项目（100014919455 / cn-main） | `harbor-cn.addx.live` |
+| CN prod TKE 项目（100052802231 / cn-prod） | `harbor-02231-cn-prod.addx.live` |
 | CN staging TKE 项目（100052802231，集群内） | `harbor-02231-cn-staging.addx.live` |
 | CN staging TKE 外部 API / 推拉（获准来源） | `harbor-02231-cn-staging-pub.addx.live` |
 | CN tech-service TKE 集群内项目 | `harbor-02231-cn-tech-service.addx.live` |
@@ -104,12 +117,22 @@ export HARBOR_PASSWORD="<admin-password>"
 ```bash
 HARBOR_HOST="harbor-00249-us-tech.addx.live"  # 根据实际情况替换
 HARBOR_URL="https://${HARBOR_HOST}/api/v2.0"
+
+# 所有 API 调用统一走 harbor_curl：认证经 stdin 传给 curl（printf 是 shell 内建命令），密码不进入任何进程的 argv；
+# 不加 -k：证书校验失败时先用 --cacert 补受信 CA，不要关闭校验后发送凭据。
+# 函数内先按 curl 配置文件规则转义 \ 和 "（bash 参数展开，不起子进程），拒绝含换行的凭据；其他字符原样传递。
+harbor_curl() {
+  local u="${HARBOR_USERNAME//\\/\\\\}" p="${HARBOR_PASSWORD//\\/\\\\}"
+  u="${u//\"/\\\"}"; p="${p//\"/\\\"}"
+  case "$u$p" in *$'\n'*|*$'\r'*) echo "harbor_curl: 用户名/密码含换行，拒绝发送" >&2; return 2;; esac
+  printf 'user = "%s:%s"\n' "$u" "$p" | curl -sS --config - "$@"
+}
 ```
 
 ### Step 2: 验证连接和权限
 
 ```bash
-curl -sk -u "${HARBOR_USERNAME}:${HARBOR_PASSWORD}" \
+harbor_curl \
   "${HARBOR_URL}/systeminfo" | python3 -m json.tool
 ```
 
@@ -120,14 +143,14 @@ curl -sk -u "${HARBOR_USERNAME}:${HARBOR_PASSWORD}" \
 #### 查看项目是否存在
 
 ```bash
-curl -sk -u "${HARBOR_USERNAME}:${HARBOR_PASSWORD}" \
+harbor_curl \
   "${HARBOR_URL}/projects?name=<project-name>" | python3 -m json.tool
 ```
 
 #### 如果项目不存在，创建项目
 
 ```bash
-curl -sk -u "${HARBOR_USERNAME}:${HARBOR_PASSWORD}" \
+harbor_curl \
   -X POST "${HARBOR_URL}/projects" \
   -H "Content-Type: application/json" \
   -d '{
@@ -146,14 +169,17 @@ curl -sk -u "${HARBOR_USERNAME}:${HARBOR_PASSWORD}" \
 
 为项目创建专属 Robot Account，用于 CI/CD 推拉镜像。
 
+响应体含一次性 `secret`：写入仅当前用户可读的临时文件，终端只打印不含密钥的字段，Step 5 写入后删除该文件。
+
 ```bash
-curl -sk -u "${HARBOR_USERNAME}:${HARBOR_PASSWORD}" \
+ROBOT_RESP="$(umask 077 && mktemp)"
+harbor_curl -o "$ROBOT_RESP" -w '%{http_code}\n' \
   -X POST "${HARBOR_URL}/robots" \
   -H "Content-Type: application/json" \
   -d '{
     "name": "<robot-name>",
     "description": "<用途描述，如: CI/CD pipeline for service-xxx>",
-    "duration": -1,
+    "duration": 90,
     "level": "project",
     "permissions": [
       {
@@ -167,6 +193,8 @@ curl -sk -u "${HARBOR_USERNAME}:${HARBOR_PASSWORD}" \
       }
     ]
   }'
+# 只打印非敏感字段；HTTP 非 201 时打印错误信息（错误响应不含 secret）
+python3 -c 'import json,sys; r=json.load(open(sys.argv[1])); print({k: r.get(k) for k in ("id","name","expires_at","errors")})' "$ROBOT_RESP"
 ```
 
 **参数说明：**
@@ -174,7 +202,7 @@ curl -sk -u "${HARBOR_USERNAME}:${HARBOR_PASSWORD}" \
 | 参数 | 说明 | 建议值 |
 |------|------|--------|
 | `name` | Robot 名称，最终账号为 `robot$<project-name>+<name>` | 用服务名，如 `ci-deployer` |
-| `duration` | 有效期（天），`-1` 为永不过期 | `-1` |
+| `duration` | 有效期（天），`-1` 为永不过期 | 有限值，如 `90`；不要用 `-1`，到期前按同一流程续期 |
 | `level` | 作用范围 | `project` |
 | `permissions.access` | 权限列表 | push + pull + tag create（push 必须搭配 pull，因为推镜像时需要 HEAD 检查 manifest） |
 
@@ -186,24 +214,28 @@ curl -sk -u "${HARBOR_USERNAME}:${HARBOR_PASSWORD}" \
   "name": "robot$my-project+ci-deployer",
   "secret": "xxxxxxxxxxxxxxxxxxxx",
   "creation_time": "2026-03-05T10:00:00.000Z",
-  "expires_at": -1
+  "expires_at": 1780653600
 }
 ```
 
-> **重要：`secret` 只在创建时返回一次，必须立即记录！** 后续无法再次查看。
+> **重要：`secret` 只在创建时返回一次**，后续无法再次查看。创建响应直接写入 Vault 或 CI 变量（见 Step 5），不在终端、聊天或日志中回显。
 
-### Step 5: 输出凭证
+### Step 5: 写入凭据并回报路径
 
-将 Robot Account 凭证整理输出给用户，**必须包含 HARBOR_REGISTRY**。只有用户明确需要公网/hosts 兜底时，才额外确认并输出对应 IP；不要从旧文档猜 IP。
+把 Robot 密钥直接写入约定位置（应用 Vault 路径，按 [vault-kv-manager](../../security/vault-kv-manager/SKILL.md)；
+或 GitLab 项目 CI 变量，设为 masked + protected），**不要把密钥打印到终端、聊天或日志**。
+从 `$ROBOT_RESP` 读取 `secret` 后直接交给写入命令（经 stdin 或文件，不放进命令行参数），写入并回读确认后执行 `rm -f "$ROBOT_RESP"`。
+写入后只回报以下信息，**必须包含 HARBOR_REGISTRY**。只有用户明确需要公网/hosts 兜底时，才额外确认并输出对应 IP；不要从旧文档猜 IP。
 
 ```
 HARBOR_REGISTRY:  <HARBOR_HOST>
 项目路径:         <HARBOR_HOST>/<project-name>/<image-name>:<tag>
 Robot 账号:       robot$<project-name>+<robot-name>
-Robot 密钥:       <secret>
+凭据位置:         <Vault 路径 / CI 变量名>（不含值）
+过期时间:         <expires_at>
 
-Docker 登录命令:
-  docker login <HARBOR_HOST> -u 'robot$<project-name>+<robot-name>' -p '<secret>'
+Docker 登录命令（密钥从变量读入，不写进命令行）:
+  printf '%s' "$HARBOR_ROBOT_SECRET" | docker login <HARBOR_HOST> -u 'robot$<project-name>+<robot-name>' --password-stdin
 
 镜像推送示例:
   docker tag <local-image> <HARBOR_HOST>/<project-name>/<image-name>:<tag>
@@ -215,8 +247,9 @@ Docker 登录命令:
 ### Step 6 (可选): 验证凭证
 
 ```bash
-curl -sk -u "robot\$<project-name>+<robot-name>:<secret>" \
-  "${HARBOR_URL}/projects/<project-name>/repositories" | python3 -m json.tool
+# 复用 Step 1 的 harbor_curl（转义、stdin 传凭据、不加 -k），只在本次调用临时换成 Robot 身份
+HARBOR_USERNAME='robot$<project-name>+<robot-name>' HARBOR_PASSWORD="$HARBOR_ROBOT_SECRET" \
+  harbor_curl "${HARBOR_URL}/projects/<project-name>/repositories" | python3 -m json.tool
 ```
 
 ## 其他常用操作
@@ -224,7 +257,7 @@ curl -sk -u "robot\$<project-name>+<robot-name>:<secret>" \
 ### 查看项目下的 Robot Account 列表
 
 ```bash
-curl -sk -u "${HARBOR_USERNAME}:${HARBOR_PASSWORD}" \
+harbor_curl \
   "${HARBOR_URL}/projects/<project-name>/robots" | python3 -c "
 import sys,json
 for r in json.load(sys.stdin):
@@ -235,7 +268,7 @@ for r in json.load(sys.stdin):
 ### 查看项目的镜像仓库
 
 ```bash
-curl -sk -u "${HARBOR_USERNAME}:${HARBOR_PASSWORD}" \
+harbor_curl \
   "${HARBOR_URL}/projects/<project-name>/repositories?page_size=50" | python3 -c "
 import sys,json
 for r in json.load(sys.stdin):
@@ -246,7 +279,7 @@ for r in json.load(sys.stdin):
 ### 查看镜像 Tag 列表
 
 ```bash
-curl -sk -u "${HARBOR_USERNAME}:${HARBOR_PASSWORD}" \
+harbor_curl \
   "${HARBOR_URL}/projects/<project-name>/repositories/<repo-name>/artifacts?page_size=20" | python3 -c "
 import sys,json
 for a in json.load(sys.stdin):
@@ -258,13 +291,13 @@ for a in json.load(sys.stdin):
 ### 删除 Robot Account
 
 ```bash
-curl -sk -u "${HARBOR_USERNAME}:${HARBOR_PASSWORD}" \
+harbor_curl \
   -X DELETE "${HARBOR_URL}/robots/<robot-id>"
 ```
 
 ## 安全规则
 
-1. **Robot Account 的 secret 只在创建时返回一次**，必须立即告知用户保存
+1. **Robot Account 的 secret 只在创建时返回一次**，必须立即写入 Vault 或 CI 变量，只回报存放路径，不回显密钥
 2. **使用 project 级别 Robot Account**，不要创建 system 级别（权限过大）
 3. **凭证不能硬编码到代码中**，应存入 Vault 或 CI/CD 变量
 4. **私有项目**：默认创建 private 项目，除非用户明确要求 public
@@ -294,13 +327,13 @@ level: "system"  # 权限过大，可以访问所有项目
 
 **问题**：推镜像时 Docker/Kaniko 需要先 HEAD 检查 manifest（属于 pull 操作），缺少 pull 权限会导致 `401 Unauthorized`。CI/CD push 账号必须同时具备 push + pull。
 
-#### 3. 忘记记录 secret
+#### 3. 把 secret 打印到聊天，或忘记写入
 
 ```
-创建完 Robot Account 后没有输出 secret 就继续下一步
+创建完 Robot Account 后把 secret 贴进聊天 / 日志，或没写入 Vault / CI 变量就继续下一步
 ```
 
-**问题**：secret 只返回一次，丢失后只能删除重建。
+**问题**：贴出的密钥进入聊天和日志；secret 只返回一次，没写入就只能删除重建。
 
 ### Good
 
@@ -309,12 +342,12 @@ level: "system"  # 权限过大，可以访问所有项目
 ```
 用户：帮我在 US Harbor 上为 payment-service 创建推镜像的账号
 
-AI：
+AI（有已授权管理员会话时；否则按“认证”一节建 Ops Todo）：
 1. 确认目标是历史共享 Harbor 还是当前集群 Harbor（例如 harbor-00249-us-tech.addx.live）
 2. 检查 payment-service 项目是否存在（不存在则创建）
 3. 创建 Robot Account: robot$payment-service+ci-deployer
-4. 立即输出完整凭证（账号、密钥、docker login 命令、推送示例）
-5. 提醒用户将密钥存入 Vault 或 CI 变量
+4. 立即把密钥写入约定的 Vault 路径或 CI 变量（有效期为有限值）
+5. 回报账号、凭据位置、过期时间、`--password-stdin` 登录命令和推送示例，不回显密钥
 ```
 
 #### 2. 为已有项目添加只读拉取账号
@@ -324,5 +357,11 @@ AI：
 
 AI：
 1. 创建 Robot Account，access 只配置 pull（不含 push）
-2. 输出凭证并说明此账号只有拉取权限
+2. 写入 Vault / CI 变量，回报位置并说明此账号只有拉取权限
 ```
+
+## 平台服务协作
+
+- Buzz **devops** · `@运维需求处理`。先用相关 skill 自查、自助，做不了的运维、SRE 需求和问题带着证据来：仓库和权限、构建和流水线、镜像、ArgoCD、Vault 权限和密钥、Apollo，以及云资源、网络、DNS、证书、集群和节点、日志和监控平台、线上故障；Agent 自行处理或分发，做不了时转负责人季润丰、吕强、丁哲炜。
+
+按[平台服务转交流程](../../agent-harness/service-channel-setup/references/service-handoff.md)核对成员并由 AI 在已绑定的 Buzz Channel 提问或提需求。需要平台方动手时，交给已登记的本机 Buzz Agent，结果回原话题。

@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "capability": "bounded-text-access/v1",
+  "tool": "read_review_source",
+  "flag": "CODE_REVIEW_BOUNDED_TEXT_ACCESS_ENABLED",
+  "operations": ["file", "search", "repository-search"],
+  "requires_bounded_execution": "CODE_REVIEW_BOUNDED_EXECUTION=true",
+  "scopesOnly": {
+    "root": "structurally-valid-openapi-swagger-json",
+    "dependencies": "central-policy-file-paths-or-bounded-prefixes"
+  }
+}

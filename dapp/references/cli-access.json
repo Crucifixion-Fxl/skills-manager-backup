@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "auth_contract": "../../development/micro-app/references/auth-contract.json",
+  "generated_consumer": true,
+  "verification": {
+    "fixture": "private-protocol-and-consumer-tests-passed",
+    "runtime": "passed-scoped-employee-2026-12-03",
+    "scope_note": "以实际A4x envelope的result.data.email映射，之前错误路径已TDD修复并生产复验。旧dapp-api不套此链。"
+  },
+  "identity": {
+    "path": "/api/auth/me",
+    "id_path": [
+      "feishuUserId"
+    ],
+    "id_type": "string",
+    "require": {
+      "status": "ENABLED"
+    }
+  },
+  "auth_origins": [
+    "https://micro-app-platform-us.addx.live"
+  ],
+  "targets": {
+    "us": "https://dapp-us.addx.live"
+  },
+  "target_identity": {
+    "path": "/api/current",
+    "id_path": [
+      "result",
+      "data",
+      "email"
+    ],
+    "id_type": "string",
+    "match_fields": [
+      {
+        "source_path": [
+          "email"
+        ],
+        "target_path": [
+          "result",
+          "data",
+          "email"
+        ],
+        "transform": "identity"
+      }
+    ],
+    "envelope": "a4x"
+  },
+  "deployment_note": "Only DATA/dapp MicroAuth deployment at dapp-us; old DATA/dbt dapp-api web-session/JWT bridge remains separate."
+}

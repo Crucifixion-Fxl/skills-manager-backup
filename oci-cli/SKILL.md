@@ -47,7 +47,7 @@ Profile 命名规则：`oci-{tenancy名}-{区域缩写}-{用途}`，与公司 AW
 
 ### Step 1: 执行命令
 
-直接执行目标命令。如果报错（如 command not found、认证失败、配置缺失），读取 `references/setup.md` 并按引导帮助用户完成安装和配置。
+按 Step 2 确认区域和 compartment 后执行命令。如果报错（如 command not found、认证失败、配置缺失），读取 `references/setup.md` 并按引导帮助用户完成安装和配置。
 
 ### Step 2: 确认操作目标
 
@@ -264,3 +264,9 @@ AI：API Key 为 -----BEGIN RSA PRIVATE KEY-----...  ← 完整暴露
 | 场景 | 条件 |
 |------|------|
 | 紧急故障恢复 | 用户明确声明紧急情况，可简化确认流程（仍需展示命令） |
+
+## 平台服务协作
+
+- Buzz **devops** · `@运维需求处理`。先用相关 skill 自查、自助，做不了的运维、SRE 需求和问题带着证据来：仓库和权限、构建和流水线、镜像、ArgoCD、Vault 权限和密钥、Apollo，以及云资源、网络、DNS、证书、集群和节点、日志和监控平台、线上故障；Agent 自行处理或分发，做不了时转负责人季润丰、吕强、丁哲炜。
+
+按[平台服务转交流程](../../agent-harness/service-channel-setup/references/service-handoff.md)核对成员并由 AI 在已绑定的 Buzz Channel 提问或提需求。需要平台方动手时，交给已登记的本机 Buzz Agent，结果回原话题。

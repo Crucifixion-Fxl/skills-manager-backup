@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "contract_id": "litellm-ui-session",
+  "contract_version": "1.0.0",
+  "logout_scope": "unknown",
+  "session_api_version": 1,
+  "required_capabilities": [
+    "http.request",
+    "cookie.select",
+    "credential.propose",
+    "candidate.validate"
+  ],
+  "runtime": {
+    "name": "python3",
+    "minimum_version": "3.10"
+  },
+  "entrypoint": "scripts/saas_access_auth.py",
+  "files": [
+    "scripts/saas_access_auth.py"
+  ],
+  "application_match": {
+    "slug_patterns": [
+      "^litellm([-_].+)?$"
+    ]
+  },
+  "options": {
+    "mode": "cookie",
+    "login_path": "/sso/key/generate",
+    "identity_path": "/key/info",
+    "identity_id_path": [
+      "info",
+      "user_id"
+    ],
+    "identity_id_type": "string",
+    "cookie_names": [
+      "token"
+    ],
+    "cookie_token": {
+      "claim_path": [
+        "key"
+      ],
+      "header": "Authorization",
+      "prefix": "Bearer ",
+      "maximum_ttl_seconds": 900
+    },
+    "allowed_origins": [
+      "https://litellm-cend-prod-cn.addx.live",
+      "https://litellm-cend-staging-cn.addx.live",
+      "https://litellm-cend-staging-eu.addx.live"
+    ]
+  },
+  "actions": [
+    "Acquire",
+    "Validate"
+  ]
+}

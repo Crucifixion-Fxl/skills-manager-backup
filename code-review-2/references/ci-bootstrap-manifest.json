@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "paths": [
+    "references/execution-boundary.md",
+    "references/bounded-review-execution.md",
+    "references/output-contract.md"
+  ]
+}

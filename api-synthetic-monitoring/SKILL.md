@@ -1,6 +1,6 @@
 ---
 name: api-synthetic-monitoring
-description: 为已部署服务搭建 API synthetic monitoring（主动巡检） — Python pytest + GitLab CI 定时流水线 + 飞书签名 webhook 告警 + ReportPortal 结果聚合。两个核心价值：(1) 持续健康度巡检即时发现故障，MTTD 从"用户投诉"缩到分钟级；(2) staging/prod 发布后几分钟内 smoke 检测部署问题（S3 读不到、凭证漂移、DB migration 被静默跳过、上游契约变化），避免 App / 设备 / QA 团队联调时浪费时间。当用户需要检测部署间隙 staging/prod API 的静默故障、捕获依赖服务（DB / 上游 / 第三方）悄悄失效、按固定节奏验证接口契约、或搭建比 K8s probe 更深的部署后验证时使用。也适用于用户提到"synthetic monitoring"、"主动巡检"、"API 巡检"、"health monitoring"、"active probe"、"smoke test"（口语化用法）、"部署后验证"、"发布后验证"、"联调前自检"，或已有 K8s probe 但仍被静默故障偷袭的场景。沉淀了 3 个最难诊断的坑（ci-templates stage 契约、protected 分支变量注入、Git Flow 绕过），帮你少花几小时排障。
+description: 为已部署服务搭建 API synthetic monitoring（主动巡检） — Python pytest + GitLab CI 定时流水线 + 飞书签名 webhook 告警 + ReportPortal 结果聚合。两个核心价值：(1) 持续健康度巡检即时发现故障，MTTD 从"用户投诉"缩到分钟级；(2) 定时巡检最多延迟 5 分钟发现部署问题（S3 读不到、凭证漂移、DB migration 被静默跳过、上游契约变化），避免 App / 设备 / QA 团队联调时浪费时间。当用户需要检测部署间隙 staging/prod API 的静默故障、捕获依赖服务（DB / 上游 / 第三方）悄悄失效、按固定节奏验证接口契约、或搭建比 K8s probe 更深的部署后验证时使用。也适用于用户提到"synthetic monitoring"、"主动巡检"、"API 巡检"、"health monitoring"、"active probe"、"smoke test"（口语化用法）、"部署后验证"、"发布后验证"、"联调前自检"，或已有 K8s probe 但仍被静默故障偷袭的场景。沉淀了 3 个最难诊断的坑（ci-templates stage 契约、protected 分支变量注入、Git Flow 绕过），帮你少花几小时排障。
 ---
 
 # API Synthetic Monitoring（主动巡检）
@@ -21,7 +21,7 @@ description: 为已部署服务搭建 API synthetic monitoring（主动巡检）
 
 ### 1. 发布后 smoke 检测 — 避免跨团队联调时间黑洞
 
-staging / prod 发布完成 → 巡检在 2-5 分钟内跑一轮 → **在 App / 设备 / QA 工程师开机之前**告警本次部署引入的问题：
+staging / prod 发布完成 → 下一轮定时巡检（最多延迟 5 分钟）跑到新版本 → **在 App / 设备 / QA 工程师开机之前**告警本次部署引入的问题。注意：模板只有定时触发和改 `smoke/` 时的触发，普通发版不会立即触发巡检，结果里也看不出是否已跑在新版本上：
 
 - S3 / MinIO / OCI 凭证漂移，导致服务读不到资源
 - Vault / ExternalSecret / ConfigMap 注入失败，导致某路径缺 env 变量 500
@@ -33,7 +33,7 @@ staging / prod 发布完成 → 巡检在 2-5 分钟内跑一轮 → **在 App /
 
 **有巡检的代价**：飞书告警 → 运维直接修配置 → 联调启动时一切正常，App / 设备 / QA 拿到干净环境。
 
-> 在 GitLab CI 里把巡检 job 挂在 `deploy-*` 之后作为 post-deploy gate：部署绿 + 巡检绿 才允许 release channel 推给下游团队。把"联调失败的前置"堵在部署侧，不是联调侧。
+> post-deploy gate（把巡检 job 挂在部署之后，部署绿 + 巡检绿才推给下游团队）**目前没有现成实现**：本 Skill 的模板和步骤不含部署后触发。需要时要在项目里另行实现（如部署完成后触发巡检 pipeline），并核验巡检打到的是新版本。
 
 ### 2. 持续健康度巡检 — MTTD 从"用户投诉"压到分钟级
 
@@ -397,3 +397,9 @@ feat/api-monitor → feature/kb_edge_feature_intercept → staging → master
 - [ ] `docs/deployment/api-monitoring.html` 写好（服务专属 runbook）
 - [ ] Launch checklist 标清 P0 已完成项和 P1/P2 阻塞项
 - [ ] 在已有阻塞 issue 上补了 follow-up comment
+
+## 平台服务协作
+
+- 规划入口 `testing` / `@testing-desk`，专业分流 `test`。待正式绑定及验收。
+
+按[平台服务转交流程](../../agent-harness/service-channel-setup/references/service-handoff.md)核对成员并由 AI 在已绑定的 Buzz Channel 提问或提需求。需要平台方动手时，交给已登记的本机 Buzz Agent，结果回原话题。

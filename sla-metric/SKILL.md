@@ -19,11 +19,11 @@ description: SLA 指标监控配置。集成 Superset、Dagster 和 dapp API，�
 
 | 系统 | 用途 | 入口（US 默认） | 认证方式 |
 |------|------|----------------|----------|
-| Superset | 指标图表创建、查询 | `superset-us.addx.live` | JWT（用户名/密码） |
+| Superset | 指标图表创建、查询 | `superset-us.addx.live` | 按 [Superset owner](../../data/superset/SKILL.md) 由宿主私有注入 |
 | Dagster | 上游数据资产发现、分区粒度校验 | `dagster.addx.live` | 复用 Dagster owner 的目标实例认证 |
-| dapp API | SLA 指标 CRUD | `dapp-api.addx.live` | JWT Bearer Token |
+| dapp API | SLA 指标 CRUD | `dapp-api.addx.live` | JWT Bearer Token（按 [dapp owner](../dapp/SKILL.md) 宿主注入 `DAPP_TOKEN`） |
 | dapp Web | 删除、Grafana 构建、通知 | `dapp.addx.live` | 飞书 OAuth |
-| Grafana | 监控看板和告警规则 | `grafana-next.addx.live` | — |
+| Grafana | 监控看板和告警规则 | `grafana-next.addx.live`（该域名是 cn-main 集群的 ingress，不是 US 默认；实际构建目标以 dapp 详情页的构建结果为准） | — |
 
 **多区域：** 默认 US，用户明确指定时切换。EU 加 `-eu` 后缀，CN 加 `-cn` 后缀（如 `dapp-api-eu.addx.live`）。
 
@@ -33,8 +33,8 @@ description: SLA 指标监控配置。集成 Superset、Dagster 和 dapp API，�
 
 ### 权限校验（操作前必须完成）
 
-1. **Superset** — 要求用户提供凭据，完成登录验证
-2. **dapp API** — 获取会话 Token（详见 [references/dapp-api.md](references/dapp-api.md#认证)）或使用环境变量 `DAPP_TOKEN`，再调用 `POST /api/v1/sla_metric/list` 验证可用性
+1. **Superset** — 按 [Superset owner](../../data/superset/SKILL.md) 消费宿主私有注入的凭据并完成登录验证；不向用户索要密码
+2. **dapp API** — 按 [dapp owner](../dapp/SKILL.md) 使用宿主注入的 `DAPP_TOKEN`（或 owner 记录的飞书登录），再调用 `POST /api/v1/sla_metric/list` 验证可用性；不调用任何按用户名签发 Token 的接口
 
 - 两个系统都验证通过后才允许进入工作流
 - **凭据仅用于当前会话，严禁写入文件或日志**
@@ -87,7 +87,7 @@ description: SLA 指标监控配置。集成 Superset、Dagster 和 dapp API，�
 
 1. **禁止 DELETE** — 删除只能通过 dapp Web UI
 2. **操作需确认** — 新增/修改前必须展示配置摘要并获得用户确认
-3. **创建/修改后必须提示构建 Grafana** — 输出详情页链接 `https://dapp.addx.live/sla_metric?sub=metric&id={Id}&action=view`，提示用户点击「构建 Grafana 资源」
+3. **创建/修改后必须构建 Grafana** — 打开详情页 `https://dapp.addx.live/sla_metric?sub=metric&id={Id}&action=view`，用 [web-access](../../agent-harness/web-access/SKILL.md) 代点「构建 Grafana 资源」（幂等操作）并回读构建结果；需要用户本人飞书登录时才交给用户，删除仍由用户在 Web UI 手动操作
 4. **凭据不落盘** — 严禁写入文件、环境变量文件或日志
 5. **NocoDB 直接访问** — 仅限只读查询：`BI.sla_metric`、`BI.sla_metric_dev`、`BI.sla_metric_query_event`
 
@@ -150,7 +150,7 @@ Agent: 已为您修改了 SLA 指标阈值为 0.8
 
 Agent:
 1. 验证 Superset 权限 → ✅
-2. 生成 dapp API Token → ✅
+2. 验证宿主注入的 dapp API Token → ✅
 3. 在 Superset 中创建图表 sla_metric_daily_order_count，获取 slice_id
 4. 查询分类选项展示给用户选择（业务域、业务过程、应用域）
 5. 用最终指标配置生成 SQL，匹配同区域、同环境的 Dagster 完整资产 key，校验上游分区粒度
@@ -158,7 +158,7 @@ Agent:
 7. 调用 POST /create，显式传递 JSON 序列化的 deps
 8. 调用 GET /get 回读并核对依赖 → ✅
 9. 引导选择飞书通知群（可选）
-10. 输出详情页链接，提示构建 Grafana 资源
+10. 用 web-access 代点「构建 Grafana 资源」，回读结果并输出详情页链接
 ```
 
 ## References
@@ -171,3 +171,9 @@ Agent:
 - [SLA 告警配置帮助](https://a4x-paas.feishu.cn/wiki/PfFRwGgDCiyrbDkC6WSc1NFEndf)
 - 源码: `/project/dbt/a4x_backend/api/sla_metric.py`（API 端点）
 - 源码: `/project/dbt/utils/sla/metric.py`（SLAMetricModel）
+
+## 平台服务协作
+
+- 规划入口 `data` / `@data-desk`，专业分流 `metrics`。待正式绑定及验收。
+
+按[平台服务转交流程](../../agent-harness/service-channel-setup/references/service-handoff.md)核对成员并由 AI 在已绑定的 Buzz Channel 提问或提需求。需要平台方动手时，交给已登记的本机 Buzz Agent，结果回原话题。

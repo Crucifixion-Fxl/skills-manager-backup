@@ -13,12 +13,26 @@ import re
 import shlex
 import stat
 import struct
+import subprocess
+import time
 import sys
 from typing import NoReturn
 
 
 MAX_ENV_BYTES = 4 * 1024 * 1024
 MAX_BINARY_BYTES = 128 * 1024 * 1024
+# Native buzz-acp formats: ELF on Linux, thin 64-bit arm64 Mach-O on macOS.
+ELF_MAGIC = b"\x7fELF"
+MACHO_MAGIC_64 = b"\xcf\xfa\xed\xfe"
+MACHO_CPU_TYPE_ARM64 = 0x0100000C
+MACHO_MH_EXECUTE = 2
+MACHO_LC_THREAD = 0x4
+MACHO_LC_UNIXTHREAD = 0x5
+MACHO_LC_LOAD_DYLINKER = 0xE
+MACHO_LC_SEGMENT_64 = 0x19
+MACHO_LC_MAIN = 0x80000028
+MACHO_VM_PROT_EXECUTE = 0x4
+MACHO_DYLINKER = "/usr/lib/dyld"
 AGENT_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
 ASSIGNMENT = re.compile(r"\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)=(.*)")
 SHA256 = re.compile(r"[0-9a-f]{64}")
@@ -251,6 +265,84 @@ def _safe_path(raw: str, uid: int) -> str:
     return ":".join(parts)
 
 
+
+def _saas_private_bytes(raw: str, uid: int) -> bytes:
+    path = _trusted_path(raw, uid, canonical=True)
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    try:
+        before = os.fstat(fd)
+        if not stat.S_ISREG(before.st_mode) or before.st_uid != uid or stat.S_IMODE(before.st_mode) != 0o600 or before.st_size > 131072:
+            raise LauncherError("SaaS binding/source must be owner-only")
+        data = os.read(fd, 131073)
+        after = os.fstat(fd)
+        if (before.st_ino, before.st_size, before.st_mtime_ns) != (after.st_ino, after.st_size, after.st_mtime_ns) or len(data) > 131072:
+            raise LauncherError("SaaS binding/source changed")
+        return data
+    finally:
+        os.close(fd)
+
+
+def verify_saas_binding(env: dict[str, str], home: Path, agent: str, uid: int) -> None:
+    """Opt-in identity admission before canonical worker exec; never a new launcher."""
+    marker = home / ".config/buzz/agents" / (agent + ".saas-required")
+    opted = bool(env.get("BUZZ_SAAS_BINDING"))
+    if marker.exists() or marker.is_symlink():
+        if _saas_private_bytes(str(marker), uid) != b"required\n" or not opted:
+            raise LauncherError("SaaS opt-in requires its registered binding")
+    if not opted:
+        return
+    try:
+        b = json.loads(_saas_private_bytes(env["BUZZ_SAAS_BINDING"], uid))
+        if b.get("schema_version") != 1 or b.get("profile_id") != env.get("SAAS_ACCESS_EXPECT_PROFILE_ID") or b.get("profile_name") != env.get("SAAS_ACCESS_PROFILE") or b.get("cli") != env.get("SAAS_ACCESS_CLI"):
+            raise LauncherError("SaaS profile binding mismatch")
+        if hashlib.sha256(env.get("BUZZ_PRIVATE_KEY", "").encode()).hexdigest() != b.get("buzz_key_sha256"):
+            raise LauncherError("Buzz identity does not match its SaaS binding")
+        checkpoint = json.loads(_saas_private_bytes(b["checkpoint_file"], uid))
+        if checkpoint.get("phase") != "ready" or checkpoint.get("agent_id") != b["agent_id"] or checkpoint.get("profile_id") != b["profile_id"]:
+            raise LauncherError("SaaS setup is incomplete")
+        source_bytes = _saas_private_bytes(b["credentials_file"], uid)
+        if hashlib.sha256(source_bytes).hexdigest() != b.get("credentials_sha256"):
+            raise LauncherError("SaaS credential source changed")
+        source = json.loads(source_bytes)
+        if source.get("expires_at", 0) <= time.time():
+            raise LauncherError("SaaS machine credential expired")
+        for key in ("agent_id", "authentik_user_uid", "identity_version", "credential_version"):
+            if source.get(key) != b.get(key):
+                raise LauncherError("SaaS source identity mismatch")
+        if source.get("realm") != b.get("realm"):
+            raise LauncherError("SaaS source realm mismatch")
+        binary = _trusted_path(b["cli"], uid, executable=True, canonical=True)
+        mode = b.get("config_mode")
+        if mode not in ("managed", "custom"):
+            raise LauncherError("SaaS runtime mode invalid")
+        runtime = b["runtime_environment"]
+        if not isinstance(runtime, dict) or any(k not in {"XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_DATA_HOME", "SAAS_ACCESS_CONFIG"} for k in runtime):
+            raise LauncherError("SaaS runtime environment invalid")
+        for key, value in runtime.items():
+            if value != env.get(key):
+                raise LauncherError("SaaS runtime environment mismatch")
+            if key.startswith("XDG_"):
+                path = _trusted_path(value, uid, directory=True, canonical=True)
+                if stat.S_IMODE(path.stat().st_mode) != 0o700:
+                    raise LauncherError("SaaS runtime state must be private")
+        process_env = {"HOME": str(home), "PATH": env.get("BUZZ_AGENT_SAFE_PATH", "/usr/bin:/bin"), **runtime}
+        base = [str(binary), "--config-mode", mode, "--profile", b["profile_name"], "--expect-profile-id", b["profile_id"]]
+        for operation in (["profile", "show"], ["login"], ["apps"]):
+            result = subprocess.run(base + operation, env=process_env, capture_output=True, timeout=120)
+            if result.returncode or len(result.stdout) > 131072:
+                raise LauncherError("SaaS machine authentication failed")
+            p = json.loads(result.stdout)["profile"]
+            if p.get("profile_id") != b["profile_id"] or p.get("kind") != "agent" or p.get("credentials_file") != b["credentials_file"] or p.get("realm") != b["realm"]:
+                raise LauncherError("SaaS machine profile changed")
+            if operation != ["profile", "show"]:
+                if p.get("subject_uid") != b["authentik_user_uid"] or p.get("agent_id") != b["agent_id"] or p.get("identity_version") != b["identity_version"] or p.get("credential_version") != b["credential_version"]:
+                    raise LauncherError("SaaS machine principal changed")
+    except LauncherError:
+        raise
+    except (KeyError, ValueError, TypeError, OSError, subprocess.SubprocessError) as error:
+        raise LauncherError("SaaS identity admission failed") from error
+
+
 def prepare_launch(
     agent: str,
     *,
@@ -355,6 +447,8 @@ def prepare_launch(
                 raise LauncherError("recovery directory must be owner-only 0700")
     env["BUZZ_ACP_RECOVERY_DIR"] = str(recovery_dir)
 
+    verify_saas_binding(env, home, agent, uid)
+
     launch_env = dict(env)
     launch_env.update(
         {
@@ -372,7 +466,25 @@ def prepare_launch(
     return workdir, binary, argv, launch_env, expected_digest
 
 
-def _open_binary(path: Path, uid: int, expected_digest: str | None) -> int:
+def _host_binary_format(system: str | None = None) -> str:
+    host = os.uname().sysname if system is None else system
+    if host == "Linux":
+        return "elf"
+    if host == "Darwin":
+        return "macho"
+    raise LauncherError("buzz-acp host platform is unsupported")
+
+
+def _open_binary(
+    path: Path,
+    uid: int,
+    expected_digest: str | None,
+    *,
+    system: str | None = None,
+    machine: str | None = None,
+) -> int:
+    binary_format = _host_binary_format(system)
+    expected_magic = ELF_MAGIC if binary_format == "elf" else MACHO_MAGIC_64
     descriptor = os.open(
         path,
         os.O_RDONLY | getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_NOFOLLOW", 0),
@@ -407,11 +519,15 @@ def _open_binary(path: Path, uid: int, expected_digest: str | None) -> int:
             or after.st_size != total
             or before.st_mtime_ns != after.st_mtime_ns
             or before.st_ctime_ns != after.st_ctime_ns
-            or magic != b"\x7fELF"
             or (expected_digest is not None and digest.hexdigest() != expected_digest)
         ):
             raise LauncherError("buzz-acp binary changed or failed its digest")
-        _validate_elf(descriptor, after.st_size, uid)
+        if magic != expected_magic:
+            raise LauncherError("buzz-acp is not a native executable for this host")
+        if binary_format == "elf":
+            _validate_elf(descriptor, after.st_size, uid, machine=machine)
+        else:
+            _validate_macho(descriptor, after.st_size, uid, machine=machine)
         os.lseek(descriptor, 0, os.SEEK_SET)
         return descriptor
     except BaseException:
@@ -419,7 +535,10 @@ def _open_binary(path: Path, uid: int, expected_digest: str | None) -> int:
         raise
 
 
-def _validate_elf(descriptor: int, size: int, uid: int) -> None:
+def _validate_elf(
+    descriptor: int, size: int, uid: int, *, machine: str | None = None
+) -> None:
+    host_machine = os.uname().machine if machine is None else machine
     header = os.pread(descriptor, 64, 0)
     if len(header) != 64 or header[:7] != b"\x7fELF\x02\x01\x01":
         raise LauncherError("buzz-acp must be a 64-bit little-endian ELF")
@@ -442,7 +561,7 @@ def _validate_elf(descriptor: int, size: int, uid: int) -> None:
     except struct.error as error:
         raise LauncherError("buzz-acp ELF header is invalid") from error
     machine_by_host = {"x86_64": 62, "aarch64": 183}
-    expected_machine = machine_by_host.get(os.uname().machine)
+    expected_machine = machine_by_host.get(host_machine)
     if (
         file_type not in {2, 3}
         or expected_machine is None
@@ -502,11 +621,117 @@ def _validate_elf(descriptor: int, size: int, uid: int) -> None:
         raise LauncherError("buzz-acp ELF entry point is not executable")
 
 
+def _validate_macho(
+    descriptor: int, size: int, uid: int, *, machine: str | None = None
+) -> None:
+    # Only a thin arm64 MH_EXECUTE with LC_MAIN and the system dyld is admitted;
+    # universal (fat) files, x86_64 slices and legacy thread entries are rejected.
+    header = os.pread(descriptor, 32, 0)
+    if len(header) != 32 or header[:4] != MACHO_MAGIC_64:
+        raise LauncherError("buzz-acp must be a thin 64-bit Mach-O")
+    cpu_type, _cpu_subtype, file_type, command_count, commands_size, _flags, _reserved = (
+        struct.unpack("<IIIIIII", header[4:])
+    )
+    host_machine = os.uname().machine if machine is None else machine
+    if (
+        host_machine != "arm64"
+        or cpu_type != MACHO_CPU_TYPE_ARM64
+        or file_type != MACHO_MH_EXECUTE
+        or not 0 < command_count <= 4096
+        or commands_size < command_count * 8
+        or commands_size > size - 32
+    ):
+        raise LauncherError("buzz-acp Mach-O architecture or load commands are invalid")
+    commands = os.pread(descriptor, commands_size, 32)
+    if len(commands) != commands_size:
+        raise LauncherError("buzz-acp Mach-O load commands are truncated")
+    offset = 0
+    entry_offset: int | None = None
+    dylinker: str | None = None
+    executable_ranges: list[tuple[int, int]] = []
+    for _index in range(command_count):
+        if offset > commands_size - 8:
+            raise LauncherError("buzz-acp Mach-O load commands are truncated")
+        command, command_size = struct.unpack_from("<II", commands, offset)
+        if command_size < 8 or command_size % 8 or command_size > commands_size - offset:
+            raise LauncherError("buzz-acp Mach-O load command size is invalid")
+        body = commands[offset:offset + command_size]
+        if command == MACHO_LC_SEGMENT_64:
+            if command_size < 72:
+                raise LauncherError("buzz-acp Mach-O segment is invalid")
+            (
+                _name, _address, memory_size, file_offset, file_size,
+                _max_protection, initial_protection, section_count, _segment_flags,
+            ) = struct.unpack_from("<16sQQQQIIII", body, 8)
+            if (
+                72 + section_count * 80 != command_size
+                or file_size > memory_size
+                or file_offset > size
+                or file_size > size - file_offset
+            ):
+                raise LauncherError("buzz-acp Mach-O segment is invalid")
+            if initial_protection & MACHO_VM_PROT_EXECUTE and file_size:
+                executable_ranges.append((file_offset, file_offset + file_size))
+        elif command == MACHO_LC_MAIN:
+            if entry_offset is not None or command_size < 24:
+                raise LauncherError("buzz-acp Mach-O entry point is invalid")
+            entry_offset = struct.unpack_from("<Q", body, 8)[0]
+        elif command == MACHO_LC_LOAD_DYLINKER:
+            if dylinker is not None or command_size < 16:
+                raise LauncherError("buzz-acp Mach-O dynamic linker is invalid")
+            name_offset = struct.unpack_from("<I", body, 8)[0]
+            raw = body[name_offset:] if 12 <= name_offset < command_size else b""
+            end = raw.find(b"\x00")
+            if end <= 0 or raw[end:].strip(b"\x00"):
+                raise LauncherError("buzz-acp Mach-O dynamic linker is invalid")
+            try:
+                dylinker = raw[:end].decode("utf-8")
+            except UnicodeDecodeError as error:
+                raise LauncherError("buzz-acp Mach-O dynamic linker is invalid") from error
+        elif command in {MACHO_LC_THREAD, MACHO_LC_UNIXTHREAD}:
+            raise LauncherError("buzz-acp Mach-O must use LC_MAIN")
+        offset += command_size
+    if offset != commands_size:
+        raise LauncherError("buzz-acp Mach-O load commands size is inconsistent")
+    if dylinker != MACHO_DYLINKER:
+        raise LauncherError("buzz-acp Mach-O dynamic linker is invalid")
+    if entry_offset is None or not any(
+        start <= entry_offset < end for start, end in executable_ranges
+    ):
+        raise LauncherError("buzz-acp Mach-O entry point is not executable")
+    _trusted_path(MACHO_DYLINKER, uid, executable=True, root_owned=True)
+
+
 def _exec_binary(
-    descriptor: int, argv: tuple[str, ...], environment: dict[str, str]
+    descriptor: int,
+    argv: tuple[str, ...],
+    environment: dict[str, str],
+    path: Path | None = None,
+    *,
+    fd_exec: bool | None = None,
 ) -> NoReturn:
-    # Keep validation and execution bound to the same verified ELF inode.
-    os.execve(descriptor, list(argv), environment)
+    if fd_exec is None:
+        fd_exec = os.execve in os.supports_fd
+    if fd_exec:
+        # Keep validation and execution bound to the same verified inode.
+        os.execve(descriptor, list(argv), environment)
+    else:
+        # macOS has no fexecve. Exec the canonical path only while it still names
+        # the verified inode. The path and its ancestors already passed the trusted
+        # owner/mode checks, so only this uid or root could swap it in between.
+        if path is None:
+            raise LauncherError("path exec requires the verified buzz-acp path")
+        verified = os.fstat(descriptor)
+        try:
+            current = os.stat(path, follow_symlinks=False)
+        except OSError as error:
+            raise LauncherError("buzz-acp changed before exec") from error
+        identity = lambda value: (
+            value.st_dev, value.st_ino, value.st_size, value.st_mtime_ns, value.st_ctime_ns
+        )
+        if not stat.S_ISREG(current.st_mode) or identity(current) != identity(verified):
+            raise LauncherError("buzz-acp changed before exec")
+        os.execve(path, list(argv), environment)
     raise LauncherError("buzz-acp exec unexpectedly returned")
 
 
@@ -524,7 +749,7 @@ def launch(agent: str) -> NoReturn:
     descriptor = _open_binary(binary, account.pw_uid, expected_digest)
     try:
         os.chdir(workdir)
-        _exec_binary(descriptor, argv, environment)
+        _exec_binary(descriptor, argv, environment, binary)
     finally:
         os.close(descriptor)
 

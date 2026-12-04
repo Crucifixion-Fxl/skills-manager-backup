@@ -33,7 +33,7 @@
 
 `installation_declared=false` 仅表示在本次支持的固定 Job 声明投影中没有匹配到字面 `pip install`；它不能证明依赖缺失，因为镜像、外部配置、requirements、shell 和运行时环境未由此能力验证。`job_found=false` 也不能证明最终 CI 中不存在该 Job，外部 include 等来源不在范围内。只有固定 SHA 证据实际追踪目标 Job 的 setup/inheritance，并由独立证据消除当前问题所需的未知项后，才可作相应负向结论。
 
-正向安装声明不证明命令执行或成功。`failure_tolerated=true` 只标记被识别的命令级 `|| echo` fallback；不表示读取器解析了 Job 的 `allow_failure`、实际条件流或运行状态。若 CI trace 显示安装失败，即使有该 fallback 或 Job/pipeline 被标记允许失败，也必须保留该失败事实，不能用静态声明或绿色汇总覆盖。若必要的 setup/inheritance 仍不确定，按行为覆盖规则保持审查 incomplete；不得把取证缺口变成自动通过或产品红线。其他已有直接证据支持的问题继续独立报告。
+正向安装声明不证明命令执行或成功。`failure_tolerated=true` 只标记被识别的命令级 `|| echo` fallback；不表示读取器解析了 Job 的 `allow_failure`、实际条件流或运行状态。若 CI trace 显示安装失败，即使有该 fallback 或 Job/pipeline 被标记允许失败，也必须保留该失败事实，不能用静态声明或绿色汇总覆盖。若必要的 setup/inheritance 仍不确定，按行为覆盖规则保留覆盖未完成记录；整体结论是否阻断按固定事实与当前 diff 风险判定，不得把取证缺口记成产品红线。其他已有直接证据支持的问题继续独立报告。
 
 每次 `ci-job-setup` 请求都会从固定 blob 重新计算投影，没有 job/dependency 结果缓存。共享 source-context budget 的窗口键包含固定对象、path、operation 和本次 job/dependency 查询对，用于按请求计量，不会复用上次 projection。
 

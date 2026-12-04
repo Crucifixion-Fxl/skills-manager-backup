@@ -24,7 +24,7 @@ description: 通用分层测试策略 — 根据项目类型 (后端+APP / 后�
 2. **测试下沉 (Push Down)**: 能在 L1 测的不留给 L2，能在 L2 测的不留给 L3
 3. **右侧 Bug 追溯 (Trace Back)**: 在更右侧（L3/L4）发现的 Bug，必须追问"为什么更左侧的测试没有发现它"，并在**对应的更左侧层级补充用例**——左移不只是开发时的习惯，更是每次 Bug 修复后的强制复盘
 
-### 理想用例金字塔比例
+### 用例分布参考
 
 - **L1 (Unit)**: ~70% — 毫秒级反馈（含接口契约 / Schema Contract）
 - **L2 (Integration)**: ~20% — 分钟级反馈（单服务 + 真实中间件）
@@ -36,15 +36,15 @@ description: 通用分层测试策略 — 根据项目类型 (后端+APP / 后�
 
 0. **Root Issue 门禁**：项目特定测试方案开始前，按 [`gitlab-issue-sop` 生命周期契约](../../collaboration/gitlab-issue-sop/references/lifecycle-binding.md) 验证 Root Issue、当前仓 Work Item，以及 accepted Requirements/技术方案使用同一 binding。缺失、漂移或仓库不匹配时停止；纯通用测试教育可豁免，但不得写项目测试方案。
 1. **分层必须完整**: 每个项目必须定义 L1-L4 各层级的测试范围和工具
-2. **覆盖率门禁**: L1 覆盖率 ≥ 80%，核心逻辑库 ≥ 90%
-3. **Mock 隔离**: L1 测试必须 Mock 所有外部依赖（DB/网络/HAL/文件系统）
+2. **覆盖率**：用于发现未测分支，门槛以项目已有 CI 要求为准。优先核对关键行为断言是否能发现故障。
+3. **确定性依赖**：优先复用轻量真实对象。对网络、时钟、HAL 等不可控边界用确定性 fake 或 mock，跨边界交互另由集成测试证实。
 4. **用例编号规范**: 所有用例按 `L{层级}-<MODULE>-NNN` 格式编号
-5. **TDD 调试**: Bug 修复必须先编写复现测试用例，禁止手动浏览器调试；修复后必须追溯更左侧层级是否能覆盖该 Bug（见 Step 7.4）
+5. **TDD 调试**：定位可用调试工具。修复前把故障固化为可重复的失败测试，修复后追溯能观测同一故障的最低层级（见 Step 7.4）。
 6. **CI 质量门禁**: L1 + L2-1 每次提交必须 100% 通过
 7. **需求追溯**: 必须建立 User Story → Test Case 追溯矩阵
 8. **L3/L4 黑盒测试**: L3 和 L4 必须通过公开边界驱动，**禁止在中间层拦截、mock 或绕过任何内部组件**。有 UI 的业务 vertical 用 Playwright/Appium/真机 UI；无 UI 的 technical vertical 用 public API / package integration harness / HTTP route 作为黑盒入口。唯一例外是不可控的外部第三方服务可用 stub 替代
 9. **测试场景数据管理**: 每个测试场景必须通过 `make mock-scenario` 等命令一键加载，确保输入可控、可重复
-10. **防假绿测试 (Vacuous Tests)**: 测试 merge 前必须通过"故意破坏 production 代码"验证真的会 fail；断言前置条件，防止 fixture/config 漂移让被测分支永远不进（见 Step 7.6）
+10. **防假绿测试 (Vacuous Tests)**: 高风险断言可用定向变异验证会在预期位置失败，例如毫秒误为秒或重复发事件。断言测试前置条件，防止夹具漂移（见 Step 7.6）
 11. **本地 L3 可 TDD**: L3 不能只依赖 staging；跨端/端云能力必须定义本地可重复 harness，固定 owner、seed、migration、auth bypass 和外部 stub 边界
 12. **业务 vertical 与技术 vertical 分工**: 业务 vertical 断言用户事实和业务结果；技术 vertical 断言通用机制、状态机、契约和可靠性。禁止一个 vertical 的测试窥探另一个 vertical 的内部实现
 13. **Shell 装配单独验证**: App/Web shell 的 DI、路由、连接对象、scheduler、lifecycle trigger 必须有独立装配测试；package test 绿不等于真实宿主装配正确
@@ -54,6 +54,7 @@ description: 通用分层测试策略 — 根据项目类型 (后端+APP / 后�
 17. **证据契约 (Evidence Contract)**: 每层必须声明证据物、格式、存放与受众（见 Step 4.7）。CI 可跑层（L1/L2/L3）的证据是 pipeline 本身——job URL + report artifact + MR 描述证据块（生成的摘要），**不为每次运行向仓库提交报告文件**；不进 CI 的层（L4）必须由运行生成带溯源头的人读 HTML 报告，按项目约定提交（如 `docs/testing/evidence/<date>-<slug>/`）。**手抄终端输出不是证据**。L3/L4 报告必须含由运行记录计算的「测试环境」与「真实性保证」两块（见 [`references/l3-l4-run-report.md`](references/l3-l4-run-report.md)）。commit 级 TDD 证明靠红绿 commit + 重放工具（tddproof、故意破坏验证、mutation），报告只汇总不转述；证据挂 MR/运行，不逐 commit 提交
 18. **证据呈现面与平台写边界**: 证据本体只有两个 SSOT——仓内 evidence 文件（L4 等离线层）、pipeline artifact（CI 层）；MR 描述证据块是生成摘要的投影；issue/MR comment 只承载通知、时间戳与人工签核（操作人身份由平台背书，这是 L4-Manual 签核的价值所在），**不存证据本体**（可编辑、无保留期、与 SSOT 漂移后出现两份真相）。bot comment 单条 upsert，不逐次追加。对 issue tracker 的写操作（bot 身份）属平台写，**须按产品线单独授权**；credential-free / 离线产品线不挂任何平台写 bot
 19. **阶段回执**：测试方案 accepted 时，把固定版本/digest、AC→Test Case 追溯结果、层级与 reviewer 写回 Work Item；最终 Gate 只写 terminal result、exact commit/pipeline/artifact、证据边界与未覆盖风险。`TEST_PLAN_ACCEPTED` 不等于测试通过，revision 漂移后必须重跑受影响范围。
+20. **共享集成分支 0 失败合并门禁**：多人或多个并行 AI Session 直接合并进一条**没有逐 MR CI 的共享集成分支**（例如本地多 Session 共用的 `preview` 分支）前，typecheck、lint（含自定义守卫）、单测、后端测试、build 与**完整 e2e** 必须 0 失败，"known flaky" 不是合并理由；高负载下的抖动按"降 workers、单独重跑、合并前完成、慢测试追根因"处理，时钟注入、不依赖数据顺序；用守卫测试锁住契约、遥测、回环、密钥与租户隔离等不变量。走 MR 合入 main / release 的门禁仍按下方「质量门禁」与 [L3 分阶段门禁](../code-review/references/l3-release-gate.md)，本条不替代它们。详见 [`references/merge-gate-and-guard-tests.md`](references/merge-gate-and-guard-tests.md)
 
 ---
 
@@ -101,9 +102,9 @@ graph BT
 
 **L1 编写规范**:
 
-- Mock 所有外部依赖（DB/网络/HAL/文件系统）
+- 优先使用轻量、确定性的真实对象。网络、外部数据库、硬件等不可控边界使用 fake 或 mock。
 - 覆盖：正常路径 / 边界条件 / 异常处理 / 状态转换
-- 目标覆盖率 ≥ 80%（核心逻辑库 ≥ 90%）
+- 按项目门槛检查覆盖率，并用报告定位未测风险
 - 毫秒级执行，作为开发实时反馈
 - L1 不需要在测试方案文档中逐条列出（与代码共存，pytest 自动发现）
 
@@ -717,7 +718,7 @@ release 身份本身不触发全端或全量 L3；低风险局部行为可用 L1
 
 | 门禁         | 检查点             | 标准                    |
 | :----------- | :----------------- | :---------------------- |
-| **CI Gate**  | L1                 | 100% 通过，覆盖率 ≥ 80% |
+| **CI Gate**  | L1                 | 必跑用例通过，满足项目覆盖率门槛 |
 | **Nightly**  | L2 + L3            | 100% 通过               |
 | **Release**  | L1 + L2 + L3 + L4  | 100% 通过               |
 | **内存安全** | ASan/TSan (嵌入式) | 0 报错                  |
@@ -730,9 +731,9 @@ release 身份本身不触发全端或全量 L3；低风险局部行为可用 L1
 
 > 本流程继承 `superpowers:test-driven-development` 的 Iron Law（**NO PRODUCTION CODE WITHOUT A FAILING TEST FIRST**）和 `superpowers:systematic-debugging` 的 Phase 1（**NO FIXES WITHOUT ROOT CAUSE INVESTIGATION FIRST**）。违反任一 law 即违反本流程。
 
-> ❌ **禁止手动浏览器调试**，必须用测试用例复现和验证
+> 可以使用浏览器和设备工具定位故障。以可重复的测试断言验证修复。
 
-> **TDD 分两个场景**：（A）Bug 修复（本节 §1-§4）；（B）新功能 test-first（见 §5 + [`references/tdd-practice.md`](references/tdd-practice.md)）。**L3/L4 TDD 比 L1 TDD ROI 大 3-10 倍**（集成调试节约 10-30h/feature）。
+> **TDD 分两个场景**：（A）Bug 修复（本节 §1-§4）；（B）新功能 test-first（见 §5 + [`references/tdd-practice.md`](references/tdd-practice.md)）。按故障位置与反馈成本选择起始层。
 
 > 单个 MR 的 TDD Level 是与 L1-L4 正交的过程证据等级，唯一标准见 [`references/tdd-level-assessment.md`](references/tdd-level-assessment.md)。`code-review` 只负责评估并展示，不得用等级改变 Review 结论、分数或合并建议。
 
@@ -781,15 +782,15 @@ release 身份本身不触发全端或全量 L3；低风险局部行为可用 L1
 
 > 例：L3-2-app 发现"CMS 字段 null 导致 Widget 崩溃"→ 追溯：L3-1-backend 应已验证 CMS 字段完整性 → 在 L3-1 补充 CMS content completeness 用例，确保此类 bug 在 L3-2 之前被捕获。
 
-### 5. 新功能 Test-First — AC 驱动的 L3-first（关键）
+### 5. 新功能 Test-First
 
-**L3-first TDD 每 feature 节约 10-30h 集成调试时间**。不写 L3-first 的代价（真实案例）：App 端 Semantics locator 写完了才发现 API 字段名不匹配；Hub 实现完了才发现后端 og 接口漏字段；Admin UI 对接时才发现后端 endpoint 不存在。每种 bug 至少 2-4 小时排查 + 跨人协调。
+先列出行为场景，选择能稳定观察目标故障的最低层级。状态机和精确时长从 L1 起步。参数构造、宿主接线从 L2 起步。只有真实 SDK 序列化、接收或跨服务路径才能揭露的故障，在 L3 保留相应断言。
 
 #### 5.1 四步流程
 
 ```bash
-# 1. 读 US AC，写 L3 黑盒 test skeleton（UI vertical 用 Playwright/Appium；technical vertical 用 public API / harness）
-git commit -m "test(xxx): red US-EX-04 report removes from feed"  # CI allow_failure
+# 1. 读 US AC，在能揭露故障的最低层写行为断言并实际跑到预期失败
+git commit -m "test(xxx): red US-EX-04 report removes from feed"  # 如选择保留独立测试提交
 
 # 2. 后端实现 contract_test + logic → 让 L2-1 contract 绿
 # 3. 实现 UI 或技术链路 → 让 L3 黑盒用例绿
@@ -805,7 +806,7 @@ git commit -m "feat(xxx): green US-EX-04 report removes from feed"
 | `feat(xxx): green <AC>` / `fix(xxx): green <AC>` | 让 test 绿的实现 | 必须绿 |
 | `refactor(xxx): ...` | 不改行为只改结构 | 必须绿 |
 
-**好处**：git log 直接看出红绿节律；code-review 可 grep 量化 TDD 实践度；CI 可对 `red` 放宽、对 `green/refactor` 严格。
+失败与通过记录可来自同一断言的本地或 CI 执行。记录基线、候选和失败位置，允许 squash。事后基线重放和变异记录各自保留。
 
 > 触及 L4 面的变更：其 green commit 对应的 L4 证据（evidence 报告路径或 URL）必须出现在 MR 证据块。只有红绿 commit 而无 L4 证据的 MR 不满足证据契约（Rule 17）。
 
@@ -813,7 +814,7 @@ git commit -m "feat(xxx): green US-EX-04 report removes from feed"
 
 | 场景 | L1 | L2-1 | L2-2 | L3 | L4 |
 |:---|:-:|:-:|:-:|:-:|:-:|
-| 新 US AC | — | ✅ expected schema | — | ✅ Playwright skeleton | ⭐ checklist |
+| 新 US AC | 纯逻辑 | 契约 | 装配 | 跨边界风险 | 按验收边界 |
 | crash/state bug fix | ✅ repro | — | — | — | — |
 | 集成层 bug 跨服务 | — | ✅ contract red | — | ✅ E2E red | — |
 | 新后端 API | ✅ logic | ✅ expected | — | — | — |
@@ -1006,11 +1007,13 @@ func TestReportHidesFromFeed(t *testing.T) {
 - [ ] L3/L4 报告含运行记录生成的「测试环境」与逐条计算的「真实性保证」，防假绿改动在临时 worktree 重放且全部被抓住
 - [ ] 需求覆盖从 US 锚点 + 代码用例声明 + 运行报告生成三清单；手填矩阵已退役（Step 4.7）
 - [ ] 平台写（bot comment 等）按产品线授权；credential-free 线无平台写 bot（Rule 18）
+- [ ] 共享分支合并门禁含完整 e2e 且 0 失败；抖动已单独重跑定性；守卫测试已覆盖契约漂移、Mock 路由、遥测、回环、密钥与租户隔离（Rule 20）
 
 ## 参考资源
 
 - **[Engagement 项目实战范例](references/engagement-example.md)** — 完整的后端+APP HTML 测试方案参考实现（文档结构、10 列表格、AC 级追溯矩阵、Mock 架构、Flutter Semantics 标注规范、WireMock 容错注入）
 - **[MR TDD Level 评估标准](references/tdd-level-assessment.md)** — `T0-T4 / N/A / UNVERIFIED` 定义、证据优先级和非门禁输出契约
+- **[合并门禁、抖动处理与守卫测试](references/merge-gate-and-guard-tests.md)** — 共享分支 0 失败门禁、高负载 e2e 抖动协议、时钟/顺序确定性、守卫测试目录（Trellis 为参考实现）
 - [质量保证与分层测试策略](https://a4x-paas.feishu.cn/wiki/WfyLwKvO2iQR1ckY8odcibO6nSg)
 - [子系统通用分层测试策略与实践指南](https://a4x-paas.feishu.cn/wiki/RytIwwNm8iwdeTk1JThc3bognVe)
 - [TDD 驱动开发技能](../tdd/SKILL.md)

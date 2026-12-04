@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "capability": "repository-text-context/v1",
+  "flag": "CODE_REVIEW_REPOSITORY_TEXT_ENABLED",
+  "tool": "read_review_source",
+  "operation": "repository-search",
+  "source": "root",
+  "operations": {
+    "file": {
+      "source": "root",
+      "access": "root-only",
+      "constraints": "Existing config, YAML, ARB, pin, and privacy rules remain in force."
+    },
+    "repository-search": {
+      "source": "root",
+      "access": "root-only",
+      "required": {
+        "search_type": ["filename", "content"],
+        "query": "literal string"
+      },
+      "optional": {
+        "path_prefix": "string",
+        "offset": "integer",
+        "limit": "integer",
+        "revision": {
+          "values": ["base", "head"],
+          "default": "head"
+        }
+      },
+      "search_limits": {
+        "regular_blobs_per_request": 256,
+        "scanned_bytes_per_request": 8388608,
+        "bytes_per_blob": 2097152,
+        "separate_from_file_read_ledger": true,
+        "shared_windows_consumed_per_request": 1
+      },
+      "result": {
+        "records": {
+          "filename": ["path"],
+          "content": ["path", "line"]
+        },
+        "scan_complete": "boolean",
+        "truncated": "boolean",
+        "scan_limit_reason": "string or null",
+        "scanned_bytes": "integer"
+      }
+    }
+  },
+  "privacy_semantics": "Excluded secrets can make scan_complete=false; do not treat omitted content as proof of no matches."
+}

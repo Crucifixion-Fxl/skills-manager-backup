@@ -44,7 +44,7 @@ DockerHub 镜像 → base-images/images.yaml MR → 全集群 Harbor base/ 同�
 
 ## 集群环境
 
-不按仓库目录数推导活跃 fleet。AWS CN 已弃用；当前 CN prod 账号为 `100014919455`，staging/tech-service 账号为 `100052802231`。权威信息以 `k8s/clusters/`、`argocd-apps/`、`base-images/.gitlab-ci.yml` 为准；能读取 `cicd-developer` 时，必须先用它的 `references/data/{clusters,env-keywords}.yaml` 解析集群、Harbor、runner tag、namespace，并运行部署准入检查。仅 allowed 可新建/扩展；blocked、retired 或缺失状态均 STOP。旧 cn-main staging 应用须按实际 Application 排查，不能因为 keyword 更新就假定迁移完成。
+不按仓库目录数推导活跃 fleet。AWS CN 已弃用；当前 CN prod 有两个集群：老账号 `100014919455` 的 cn-main（cn-k8s）与新账号 `100052802231` 的 cn-prod（`cn-tke-prod`，cls-302bzai9，AWS prod-cn 迁入目标）；staging/tech-service 账号为 `100052802231`。权威信息以 `k8s/clusters/`、`argocd-apps/`、`base-images/.gitlab-ci.yml` 为准；能读取 `cicd-developer` 时，必须先用它的 `references/data/{clusters,env-keywords}.yaml` 解析集群、Harbor、runner tag、namespace，并运行部署准入检查。仅 allowed 可新建/扩展；blocked、retired 或缺失状态均 STOP。旧 cn-main staging 应用须按实际 Application 排查，不能因为 keyword 更新就假定迁移完成。
 
 | 集群 | 区域 | ArgoCD | Harbor | Runner Tags |
 |------|------|--------|--------|-------------|
@@ -54,18 +54,18 @@ DockerHub 镜像 → base-images/images.yaml MR → 全集群 Harbor base/ 同�
 | us-eks-tech-service | US | argocd-us-tech-service.addx.live | harbor-00249-us-tech.addx.live | `us-tech-amd64`, `us-tech-arm64` |
 | eu-eks-tech-service | EU | argocd-eu-tech-service.addx.live | harbor-01084-eu-tech.addx.live | `eu-tech-amd64`, `eu-tech-arm64` |
 | us-prod-data | US | argocd-us-data.addx.live | harbor-76949-us-data.addx.live | `us-data-amd64`, `us-data-arm64` |
-| eu-prod-data | EU | argocd-eu-data.addx.live | harbor-76949-eu-data.addx.live | `eu-data-amd64` |
 | us-staging | US | argocd-us-staging.addx.live | harbor-39070-us-staging.addx.live | `us-staging-amd64`, `us-staging-arm64` |
 | eu-staging | EU | argocd-eu-staging.addx.live | harbor-39070-eu-staging.addx.live | `eu-staging-amd64`, `eu-staging-arm64` |
 | cn-tke-staging (100052802231 / cls-riukakjb；CN 唯一 dev/staging) | CN | argocd-cn-staging.addx.live | harbor-02231-cn-staging.addx.live（内网） | `tke-cn-staging-amd64`（兼容 `cn-staging-amd64`，无 arm64） |
 | cn-tke-tech-service (100052802231 / cls-o0gwzdpz；目录准入 allowed) | CN | argocd-cn-tech-service-tke.addx.live | harbor-02231-cn-tech-service.addx.live | `cn-tech-amd64`（Runner 4942，仅 amd64） |
 | cn-k8s (TKE prod，100014919455) | CN | argocd-cn-k8s.addx.live | harbor-cn.addx.live | `tke-amd64` |
+| cn-tke-prod (TKE prod，100052802231 / cls-302bzai9) | CN | argocd-cn-prod-tke.addx.live | harbor-02231-cn-prod.addx.live | `cn-prod-tke-amd64`（仅 amd64） |
 | us-tech-service-gke | US | argocd-us-tech-service-gke.addx.live | harbor-a4xt-us-tech.addx.live | `gcp-tech-amd64` |
 | us-prod-gke | US | argocd-us-prod-gke.addx.live | harbor-a4xp-us-prod.addx.live | `gcp-prod-amd64` |
 
 CN staging 部署镜像默认用表中的内网域名；SG 同步和获准的外部访问用 `harbor-02231-cn-staging-pub.addx.live`，两者是同一 registry。采用内网域名前核验精确 auth key，现存镜像和 Secret 不自动迁移；DNS、token realm 与兼容规则见 [Harbor 双入口合同](../harbor/SKILL.md)。
 
-CN tech-service 的平台入口与实例 Runner 已于 2026-10-19 核验，目录为 allowed / verified，见 [准入回执](../cicd-developer/references/cn-tech-service-admission-2026-10-19.md)。外部同步使用 `harbor-02231-cn-tech-service-pub.addx.live`；每个项目仍须核验精确 AppProject source/destination/kind、镜像、push/pull 权限和实际作业。Builder Vault 服务入口 `vault-cn.builder.addx.live` 的健康检查通过，不改变该集群现有 Ops `vault-backend`，也不证明 Builder 认证与消费链路已验收；各入口边界见 [CN 清单](../../infrastructure/k8s-ops/references/cn-tencent-inventory.md)。
+CN tech-service 的平台入口与实例 Runner 已于 2026-10-19 核验，目录为 allowed / verified，见 [准入说明](../cicd-developer/references/cn-tencent-migration.md)。外部同步使用 `harbor-02231-cn-tech-service-pub.addx.live`；每个项目仍须核验精确 AppProject source/destination/kind、镜像、push/pull 权限和实际作业。Builder Vault 服务入口 `vault-cn.builder.addx.live` 的健康检查通过，不改变该集群现有 Ops `vault-backend`，也不证明 Builder 认证与消费链路已验收；各入口边界见 [CN 清单](../../infrastructure/k8s-ops/references/cn-tencent-inventory.md)。
 
 ## Vault 实例
 
@@ -114,7 +114,7 @@ AI：
 1. 在 DEV/base-images images.yaml 添加 n8n 镜像（查阅 image-sync.md）
 2. 创建 K8s 配置 base/ + overlays/staging-us/（查阅 k8s-templates.md）
 3. 生成 ArgoCD Application YAML，不含 Image Updater 注解（查阅 k8s-templates.md）
-4. 提示用户添加 Argocd-deploy 为 Reporter，联系运维配置 Vault 和 DNS
+4. AI 有该仓库 Maintainer 权限时直接把 Argocd-deploy 加为 Reporter，权限不足才请用户添加；业务密钥按 vault-kv-manager 自助写入；DNS 经 cicd-developer 的 [Ops escalation](../cicd-developer/references/ops-escalation.md) 提 Ops Todo
 ```
 
 ```yaml
@@ -124,3 +124,10 @@ images:
     newName: harbor-39070-us-staging.addx.live/base/n8n
     newTag: "1.94.1"
 ```
+
+## 平台服务协作
+
+- Buzz **gitsecops** · `@gitsecops-desk`。GitLab、共享 CI、Runner、缓存、CICD 接入与部署平台问题。
+- Buzz **devops** · `@运维需求处理`。先用相关 skill 自查、自助，做不了的运维、SRE 需求和问题带着证据来：仓库和权限、构建和流水线、镜像、ArgoCD、Vault 权限和密钥、Apollo，以及云资源、网络、DNS、证书、集群和节点、日志和监控平台、线上故障；Agent 自行处理或分发，做不了时转负责人季润丰、吕强、丁哲炜。
+
+按[平台服务转交流程](../../agent-harness/service-channel-setup/references/service-handoff.md)核对成员并由 AI 在已绑定的 Buzz Channel 提问或提需求。需要平台方动手时，交给已登记的本机 Buzz Agent，结果回原话题。

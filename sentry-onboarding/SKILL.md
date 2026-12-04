@@ -15,7 +15,7 @@ description: Legacy/platform Sentry operations helper for A4x self-hosted Sentry
 
 - `sentry-onboard` Job / Vault JWT / Sentry token / DSN 写入链路排障
 - 历史 Project 或 legacy DSN path 修复
-- 明确要求的跨实例项目迁移/实例合并；按 [项目与实例迁移](../../delivery/cicd-developer/references/sentry/project-migration.md) 执行
+- 明确要求的跨实例项目迁移/实例合并；按 [项目与实例迁移](references/project-migration.md) 执行
 - 品牌 relay DSN host 校验或补救
 - 修复 `sentry-onboard` 工具本身时的 Sentry REST API 调用
 
@@ -107,3 +107,9 @@ AI：
 3. 只输出 token/policy key 名，不回显 Sentry token 或完整 DSN
 4. 修复后用 Job logs 和 ExternalSecret Ready 状态验证
 ```
+
+## 平台服务协作
+
+- 规划入口 `data` / `@data-desk`，专业分流 `logs`。待正式绑定及验收。
+
+按[平台服务转交流程](../../agent-harness/service-channel-setup/references/service-handoff.md)核对成员并由 AI 在已绑定的 Buzz Channel 提问或提需求。需要平台方动手时，交给已登记的本机 Buzz Agent，结果回原话题。

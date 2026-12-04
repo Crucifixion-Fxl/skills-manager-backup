@@ -1,6 +1,6 @@
 ---
 name: engagement-h5-paywall-creation
-description: Create or update Engagement H5 Paywalls from Figma as independent paywallId instances with private UI and reusable business logic. Keep only existing personalized and standard Paywalls on their CMS template path. Includes launch NEVER/LAPSED and binding examples, configuration and public capability boundaries. Do not use for only connecting an existing Paywall to a touchpoint.
+description: Create or update Engagement H5 Paywalls from Figma as independent paywallId instances with private UI and reusable business logic. Keep only existing personalized and standard Paywalls on their CMS template path. Includes launch NEVER/LAPSED and binding examples, configuration and public capability boundaries, and optional pre-merge local device previews for VN/KB/VH on Android and iOS. Do not use for only connecting an existing Paywall to a touchpoint.
 ---
 
 # Engagement H5 Paywall Creation
@@ -17,6 +17,7 @@ description: Create or update Engagement H5 Paywalls from Figma as independent p
 - 只维护已有个性化/标准 CMS Paywall 的组件、文案或商品：使用 `marketing-cms`。
 - 只生成和上传头图：使用 `paywall-hero`。
 - 已有 Paywall 只需接入触点：使用 `engagement-touchpoint-integration`。
+- 任务已明确包含真实渠道调起、付款、支付权益或支付结果入仓验收：另走 [engagement-touchpoint-paywall-e2e](../../quality/engagement-touchpoint-paywall-e2e/SKILL.md)。页面创建/合入不自动触发这些操作。
 
 转交触点流程时附上已部署目标 ID、来源/runtime 与本 Skill 的 [实例接入契约](references/instance-recipes.md#直接-paywall-与-blocks-cta-的接入)。若触点 Skill 的旧参考要求新建 templateKey/CMS Paywall 或将薄业务适配一概视为底层修改，这些模板说明仅适用于已有 CMS 模板维护；新实例以目标仓库 ADR-0003/实例贡献指南及本契约为准，只复用触点流程中的 Admin/实验、归因和接口验收步骤。
 
@@ -27,9 +28,9 @@ description: Create or update Engagement H5 Paywalls from Figma as independent p
 3. **UI 私有，逻辑复用。** 每个实例可以按 Figma 自行实现商品卡片、布局和 CSS，不要求抽公共业务 UI。Page 渲染只读 ViewModel、消费公共语义 actions；薄业务 Controller 组合 `usePaywallController`、`usePaywallActions` 等公共能力，Policy 处理纯选品规则。不复制交易、Bridge、报价、互斥锁、运行时加载或基础埋点；目标 checkout 已具备公共访问生命周期时，也不在 Page/scene 重发 `page_scroll`、`page_exit`。
 4. **上游决定最终 `paywallId`。** 实例不按用户大分群、流失阶段或实验组改选页面。设备档位、历史代际/周期等当前实例内选品由 Controller/Policy 处理。
 5. **保留旧 CMS 链路，两个来源的 ID 不重名。** 新实例的 `paywallId` 不得复用 CMS 已有 Paywall 的业务 ID/key；受保护 ID 清单不是全部 CMS ID。现有两份个性化页面和标准模板不因新增实例而迁移；标准模板继续通过 CMS 管理组件、商品、文案、素材与多语言。
-6. **配置不代替权威事实。** 产品/Offer 引用随实例发布；商品详情、用户事实来自服务端，实际价格、资格和购买结果沿 Native/渠道契约获取。
+6. **配置不代替权威事实。** 产品/Offer 引用随实例发布；商品详情、用户事实来自服务端，实际价格、资格和购买结果沿 Native/渠道契约获取。这是生产实现的数据来源契约；不新增商品且公共链路未变时，合入验证按第 6 节的模拟证据范围，不因此要求在线报价或真实付款验证。
 7. **按授权范围实现。** 普通实例注册和配置属于实例交付；业务 Controller 不等于框架。公共 API/schema/registry/交易/构建/部署仍需对应 Owner review；已有明确授权或结论沿用，不重复申请同一范围。
-8. **证据分层。** 浏览器、Mock Bridge、视觉 candidate 不代替真机、支付、权益或数仓；不自动覆盖已批准视觉 baseline。
+8. **证据分层。** 浏览器、Mock Bridge、视觉 candidate 不冒充真机、支付、权益或数仓结果；这是结论边界，不自动增加页面合入必跑项，各层是否适用按本次改动和任务范围判断。不自动覆盖已批准视觉 baseline。
 9. **多语言是交付条件。** 从目标 checkout/投放范围确定支持语言，未单独限定时覆盖项目全部支持语言。调用 `t/tf` 不等于已翻译：新增/变更 key 必须有对应词条、实际加载并通过完整性检查。支持语言的缺词条/英文回退不能作为验收通过；不支持语言的既有 fallback 行为保留。详见 [references/localization.md](references/localization.md)。
 10. **业务实例不扩测试框架。** E2E 写入现有 suite，复用仓库已有 Playwright config、npm 命令和 CI family；普通实例任务不得新建 `playwright*.config.*`、私有端口或测试 runner。需要新的集中 family/config 时先交框架 Owner 评审，不用业务专属配置绕过现有门禁。
 
@@ -164,25 +165,39 @@ locales.ts         或当前契约允许的语言数据
 
 按 checkout 执行必要检查。新模式运行 lint、相关 unit/component、build、实例契约及业务交互/视觉 suite；旧模式运行对应模板检查。lint 已含 architecture/tracking 时不重复同一检查。
 
-业务 Playwright 用例放入现有 `e2e/`，复用 `playwright.instance.config.ts`、`playwright.ci.config.ts` 或 checkout 已有的集中配置；先用现有 npm 命令执行，并通过 CI list/selection 证明确实会被流水线选中。已有 `@ci-*` family 能表达时沿用；需要新增 family 或修改集中 runner/config 时作为 Owner 变更单独评审，不能为一个 Paywall 新建专属配置。
+不新增商品且复用公共支付链路的页面，按[模拟支付合入验证](references/verification.md#模拟支付合入验证)在现有业务 suite 补齐参数、归因、成功时机、去重、失败与取消断言，并确认被原 CI runner 选中。由开发 Agent 完成测试和报告摘要；不要求用户提供沙盒账号、操作 H5 或实际付款。
+
+业务 Playwright 用例放入现有 `e2e/`，复用 `playwright.instance.config.ts`、`playwright.ci.config.ts` 或 checkout 已有的集中配置；先用现有 npm 命令执行，核对 CI list/selection 的范围与数量，再用原 runner 的实际 JSON 报告确认具体场景入选并通过。已有 `@ci-*` family 能表达时沿用；需要新增 family 或修改集中 runner/config 时作为 Owner 变更单独评审，不能为一个 Paywall 新建专属配置。
 
 运行完整 `npm run lint`，确认 architecture 中的 Playwright 配置 allowlist 以及 checkout 已有的素材等门禁均通过；不单独运行 TypeScript 后就宣称 lint 通过。
 
 检查完整主页面与关键区域、选择/挽留/All Plans/loading/error/购买状态，按[头图与多屏适配验收](references/verification.md#头图与多屏适配验收)覆盖 iOS/Android 的多种屏宽与长短屏，并结合语言与安全区验证。验证商品组/默认项、运行时事实、报价/购买身份、渠道和归因。
 
+- 试用承诺以 Native 首期金额和实际资格为准：页面只支持免费试用时，首期非零价或明确无资格的 `TRIAL` 不展示免费承诺、不可购买；验证合法零价试用、普通付费及切换商品后的状态。
+- 月均价按报价的完整计费周期（单位 × 数量）计算；等价周期价格一致，并核对币种精度、舍入与缺价状态。
+- 首次加载成功须晚于业务报价校验；矛盾报价禁用购买并上报加载错误，重试恢复另行验证，不把首次失败记作成功。
+
 目标 checkout 已启用访问生命周期时，按 [埋点与访问生命周期矩阵](references/verification.md#埋点与访问生命周期)验证现有标准 CMS、个性化 CMS 和新增独立实例三类页面；覆盖主动触摸滚动、未滚动、显式关闭、Native 返回/手势、后台/取消手势、挽留页往返、支付成功、去重及归因。Mock Bridge 只证明调用序列，不代替双端 SDK 和数仓证据。
 
-检查全部要求语言的 key/占位符、语言别名、非支持语言英文回退、ar/he RTL，以及代表语种长文案；CMS 翻译仅覆盖旧 CMS 字段，不能代替代码侧语言资源。
+检查全部要求语言的 key/占位符、语言别名、非支持语言英文回退、ar/he RTL，以及代表语种长文案；精确地区文案优先，宿主别名（如 `iw/in/tw`）沿既有规范化路径命中对应语言，未知语言再回退英语。CMS 翻译仅覆盖旧 CMS 字段，不能代替代码侧语言资源。
 
 执行轻量词条/占位符检查及实际加载、动态计费文案的 unit/component 回归；按 [多语言验收矩阵](references/localization.md)保存非英文整页截图和语言/实例/状态记录。缺词条、意外英文回退、残留占位符、周期混用或文案溢出均失败。多语言检查不要求每个业务 UI 重跑支付 E2E，也不能只检查 CTA 已翻译。
 
 输出 candidate 与差异，不自动批准 baseline。浏览器契约通过不等于“高保真完成”，须有对应 frame 对比证据和差异说明。详见 [references/verification.md](references/verification.md)。
 
+### 6.5. 可选：合入前真机本地验证
+
+需要产品在 App 中体验候选页面时，按 [真机本地预览](references/local-device-preview.md)执行：**本地构建 → 复制到目标 App 私有目录 → Debug/Inspector → H5 Paywall Preview → Open local H5**。支持 VicoNature、KiwiBit、VicoHome 的 Android/iOS；只验证本次目标 App/双端，不因支持三 App 就每次跑六组。
+
+此步骤不依赖 H5 合入 staging、部署或触点/实验配置；宿主测试包须已包含预览入口并具备内部调试资格。沿用当前登录与环境，页面改动只需重新构建和复制。已有浏览器/Figma 验收继续保留；该步骤只做可选的页面、交互和商品展示体验，不默认调起渠道支付界面、不准备支付账号、不确认购买。任务已明确要求渠道调起或真实支付时，按上面的独立 E2E 路由执行，不将其纳入普通页面创建清单。
+
+由 Agent 完成设备识别、文件复制和入口操作，记录制品身份、复制耗时及实际验证结果；需要录屏时从 Debug/Inspector 进入开始，仅录手机屏幕。未执行记 `NOT_RUN`，缺少可用测试包或设备时说明缺口，不将可选项变成页面开发的阻塞条件。
+
 ### 7. 交付
 
 核对 diff 与授权范围。输出/MR 包含：实例 ID/旧模式、Figma/frame 映射、配置商品摘要、Controller/Policy 复用/改动、实际文件、验证结果、截图差异、多语言覆盖/占位符结果及译文审批状态。
 
-新模式交付实例及制品目录证据，旧模式交付 CMS 状态。区分实现、部署、视觉、真机、支付、权益与埋点；生命周期埋点注明 H5 公共能力、宿主 SDK 和数仓三层状态，缺项写 `NOT_RUN`，不推断已上线。列具体 Owner 缺口和已有评审，不为普通新实例注册申请模板审批。
+新模式交付实例及制品目录证据，旧模式交付 CMS 状态。区分实现、部署、视觉、真机、支付、权益与埋点；生命周期埋点注明本次适用的证据层，适用但未执行写 `NOT_RUN`，不推断已上线。未纳入本任务的真实支付及其权益/入仓验收注明另行验收，不列为页面创建待补条件。列具体 Owner 缺口和已有评审，不为普通新实例注册申请模板审批。
 
 多语言交付列目标语言、文案来源/复用、检查结果、实际加载证据、截图矩阵和待确认译文；机器翻译/新增译文不得标为已获产品或专业语言审核。
 

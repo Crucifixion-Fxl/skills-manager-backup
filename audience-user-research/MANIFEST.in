@@ -6,3 +6,5 @@ recursive-include evals *.json
 recursive-include references *.md
 recursive-include scripts *.py
 recursive-include tests/fixtures *.json
+
+recursive-include profiles *.md *.yaml

@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "runtime_source": "authentik-saas-cli/owner-session-v1",
+  "auth_contract": "references/auth-contract.json",
+  "generated_consumer": true,
+  "verification": {
+    "fixture": "private-protocol-and-consumer-tests-passed",
+    "runtime": "passed-scoped-employee-2026-12-03",
+    "scope_note": "仅 prod-us 已验；staging config公开enabled=true，但未做员工完整链路。"
+  },
+  "identity": {
+    "path": "/api/auth/me",
+    "id_path": [
+      "feishuUserId"
+    ],
+    "id_type": "string",
+    "require": {
+      "status": "ENABLED"
+    }
+  },
+  "auth_origins": [
+    "https://micro-app-platform-us.addx.live",
+    "https://micro-app-platform-staging-us.addx.live"
+  ]
+}

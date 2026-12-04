@@ -1,11 +1,13 @@
 ---
 name: argocd-deploy
-description: 为 EKS/TKE/GKE 集群部署完整 CICD 组件栈 (ArgoCD + Casdoor 飞书SSO + External Secrets + Image Updater + Kyverno + Crossplane)。在需要为新集群搭建或更新 CICD 环境时使用。
+description: 仅运维：为 EKS/TKE/GKE 新集群从零搭建或更新集群级 CICD 组件栈（ArgoCD + Casdoor 飞书 SSO + External Secrets + Image Updater + Kyverno + Crossplane），并完成巡检与通知接入。不用于业务服务的日常部署或查看应用状态（分别用 cicd-developer、argocd）。
 ---
 
 # argocd-deploy
 
 为 EKS / TKE / GKE 集群部署完整 CICD 组件栈。
+
+**面向谁：仅运维。** 需要集群 admin 级 kubectl/helm、Vault 管理员、云账号写权限和 `DEV/k8s`、`DEV/argocd-apps` 的 MR 权限。业务服务上线走 [cicd-developer](../cicd-developer/SKILL.md)；查看应用状态、执行 sync / 回滚走 [argocd](../argocd/SKILL.md)；新集群接入巡检后用 [argocd-fleet-scan](../../infrastructure/argocd-fleet-scan/SKILL.md) 验证。集群清单以 [clusters.yaml](../cicd-developer/references/data/clusters.yaml) 为准，新集群上线后要在那里登记。
 
 **适用场景：**
 
@@ -174,10 +176,12 @@ Application CRD、controller minor version 或 SSA/CSA 切换时，必须先读
 
 ## 组件总览
 
+版本是写入时的快照，实际以 `DEV/k8s` 对应 `cicd/base/*` 的 chart 版本和现网为准；除 ArgoCD 外其余行未在 2026-11-20 复核。
+
 | 组件 | Namespace | Helm Chart 版本 | App 版本 | 说明 |
 |------|-----------|----------------|---------|------|
 | External Secrets Operator | external-secrets | v1.3.2 | v0.14.x | 将 Vault 密钥同步到 K8s Secret |
-| ArgoCD | argo-cd | chart 9.4.0 | v3.3.0 | GitOps 持续部署平台 |
+| ArgoCD | argo-cd | chart 10.1.3 | v3.4.5 | GitOps 持续部署平台（2026-11-20 现网 14 个集群均为 v3.4.5） |
 | ArgoCD Image Updater | argo-cd | v0.11.2 | v0.15.1 | 监控 Harbor 镜像更新并触发部署 |
 | Casdoor | casdoor | v1.702.0 | v1.702.0 | OIDC 桥接层，对接飞书 SSO → ArgoCD |
 | Kyverno | kyverno | chart 3.7.1 | v1.17.1 | K8s 策略引擎 |
@@ -238,24 +242,26 @@ argocd-apps/{CLUSTER_DIR}/
 
 ```bash
 # k8s 已配置 bootstrap root 的集群（当前 authoritative 集群配置清单）
-git -C ~/Project/A4x/k8s fetch origin master
-git -C ~/Project/A4x/k8s ls-tree -r --name-only origin/master -- clusters \
+git -C "$K8S_REPO" fetch origin master
+git -C "$K8S_REPO" ls-tree -r --name-only origin/master -- clusters \
   | sed -n 's#^clusters/\([^/]*\)/cicd/argocd/root-application.yaml$#\1#p' | sort
 
 # argocd-apps 已存在的 child Application 目录（可能包含历史/未完成目录）
-git -C ~/Project/A4x/argocd-apps fetch origin main
-git -C ~/Project/A4x/argocd-apps ls-tree -d --name-only origin/main \
-  | grep -E '^(aws|gcp|tencent)-' | sort
+git -C "$ARGOCD_APPS_REPO" fetch origin main
+git -C "$ARGOCD_APPS_REPO" ls-tree -d --name-only origin/main \
+  | grep -E '^(aws|gcp|tencent|linode)-' | sort
 ```
 
-`origin/master` 当前有 17 个 root Application，最新包含 `aws-125710977284-us-francis`。**目录存在不等于 fleet onboarding 完成**：逐项验证
+`K8S_REPO`、`ARGOCD_APPS_REPO` 是本机 `DEV/k8s`、`DEV/argocd-apps` 副本的绝对路径。
+
+数量以上面命令的实时输出为准，不在本文记录。**目录存在不等于 fleet onboarding 完成**：逐项验证
 
 1. `k8s` root 的 `spec.source.path` 精确指向 `argocd-apps/{CLUSTER_DIR}`，live `root-apps` 已 Synced/Healthy。
 2. `argocd-apps/{CLUSTER_DIR}` 有匹配平台的 AppProject 和 authoritative child Applications，核心契约完整。
-3. `argocd-fleet-scanner` 的 live `k8s/overlays/sg-devops/configmap.yaml` 已加入集群，并配齐 readonly account、Vault token、网络白名单和 API smoke test。
+3. 巡检服务 `DEV/argocd-fleet-scanner` 的 `k8s/overlays/sg-devops/configmap.yaml` 已加入集群（接入方式见 [argocd-fleet-scan](../../infrastructure/argocd-fleet-scan/SKILL.md)），并配齐 readonly account、Vault token、网络白名单和 API smoke test。
 4. ArgoCD Notifications 的 webhook ExternalSecret Ready，deployed/degraded/sync-failed 三个 trigger 可用，child Applications 已订阅飞书三通知并完成测试事件验证。
 
-`aws-125710977284-us-francis` 当前已有 `k8s` 与 `argocd-apps` 目录，但尚未进入 fleet scanner 配置，必须视为 **onboarding 未完成**。
+任一项未满足（例如有 `k8s` 与 `argocd-apps` 目录但未进入 fleet scanner 配置）都视为 **onboarding 未完成**。
 
 集群特定变量从 `k8s/clusters/{CLUSTER_DIR}/` 下的现有配置文件查找，包含：
 - Kube Context、Region、AWS Account
@@ -303,9 +309,11 @@ git -C ~/Project/A4x/argocd-apps ls-tree -d --name-only origin/main \
 | CN staging TKE / 100052802231 | N/A | 以本集群配置为准 | `http://vault-active.vault.svc:8200` | `harbor-02231-cn-staging.addx.live`（内网） |
 | CN tech-service TKE / 100052802231 | N/A | vault-cn.addx.live（Ops） | ESO 已核验使用外部地址 | `harbor-02231-cn-tech-service.addx.live`（2026-10-19 已核验内网入口） |
 
+上表未列 CN prod 新账号 cn-prod（100052802231 / `cls-302bzai9`）、US/EU staging 和 Linode 集群：以 `k8s/clusters/<CLUSTER_DIR>/` 实际配置为准，不按相近行推断。
+
 CN 最新环境全部在腾讯云，账号、目录、ArgoCD 入口及证据见 [CN 腾讯云环境事实与核验入口](../../infrastructure/k8s-ops/references/cn-tencent-inventory.md)。AWS CN 已弃用，不能复制旧 AWS CN 目录或按 `arn:aws-cn:` 配置新目标。
 
-CN tech-service 平台入口已于 2026-10-19 核验，目录为 allowed / verified，证据和逐能力限制见 [准入回执](../cicd-developer/references/cn-tech-service-admission-2026-10-19.md)。执行前仍核对当前集群身份、入口及具体应用权限。Builder 入口 `https://vault-cn.builder.addx.live` 的 health 检查通过且目标集群有对应 Ingress，登录/回调、Store、身份及消费权限仍须独立核验；它不替换 Ops `vault-backend` 的 `vault-cn.addx.live`。
+CN tech-service 平台入口已于 2026-10-19 核验，目录为 allowed / verified，证据和逐能力限制见 [准入说明](../cicd-developer/references/cn-tencent-migration.md)。执行前仍核对当前集群身份、入口及具体应用权限。Builder 入口 `https://vault-cn.builder.addx.live` 的 health 检查通过且目标集群有对应 Ingress，登录/回调、Store、身份及消费权限仍须独立核验；它不替换 Ops `vault-backend` 的 `vault-cn.addx.live`。
 
 > **Builder / Ops 域分离：** dev / staging / sandbox 的凭据必须与生产域隔离。US/EU staging 继续按其 Builder Vault 配置核验；CN 新 staging 当前使用本集群 `vault-active.vault.svc:8200`，Store 名为 `vault-backend`，不可套旧 CN EKS 的 `vault-builder-backend` 或旧 VPC peering 规则。Store 名称不证明权限域，核对 server、auth、role/policy 后才能操作。禁止在生产 Vault 为 Builder 集群授予 `secret/data/*` 的全量读。
 
@@ -351,7 +359,7 @@ helm install external-secrets . -n external-secrets --create-namespace \
 
 ```bash
 export VAULT_ADDR=<VAULT_EXTERNAL_ADDR>
-vault login -method=userpass username=qlv
+vault login -method=userpass username=<your-vault-username>
 
 # 仅新目标尚未配置时启用；参数先由 CSS/目标 issuer/现有 auth contract 核验
 vault auth enable -path=<JWT_AUTH_PATH> jwt
@@ -607,7 +615,6 @@ done
 | US Vault | aws-769494896000-us-data | `jwt-prod-data` |
 | EU Vault | aws-010840394398-eu-tech-service | `jwt-eks-tech-service` |
 | EU Vault | aws-740315635167-eu-prod | `jwt-eks-prod` |
-| EU Vault | aws-769494896000-eu-data | `jwt-prod-data` |
 | CN Vault | aws-125710977284-sg-devops | `jwt-eks-sg-devops` |
 | US Vault (external) | gcp-a4xcloud-tech-service-us | `jwt-gke-us-tech-service` |
 | US Vault (external) | gcp-a4xcloud-p-us-us-prod | `jwt-gke-us-prod` |
@@ -615,7 +622,7 @@ done
 | 本集群 Vault | tencent-100052802231-cn-staging | `kubernetes` (K8s Auth)，Store `vault-backend` |
 | CN Ops Vault | tencent-100052802231-cn-tech-service | `jwt-tke-cn-tech-service-2231` (JWT，域名变更不改 mount) |
 
-> CN 行来自对应 `cicd/external-secrets-config/cluster-secret-store.yaml`。US/EU Builder 集群仍使用各自 Builder Vault；不要从环境名推算 auth path，也不能将旧 AWS CN 的 `jwt-eks-*` 自动迁到 TKE。
+> 上表未列 cn-prod（100052802231）、US/EU staging 和 Linode 集群，2026-11-20 未复核；这些集群的 auth path 一律以其 ClusterSecretStore 为准。CN 行来自对应 `cicd/external-secrets-config/cluster-secret-store.yaml`。US/EU Builder 集群仍使用各自 Builder Vault；不要从环境名推算 auth path，也不能将旧 AWS CN 的 `jwt-eks-*` 自动迁到 TKE。
 
 ## 关键注意事项
 
@@ -637,19 +644,19 @@ done
 
 ### TKE 特有
 
-14. **Crossplane**: 使用 `cicd/base/tencent/crossplane` 和腾讯云 provider/post-install；不要套 AWS provider/IAM 前置条件
-15. **Ingress 控制器**: 使用腾讯云 CLB annotation (`kubernetes.io/ingress.class: qcloud`)，不设 `ingressClassName`
-16. **CLB 归属**: 从目标 controller/Ingress values 核对固定 CLB，实际可能用 `kubernetes.io/ingress.qcloud-loadbalance-id` 或 `kubernetes.io/ingress.existLbId`；必须属于目标账号/区域。新账号不能复用旧账号 CLB ID；变更 immutable 注解不等于授权删除/重建 Ingress
-17. **CoreDNS (TKE)**: CLB 返回 IP，CoreDNS 使用 `hosts` 插件而非 `rewrite name`
-18. **存储类**: 按精确目标核验；当前新 staging 配置使用 `cbs`，tech-service 使用 `cbs-topo`，不把任一值作为所有 TKE 的默认
-19. **Vault Auth (TKE)**: 按上表区分；prod / staging 为 Kubernetes Auth，tech-service 为独立 JWT path，不假定所有 TKE 的 Vault 都运行在同集群
-20. **Kyverno / TLS**: 版本、base 和 TLS 配置按当前 Application/values 核对；新 tech-service 在 CLB 终结 TLS，不能强制所有 TKE Ingress 写 `spec.tls` 或复制旧证书 Secret
+11. **Crossplane**: 使用 `cicd/base/tencent/crossplane` 和腾讯云 provider/post-install；不要套 AWS provider/IAM 前置条件
+12. **Ingress 控制器**: 使用腾讯云 CLB annotation (`kubernetes.io/ingress.class: qcloud`)，不设 `ingressClassName`
+13. **CLB 归属**: 从目标 controller/Ingress values 核对固定 CLB，实际可能用 `kubernetes.io/ingress.qcloud-loadbalance-id` 或 `kubernetes.io/ingress.existLbId`；必须属于目标账号/区域。新账号不能复用旧账号 CLB ID；变更 immutable 注解不等于授权删除/重建 Ingress
+14. **CoreDNS (TKE)**: CLB 返回 IP，CoreDNS 使用 `hosts` 插件而非 `rewrite name`
+15. **存储类**: 按精确目标核验；当前新 staging 配置使用 `cbs`，tech-service 使用 `cbs-topo`，不把任一值作为所有 TKE 的默认
+16. **Vault Auth (TKE)**: 按上表区分；prod / staging 为 Kubernetes Auth，tech-service 为独立 JWT path，不假定所有 TKE 的 Vault 都运行在同集群
+17. **Kyverno / TLS**: 版本、base 和 TLS 配置按当前 Application/values 核对；新 tech-service 在 CLB 终结 TLS，不能强制所有 TKE Ingress 写 `spec.tls` 或复制旧证书 Secret
 
 ### GKE 特有
 
-21. **有 ArgoCD**: GKE 集群已有 `clusters/gcp-*/cicd/argocd/` 配置和对应 ArgoCD UI
-22. **Crossplane**: 使用 `cicd/base/gcp/crossplane` 和 GCP 对应 post-install；不要套 AWS provider/IAM 前置条件
-23. **ESO 独立 JWT path**: GKE 使用自己的 OIDC issuer，需要独立 JWT auth path
+18. **有 ArgoCD**: GKE 集群已有 `clusters/gcp-*/cicd/argocd/` 配置和对应 ArgoCD UI
+19. **Crossplane**: 使用 `cicd/base/gcp/crossplane` 和 GCP 对应 post-install；不要套 AWS provider/IAM 前置条件
+20. **ESO 独立 JWT path**: GKE 使用自己的 OIDC issuer，需要独立 JWT auth path
 
 ## 安全规则
 

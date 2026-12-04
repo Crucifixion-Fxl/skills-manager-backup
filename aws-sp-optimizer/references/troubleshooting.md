@@ -35,7 +35,7 @@ The profile is a member account, not the Org master. Switch to a profile that au
 ## CUR issues
 
 ### `cur_table_not_found`
-Either `cur_database`/`cur_table` in `orgs.yaml` are wrong, or CUR isn't configured in this account. Verify via AWS Console → Billing → Cost and Usage Reports.
+Either `cur_database`/`cur_table` in `orgs.yaml` are wrong, or CUR isn't configured in this account. Verify read-only with the payer profile instead of the Console: `aws cur describe-report-definitions --region us-east-1 --profile <payer-profile>` (lists CUR reports and their S3 destination), then `aws glue get-tables --database-name <cur_database> --profile <payer-profile> --region <athena-region>` to confirm the table name.
 
 ### `cur_schema_incomplete`
 The table exists but is missing required columns. Two common causes:

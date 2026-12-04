@@ -1,6 +1,7 @@
 """Logical discovery preflight and exact public response bindings, never SQL policy."""
 
 import math
+import unicodedata
 from datetime import datetime
 
 from .contract_validation import ContractViolation, _is_rfc3339_datetime
@@ -28,7 +29,17 @@ def _validate_sync_reason_counts(resource):
     if any(not _is_nonnegative_int(value) for value in values):
         raise ContractViolation
     skipped_count = resource.get("skipped_count")
-    if not _is_nonnegative_int(skipped_count) or sum(values) != skipped_count:
+    suppression = resource.get("suppression_skipped_count")
+    if suppression is None:
+        suppression = 0
+    elif not _is_nonnegative_int(suppression):
+        raise ContractViolation
+    # This explicit MC-only census is independent of alias skips. The native
+    # destination can additionally disprove a wrongly attributed provider.
+    destination = resource.get("destination")
+    if suppression and isinstance(destination, dict) and destination.get("channel") == "brevo":
+        raise ContractViolation
+    if not _is_nonnegative_int(skipped_count) or sum(values) + suppression != skipped_count:
         raise ContractViolation
 
 
@@ -104,19 +115,20 @@ def check_logical_path(criteria, capability):
     edges = {item["edge_id"]: item for item in capability["edges"]}
     if len(relations) != len(capability["relations"]) or len(edges) != len(capability["edges"]):
         raise ContractViolation
-    pending = [(criteria["where"], "audience_profile")]
+    pending = [(criteria["where"], "audience_profile", False)]
     while pending:
-        node, relation = pending.pop()
+        node, relation, aggregate_filter = pending.pop()
         kind = node["kind"]
         if kind in {"and", "or"}:
-            pending.extend((child, relation) for child in node["children"])
+            pending.extend((child, relation, aggregate_filter) for child in node["children"])
         elif kind == "not":
-            pending.append((node["child"], relation))
+            pending.append((node["child"], relation, aggregate_filter))
         elif kind in {"relationship", "aggregate"}:
             edge = edges.get(node["edge_id"])
             if (
                 edge is None
-                or relation != "audience_profile"
+                or aggregate_filter
+                or (kind == "aggregate" and relation != "audience_profile")
                 or edge["from_relation"] != relation
                 or edge["to_relation"] not in relations
                 or edge["to_relation"] == "audience_profile"
@@ -132,7 +144,7 @@ def check_logical_path(criteria, capability):
                     raise ContractViolation
                 _check_typed_predicate(node, metric)
             if node.get("where") is not None:
-                pending.append((node["where"], edge["to_relation"]))
+                pending.append((node["where"], edge["to_relation"], kind == "aggregate"))
         else:
             if node["relation_id"] != relation or relation not in relations:
                 raise ContractViolation
@@ -184,6 +196,10 @@ def validate_response_binding(operation, response, path, body, query=None):
         for field in ("materialization_run_id", "destination_id", "destination_revision"):
             if resource.get(field) != body[field]:
                 raise ContractViolation
+        if body.get("segment_name") is not None and resource.get("segment_name") != (
+            unicodedata.normalize("NFC", body["segment_name"].strip())
+        ):
+            raise ContractViolation
     if operation in {Op.MATERIALIZE_AUDIENCE_QUERY, Op.GET_AUDIENCE_QUERY_MATERIALIZATION}:
         if resource["status"] == "succeeded" and (
             not resource.get("materialization_run_id")

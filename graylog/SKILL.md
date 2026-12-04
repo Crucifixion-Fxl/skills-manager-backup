@@ -7,6 +7,8 @@ description: 维护AddX Graylog的真实实例、部署源码、身份和权限�
 
 Graylog实际接入由[saas-access.md](references/saas-access.md)持有，机器认证事实见[auth-profile.json](references/auth-profile.json)，源码和全API发现见[source-discovery.json](references/source-discovery.json)。日常认证复用`web-access`；首次或部署/认证变化用`platform-onboarding`更新本owner。优先官方Skill/CLI/API，本Skill只补AddX部署事实与私有差异。
 
+**实例范围**：当前只声明 `graylog-staging-us` 一个实例（见 [saas-access.md](references/saas-access.md)），其他环境没有登记 Graylog。查应用日志走 `troubleshooting`（US/EU 平台及其「CN 日志查询」小节）；Graylog staging-us 实际收录哪些日志未核实，不能当作通用日志入口。
+
 ## Rules
 
 1. 先核对目标环境、部署SHA/版本、subject和最小资源权限；source-verified不等于runtime-verified。未知部署不得沿用其它平台认证或退回占位域名。
@@ -29,3 +31,9 @@ Graylog实际接入由[saas-access.md](references/saas-access.md)持有，机器
 技术阻塞过后重新核验实际界面：登录表单恢复时记录本次 ready，将历史 MIME 问题保留为历史证据，不继续要求用户等待修复。界面可登录不证明所有节点或认证已恢复；按人工接管规则置前、有界检测，再核验服务器认可的当前主体。按用户名查询 profile 不能替代 current-caller 证据。已有 access token 继续按原生 Basic token 契约消费；网页登录产生的 Session 可作为明确标注的回退并与原生 Token 并存，不把它冒充 API access token或为验收自动创建新 Token。
 
 核验所部署版本的 SessionValidationResponse 与实际 handler，不只依赖 Swagger 状态码注释。现有 Basic Session 模式要求服务器返回有效会话及匹配的当前用户名，再读业务；正常 Token 没有浏览器 Session 时的返回语义单独处理。按版本支持情况请求 `X-Graylog-No-Session-Extension: true`，避免默认延长会话；Cookie 设置/删除等认证状态维护与业务写入分开记录，不输出 session_id 或 Set-Cookie。系统概况可能需要独立节点权限，403 不自动否定已核验身份；流列表优先 paginated 的小页，输出 ID/标题/禁用状态，授权总数与顶层或全局统计分开，不读取日志正文、规则或完整配置。
+
+## 平台服务协作
+
+- 规划入口 `data` / `@data-desk`，专业分流 `logs`。待正式绑定及验收。
+
+按[平台服务转交流程](../../agent-harness/service-channel-setup/references/service-handoff.md)核对成员并由 AI 在已绑定的 Buzz Channel 提问或提需求。需要平台方动手时，交给已登记的本机 Buzz Agent，结果回原话题。

@@ -279,7 +279,7 @@ services:
 
 ## 实例：SmartPopup 三链路映射
 
-来自 [customer-care observability.md](../../customer-care/docs/architecture/smart_popup/observability.md)。完整 mermaid 架构图见原文 §"链路总览"。
+来自 [customer-care SmartPopup Observability overview](https://gitlab.addx.ai/services/customer-care/-/blob/master/docs/architecture/smart_popup/observability/overview.md)。完整 mermaid 架构图见原文「三链路架构总图」。
 
 ### 链路 ① 业务指标
 

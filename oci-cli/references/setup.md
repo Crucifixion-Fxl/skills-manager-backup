@@ -124,5 +124,5 @@ oci iam region list --profile oci-a4x-us-prod --output table
 | `ProfileNotFound` | 指定的 profile 不存在 | 检查 `~/.oci/config` 中的 section 名称 |
 | `InvalidKeyFilePath` | key_file 路径错误 | 确认 `~/.oci/oci_api_key.pem` 存在且路径正确 |
 | `NotAuthenticated` / `401` | API key 未上传或 fingerprint 不匹配 | 重新上传公钥到 Console，确认 fingerprint 一致 |
-| `NotAuthorizedOrNotFound` / `404` | 无权访问或资源不存在 | 确认 compartment-id 正确，联系管理员授权 |
+| `NotAuthorizedOrNotFound` / `404` | 无权访问或资源不存在 | 先确认 compartment-id 正确；确实缺权限时先看 cmdb 等只读路径能否代替；确实需要授权时不要自行扩权，按 [ops-escalation](../../../delivery/cicd-developer/references/ops-escalation.md) 提给运维（Ops Todo + 轮转名单），写明 account、principal、action、resource、reason |
 | `ServiceError: 429` | 请求频率过高 | 稍后重试，或减少并发请求 |

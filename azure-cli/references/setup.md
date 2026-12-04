@@ -87,6 +87,6 @@ az group list --output table
 | `command not found: az` | 未安装或不在 PATH | 按上方安装步骤安装 |
 | `Please run 'az login' to setup account` | 未登录或 token 过期 | 执行 `az login` 重新登录 |
 | `The subscription of 'xxx' doesn't exist` | 订阅 ID 错误或无权访问 | `az account list` 查看可用订阅 |
-| `AuthorizationFailed` | 当前用户无权操作该资源 | 联系管理员授权 RBAC 角色 |
+| `AuthorizationFailed` | 当前用户无权操作该资源 | 先看 cmdb 等只读路径能否代替；确实需要授权时不要自行扩权，按 [ops-escalation](../../../delivery/cicd-developer/references/ops-escalation.md) 提给运维（Ops Todo + 轮转名单），写明 account、principal、action、resource、reason |
 | `ResourceGroupNotFound` | 资源组名称错误 | `az group list` 查看可用资源组 |
 | `InteractionRequired` | 需要重新认证（MFA 等） | 执行 `az login` 重新登录 |

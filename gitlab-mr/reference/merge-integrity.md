@@ -49,6 +49,19 @@ fetch 之后又有新的长期分支 push 时会报 "not available locally"（ex
 - 合并内部复核：`target..source` 里的每个双父合并 M 还会被当作一次独立合并（`M^1 <- M^2` 与 `M^2 <- M^1` 两个方向，结果 `M`）再跑 A / C，结论带 `inside <M>` 和 `commit`。预先做好合并再提交的合流分支（有冲突的 release 合流在 GitLab 上只能这样提：从 target 切出再合 source，如 !3614；或按 GitLab "本地解决冲突"从 source 切出再合 target）里，外层合并基本是快进，A / C 看不到问题，丢失只在这个合并内部。first-parent 上的 M 还会对其内部跑 E（只计整份重置 / 删除 / 二进制替换，部分删行见 B），因为预合并分支已包含 target，外层 E 无可查范围；其冲突文件（外层不会再显示为冲突）以 `C WARN` 列出，逐个复核并附进 MR 描述。非 first-parent 合并的冲突已在各自 MR 中审过，只汇总为一条 `C INFO`。反向复核的提示中 "target" 指该方向上的 ours 侧父提交。
 - `UNVERIFIED`：octopus 合并（source 或 target 侧）无法重放，整体 exit 2。
 
+## Git 条目类型与子模块
+
+检查保留 tree 条目的 `(mode, type, OID)`，区分普通文件、可执行文件、符号链接和 gitlink。
+子模块条目是 `160000 commit`，按完整引用身份比较，不读取其 commit 内容，也不要求子模块对象存在于主仓库。
+正常提交更新引用、合并保留自动结果时可以通过；非冲突 gitlink 在合并中被回退、替换或删除时，B 仍判 FAIL。
+E 的原子条目检查只有在 source 仍持有被丢弃的同一身份、合并结果未恢复时才报告；文件 mode/type 变化同样按原子身份检查。
+文本行丢失仍按行内容判断：source 后续 chmod 不会移除其携带的文本，不能因 mode 不同屏蔽 E。
+类型变化属于有意修改时应放在普通提交中；冲突解决仍依原有 code-review 流程核验。
+
+未知 mode/type 或需要读取的普通 blob 缺失仍是 exit 2，不能当作 gitlink、二进制或缺少路径而放行。
+partial clone 出现 `cat-file blob <OID>` 失败时，应先通过 `git ls-tree <tree> -- <path>` 确认类型：
+不能因为子模块对象不在主仓库就跳过检查，也不能把主仓库确实缺少 blob 的读取错误吞掉。
+
 ## 豁免
 
 FAIL 是有意为之（例如刻意回退）时，只能由用户确认后，由父会话用 `scripts/drive_state.py waiver --json '<豁免>'` 写入 Driver state 的 `merge_integrity_waivers`：

@@ -6,7 +6,7 @@ import os
 import subprocess
 import sys
 import tempfile
-from datetime import UTC, datetime
+from datetime import timezone, datetime
 from pathlib import Path
 
 import pytest
@@ -171,7 +171,7 @@ def rewrite_report(evidence: dict, change) -> None:
 
 
 def valid_audit(tmp_path: Path) -> dict:
-    now = datetime.now(UTC).isoformat()
+    now = datetime.now(timezone.utc).isoformat()
     evidence = tmp_path / "production-policy.json"
     evidence.write_text(
         '{"runtimeEnabled": true, "environment": "production"}\n',
@@ -275,7 +275,7 @@ def cleanup_state() -> dict:
 
 
 def valid_cleanup_audit(tmp_path: Path) -> dict:
-    now = datetime.now(UTC).isoformat()
+    now = datetime.now(timezone.utc).isoformat()
     pipeline = tmp_path / "pipeline.json"
     pipeline.write_text(
         json.dumps(
@@ -427,7 +427,7 @@ def branch_promotion_evidence(tmp_path: Path) -> tuple[dict, dict]:
     )
     audit = valid_audit(tmp_path)
     audit["release"]["merge_result_tree_sha"] = "c" * 40
-    now = datetime.now(UTC).isoformat()
+    now = datetime.now(timezone.utc).isoformat()
     body = f"<!-- staging-acceptance:PASS:v1:102:{'a' * 40}:12345 -->\n验收通过： https://gitlab.example.test/pipelines/12345"
     pipeline = tmp_path / "staging-pipeline.json"
     pipeline.write_text(

@@ -248,7 +248,7 @@ issue 标题建议格式：`[<链路>] <gap 简述>`，如：
 
 ## 实例：SmartPopup 审计 gap 表
 
-来自 [customer-care launch-checklist.md §5](../../customer-care/docs/deployment/launch-checklist.md) + issue #15-22 的映射。
+来自 [customer-care launch-checklist.md](https://gitlab.addx.ai/services/customer-care/-/blob/master/docs/deployment/launch-checklist.md) + issue #15-22 的映射。
 
 | # | Gap | 链路 | 分类 | issue |
 |---|-----|------|------|-------|

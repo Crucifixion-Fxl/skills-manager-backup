@@ -82,6 +82,61 @@
     },
     {
       "method": "GET",
+      "name": "personal_list_audience_materializations",
+      "path": "/api/platform/v3/projects/{project_id}/audience-materializations",
+      "path_parameters": [
+        "project_id"
+      ],
+      "query_parameters": [
+        "cursor",
+        "limit"
+      ]
+    },
+    {
+      "method": "POST",
+      "name": "personal_research_configure_holdout",
+      "path": "/api/platform/v3/projects/{project_id}/research/{research_id}/holdout",
+      "path_parameters": [
+        "project_id",
+        "research_id"
+      ],
+      "query_parameters": []
+    },
+    {
+      "method": "GET",
+      "name": "personal_research_designs_detail",
+      "path": "/api/platform/v3/projects/{project_id}/research-designs/{source_project_id}/{source_research_id}",
+      "path_parameters": [
+        "project_id",
+        "source_project_id",
+        "source_research_id"
+      ],
+      "query_parameters": []
+    },
+    {
+      "method": "GET",
+      "name": "personal_research_designs_list",
+      "path": "/api/platform/v3/projects/{project_id}/research-designs",
+      "path_parameters": [
+        "project_id"
+      ],
+      "query_parameters": [
+        "limit",
+        "offset"
+      ]
+    },
+    {
+      "method": "GET",
+      "name": "personal_research_get_holdout",
+      "path": "/api/platform/v3/projects/{project_id}/research/{research_id}/holdout",
+      "path_parameters": [
+        "project_id",
+        "research_id"
+      ],
+      "query_parameters": []
+    },
+    {
+      "method": "GET",
       "name": "personal_research_journey_aggregate",
       "path": "/api/platform/v3/projects/{project_id}/research/{research_id}/journey/aggregate",
       "path_parameters": [
@@ -282,7 +337,9 @@
         "project_id",
         "research_id"
       ],
-      "query_parameters": []
+      "query_parameters": [
+        "include_exclusion_references"
+      ]
     },
     {
       "method": "POST",
@@ -412,6 +469,72 @@
         "parent_id",
         "parent_kind",
         "source_mode"
+      ]
+    },
+    {
+      "method": "GET",
+      "name": "project_mailchimp_engagement_campaigns",
+      "path": "/api/platform/v3/projects/{project_id}/providers/mailchimp/campaigns",
+      "path_parameters": [
+        "project_id"
+      ],
+      "query_parameters": [
+        "count",
+        "destination_id",
+        "offset"
+      ]
+    },
+    {
+      "method": "GET",
+      "name": "project_mailchimp_engagement_capabilities",
+      "path": "/api/platform/v3/projects/{project_id}/providers/mailchimp/engagement-capabilities",
+      "path_parameters": [
+        "project_id"
+      ],
+      "query_parameters": [
+        "destination_id"
+      ]
+    },
+    {
+      "method": "GET",
+      "name": "project_mailchimp_engagement_contact_activity",
+      "path": "/api/platform/v3/projects/{project_id}/providers/mailchimp/campaigns/{campaign_id}/contacts/{subscriber_hash}/activity",
+      "path_parameters": [
+        "campaign_id",
+        "project_id",
+        "subscriber_hash"
+      ],
+      "query_parameters": [
+        "count",
+        "destination_id",
+        "offset"
+      ]
+    },
+    {
+      "method": "GET",
+      "name": "project_mailchimp_engagement_links",
+      "path": "/api/platform/v3/projects/{project_id}/providers/mailchimp/campaigns/{campaign_id}/links",
+      "path_parameters": [
+        "campaign_id",
+        "project_id"
+      ],
+      "query_parameters": [
+        "count",
+        "destination_id",
+        "filter_bots",
+        "offset"
+      ]
+    },
+    {
+      "method": "GET",
+      "name": "project_mailchimp_engagement_report",
+      "path": "/api/platform/v3/projects/{project_id}/providers/mailchimp/campaigns/{campaign_id}/report",
+      "path_parameters": [
+        "campaign_id",
+        "project_id"
+      ],
+      "query_parameters": [
+        "destination_id"
       ]
     },
     {

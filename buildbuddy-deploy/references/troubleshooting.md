@@ -164,7 +164,7 @@ docker run --rm gcr.io/go-containerregistry/crane:debug ls gcr.io/flame-public/b
 1. 确认当前出口 IP：`curl -s ifconfig.me`
 2. UI/Dev 入口用 `office` 安全组 — 需在办公网络访问
 3. CI 入口用 `internal` 安全组 — 需在 VPC 内网访问
-4. 如果不在对应网络 → 联系运维或切换网络
+4. 如果不在对应网络 → 切换到对应网络；网络正确仍不可达时，经 [Ops escalation](../../cicd-developer/references/ops-escalation.md) 提 Ops Todo（附出口 IP、目标入口和安全组）
 
 ---
 

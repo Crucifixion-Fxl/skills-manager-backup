@@ -177,7 +177,9 @@
         "materialization_request_id",
         "materialization_run_id"
       ],
-      "optional_body": []
+      "optional_body": [
+        "segment_name"
+      ]
     },
     {
       "name": "get_audience_query_sync",

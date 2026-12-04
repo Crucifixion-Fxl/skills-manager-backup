@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # /// script
-# requires-python = ">=3.11"
+# requires-python = ">=3.10"
 # dependencies = []
 # ///
 """gitlab-mr Driver state 的共享写入口：加锁、锁内重读、绑定校验、原子替换。

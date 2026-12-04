@@ -62,7 +62,7 @@
 
 ## Specific Challenges & Resolutions
 
-下面每一条都对应 [common-pitfalls.md](../common-pitfalls.md) 里一个抽象出来的坑。这里是具体上下文。
+下面每一条都对应 [common-pitfalls.md](../go/common-pitfalls.md) 里一个抽象出来的坑。这里是具体上下文。
 
 ### Challenge 1:useridMiddleware 用 `FromContext` 导致 jwt_parse_failed 日志静默丢失
 
@@ -117,7 +117,7 @@ RUN set -eux; \
 
 **AI code review 第三轮发现**:`-x`(xtrace)把命令展开后打印 stdout,kaniko 抓进 build log,明文 token 暴露给任何有 CI log 访问权限的人。
 
-**修复**(commit `8f04106`):`set -eux` → `set -eu`,去掉 `-x`。额外加了静态 CI check `dockerfile-credential-check` 防回归(详见 [ci-docker-template.md](../ci-docker-template.md))。
+**修复**(commit `8f04106`):`set -eux` → `set -eu`,去掉 `-x`。额外加了静态 CI check `dockerfile-credential-check` 防回归(详见 [ci-docker-template.md](../go/ci-docker-template.md))。
 
 ### Challenge 4:Dockerfile credential 跨 RUN 层残留到 kaniko cache
 
@@ -181,13 +181,13 @@ commits:`8454414`(test-l2/l3)→ `6e7c6df`(lint-go + kaniko)。
 
 | Challenge | Skill 原则 |
 |---|---|
-| 1. useridMiddleware 静默吞日志 | [common-pitfalls.md #1 Nop 静默吞日志](../common-pitfalls.md) |
-| 2. 重复 caller | [common-pitfalls.md #4 gozero adapter 重复 caller](../common-pitfalls.md) |
-| 3. set -x token 回显 | [common-pitfalls.md #5 / ci-docker-template.md](../common-pitfalls.md) |
-| 4. 跨层 credential 残留 | [common-pitfalls.md #6 / ci-docker-template.md](../common-pitfalls.md) |
+| 1. useridMiddleware 静默吞日志 | [common-pitfalls.md #1 Nop 静默吞日志](../go/common-pitfalls.md) |
+| 2. 重复 caller | [common-pitfalls.md #4 gozero adapter 重复 caller](../go/common-pitfalls.md) |
+| 3. set -x token 回显 | [common-pitfalls.md #5](../go/common-pitfalls.md) / [ci-docker-template.md](../go/ci-docker-template.md) |
+| 4. 跨层 credential 残留 | [common-pitfalls.md #6](../go/common-pitfalls.md) / [ci-docker-template.md](../go/ci-docker-template.md) |
 | 5. Sonar pre-existing 复杂度 | [review-pushback-templates.md #1](../review-pushback-templates.md) |
-| 6. Job Token allowlist | [ci-docker-template.md](../ci-docker-template.md) |
-| 7. Job Token allowlist | [ci-docker-template.md](../ci-docker-template.md) |
+| 6. Job Token allowlist | [ci-docker-template.md](../go/ci-docker-template.md) |
+| 7. Job Token allowlist | [ci-docker-template.md](../go/ci-docker-template.md) |
 
 ## 不适用 naturehood 的情况
 
@@ -196,7 +196,7 @@ commits:`8454414`(test-l2/l3)→ `6e7c6df`(lint-go + kaniko)。
 - **不是 Go / 不是 go-zero** → 完全不同的 framework integration pattern,看 SKILL.md 的 decision tree 选别的 playbook
 - **规模差异大**:小服务(10 个以内 Logic)不用分批迁移,一个 commit 搞定即可;naturehood 分了 10 个子 step(step 3.1 ~ 3.10,按 domain 分)是因为 50 个 Logic 需要控制 diff 大小;超大服务(500+ Logic)需要更复杂的分阶段策略
 - **middleware 栈不同**:naturehood 只有 UserId + Metrics,你的服务如果有 Tenant / Session / Device 等需要额外绑 canonical 字段
-- **CI 不是 GitLab + kaniko**:[ci-docker-template.md](../ci-docker-template.md) 的模板需要重新适配
+- **CI 不是 GitLab + kaniko**:[ci-docker-template.md](../go/ci-docker-template.md) 的模板需要重新适配
 - **不用 Sonar**:推回模板 [review-pushback-templates.md](../review-pushback-templates.md) 的 Sonar 相关几条用不上
 
 当你的项目差异点出现在某个 Challenge 里 naturehood 没遇到的情况,别硬套 —— 去 SKILL.md 找抽象原则,case study 仅仅是一个参考。

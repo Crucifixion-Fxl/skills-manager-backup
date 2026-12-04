@@ -1,5 +1,7 @@
 # 申请云端开发机并配置自己的 Codex 与 Buzz agent
 
+> 不想用开发机,要把 agent 放在 AX 沙箱里跑:身份还是按本文在自己电脑上铸,部署步骤见 [ax-sandbox](../../../infrastructure/ax-sandbox/SKILL.md) 第 7 节。
+
 给公司同事用：在 Buzz 里向运维型 agent 申请一台云端开发机，登录后在自己的 Linux 账号里登录 Codex、配置自己的 Buzz agent。
 
 **状态：reference candidate。**开发机一侧的配置（账号准入、sshd、每用户独立的 rootless Docker、`codex login --device-auth` 能给出验证码）已在真实开发机上用本地测试账号核对过；**没有用真实 LDAP 密码登录过**，也**没有端到端跑过** Buzz 一侧（申请频道里的对话、agent 注册、`buzz-acp` 真实接单）。标了「待验证」的地方不要当成已确认的事实。
@@ -92,37 +94,19 @@ key 不要写进命令行参数、脚本或聊天（命令行参数同机其他�
 
 下面的步骤**待验证**：开发机上的 `buzz`、`buzz-acp`、`codex-acp` 都已装好，但整条链路（含 `run-agent.py` 启动校验之后的真实接单）没有用真账号跑过。遇到不一致，按「反馈」一节处理，不要自己绕过安全校验。
 
-### 4.1 在自己的电脑上铸 agent 身份（不要在开发机上做）
+### 4.1 配置端固定身份与公司账号
 
-- 铸身份和发布 agent 的策略事件要用你本人（owner）的 Buzz 私钥。**这把私钥只放在你自己的电脑上**，不要拷到开发机：agent 和你在开发机上是同一个账号，放在那里等于 agent 能读到它。
-- 具体命令见 [scripts/README.md](scripts/README.md)「典型流程」：`mint-agent.py <agent 名>` 铸身份（输出含 agent 私钥，必须先 `umask 077` 再重定向到文件），`publish_event.mjs` 发布 kind:30177。agent 名自己起。**两个脚本的名字规则不一样**：`mint-agent.py` 接受 `[A-Za-z0-9][A-Za-z0-9._-]{0,62}`（含点号，最长 63 字符），而启动器 `run-agent.py` 只接受 `[A-Za-z0-9][A-Za-z0-9_-]*`（不含点号，无长度限制）。取名请用两者的交集：字母或数字开头，只含字母、数字、`_`、`-`，最长 63 字符。含点号的名字能铸出身份，但之后启动器会拒绝。
-- 发布 30177 时 `respond_to` 按你的需求填，个人使用建议 `owner-only`，`parallelism` 与下面 env 的 `BUZZ_ACP_AGENTS` 一致。
-- `mint-agent.py` 从你电脑上的 `~/.config/buzz/env` 读 `BUZZ_PRIVATE_KEY`。**这个文件怎么得到（例如从 Buzz 客户端导出）本文没有验证，也没有写步骤**，不确定就先问频道管理员，不要把私钥贴到聊天里或传到开发机。
-- 用完立即删除你电脑上专门为此放私钥的临时文件；铸身份输出的 JSON 用完 `shred -u`（macOS 没有 `shred` 时用 `rm -P`）。
-- 你的 agent 要进哪个 Buzz 频道、由谁加成员，按那个频道的管理员的规则来（私有频道需要频道 owner/admin `add-member --role bot`）。
+普通 LDAP 开发机的完整接单仍按本页历史范围标为待验；2026-12-01 AX 已完成独立实测，不能互相替代。
 
-### 4.2 把 agent 的 env 传到开发机
+所有新建 Agent 先按 [saas-identity](saas-identity.md) 执行 `saas_setup.py prepare`，固定密钥及必需标记。新版 Desktop 通过官方外部身份授权取得该 Agent 背书，不要求 owner 私钥文件；已存在的旧版身份维护才使用原30177工具；新 worker 不再走 mint-agent.py 随机铸新key的旧入口，不把 owner 私钥传到开发机。
 
-只传 agent 自己的 env 和启动器，不传 owner 私钥。先在开发机上建目录（目录和它的上级不能被组或其他人写）：
+AI 在配置端复用员工本人 CLI → 原平台 OIDC Session，自动 create（默认）或明确 link，领取原凭据并核验机器身份。员工当前在代登录时，须显式恢复本人或选择本人 profile 再操作。关联已有账号的非创建者先获创建者领取授权；缺条件保存检查点，不先启动。
 
-```bash
-install -d -m 700 ~/.config/buzz/agents
-```
+### 4.2 交付到开发机
 
-再在你的电脑上传（`run-agent.py` 来自 skill 的 `references/scripts/`）：
+按 [saas-identity 第4节](saas-identity.md#4-交付到实际运行机器) 用 `export` 生成三文件私有包，经已授权 SSH/SCP 通道发送，目标目录 0700、文件 0600。不发送员工 Session、员工 profile、owner 私钥或整个配置目录。开发机安装正式 CLI 和同版 Skill，执行 `receive`，将 env 安装到实际系统账号 home 下的 `.config/buzz/agents/<名称>.env`（不接受覆盖 `HOME` 的替代路径），登记目标 profile，核验 UID/版本后才发布 binding 和 env；中断用 `recover` 复用原 ID。
 
-```bash
-scp <本机上的 agent env 文件> <登录名>@<IP>:~/.config/buzz/agents/<agent 名>.env
-scp <skill 目录>/references/scripts/buzz_claude_runtime.py <登录名>@<IP>:~/.config/buzz/agents/buzz_claude_runtime.py
-```
-
-先回到开发机：`chmod 600 ~/.config/buzz/agents/<agent 名>.env && chmod 400 ~/.config/buzz/agents/buzz_claude_runtime.py`，确认 helper 已为0400后，再在你的电脑上传 launcher：
-
-```bash
-scp <skill 目录>/references/scripts/run-agent.py <登录名>@<IP>:~/.config/buzz/agents/run-agent.py
-```
-
-再回到开发机：`chmod 500 ~/.config/buzz/agents/run-agent.py`，用 `stat -c '%a %U' <文件>` 确认权限和属主。env 必须是0600、属主是你；helper0400必须先于launcher复制/启用。
+同源 canonical helper 装为 `~/.config/buzz/agents/buzz_claude_runtime.py`（0400），再安装 `run-agent.py`（0500）；env 为0600。用 `stat -c '%a %U' <文件>` 核对权限和属主。运行端不保留员工领取能力；模型登录仍按第3节单独准备。公司绑定 ready 后继续补齐下面的模型/工作目录/频道配置，全部满足后才启用持久服务。
 
 启动器 `run-agent.py` **强制要求**下表「必填」列为「是」的 9 个键（对照 `run-agent.py` 里的 `REQUIRED`），缺一个就拒绝启动，报错只有 `launch contract failed`，不带细节。其余键启动器不强制，但 agent 要正常工作需要配置：
 
@@ -162,7 +146,7 @@ systemctl --user enable --now buzz-local-<agent 名>.service
 journalctl --user -u buzz-local-<agent 名> -n 50 --no-pager   # 看启动日志；不要贴出整份 env
 ```
 
-验证：到你的 agent 所在频道里 @ 它，看它是否在原 Thread 回复。排障见 [troubleshooting.md](troubleshooting.md)。
+恢复先执行 `saas_setup.py recover` 并核验原账号/目标 profile 未变，再启动 canonical 服务；不要重新开户或登记重复 profile。验证由 AI 在获准频道发真实 mention，只描述业务目的，检查 SaaS 原用户/获批资源和原 Thread 回复，不把 presence online 当完成。排障见 [troubleshooting.md](troubleshooting.md)。
 
 ## 5. 约定与限制
 

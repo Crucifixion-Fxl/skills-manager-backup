@@ -1,5 +1,7 @@
 # jenkins：认证与官方能力路由
 
+统一 CLI 可选路径及实例条件见 [cli-sso.md](cli-sso.md)，原认证入口保留，验证状态单列。
+
 平台 owner：`jenkins`。业务与门禁正本：[SKILL.md](../SKILL.md)；[认证 profile](auth-profile.json)；[认证发现事实](auth-discovery.json)。provider 保留 `delegated`，这表示委派现有契约，不表示统一 runtime provider 已接入。
 
 ## 目标与已有凭据

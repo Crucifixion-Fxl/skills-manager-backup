@@ -40,6 +40,7 @@ description: 通用 Apache Flink 流处理作业开发方法论——覆盖 Data
 | State / Time / Checkpoint / Savepoint | 全部 | [references/state-time-checkpoint.md](references/state-time-checkpoint.md) |
 | 测试方法论（L1/L2/L3） | 全部 | [references/testing.md](references/testing.md) |
 | 部署 / 集群 / Vault / 可观测性 | 全部 | [references/deployment.md](references/deployment.md) |
+| 同步已有 Session 集群配置（`DATA/flink-addx` overlay） | — | [references/update-flink-session-config.md](references/update-flink-session-config.md) |
 | 真实参考项目（含 GitLab 链接） | 全部 | [references/reference-projects.md](references/reference-projects.md) |
 
 ## 7 步通用工作流（所有范式共享）

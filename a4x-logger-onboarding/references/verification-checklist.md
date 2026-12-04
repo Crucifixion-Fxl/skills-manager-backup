@@ -197,7 +197,7 @@ jq filter 用: <agent 最终确定的 filter 表达式>
 
 - [ ] CI 上 `lint-go` / `test-*` job 全绿(不再 `authentication required`)
 - [ ] `docker build` 本地跑过 / kaniko CI build 成功
-- [ ] `dockerfile-credential-check` job 绿(见 [ci-docker-template.md](ci-docker-template.md))
+- [ ] `dockerfile-credential-check` job 绿(见对应语言的 ci-docker-template.md:[Go](go/ci-docker-template.md) / [Java](java/ci-docker-template.md) / [Python](python/ci-docker-template.md))
 - [ ] 最终镜像不含 `~/.gitconfig`:
   ```bash
   docker run --rm <image-tag> cat /root/.gitconfig 2>/dev/null
@@ -269,7 +269,7 @@ diff /tmp/baseline-test.log /tmp/final-test.log
 
 ## PII 扫描(独立于 9 步)
 
-见 [pii-scanner.md](pii-scanner.md)。全部迁移完成 + 合并前 E2E 做完之后跑,独立一个 commit。
+见对应语言的 pii-scanner.md:[Go](go/pii-scanner.md) / [Java](java/pii-scanner.md) / [Python](python/pii-scanner.md)。全部迁移完成 + 合并前 E2E 做完之后跑,独立一个 commit。
 
 - [ ] 扫描命令跑完,产出 hit list
 - [ ] 每条 hit 分类:struct field / 裸标量 / 不确定
@@ -283,7 +283,7 @@ diff /tmp/baseline-test.log /tmp/final-test.log
 
 - [ ] Step 0 baseline + 每步后的 baseline 对比数据记录在 MR 描述(e.g. "baseline 37 fails, final 37 fails, smoke diff clean")
 - [ ] 所有 commit 消息符合 conventional commits 格式
-- [ ] MR 描述按 [execution.md §8 MR 描述模板](execution.md) 填
+- [ ] MR 描述按对应语言 execution.md 的 §8 MR 描述模板填([Go](go/execution.md) / [Java](java/execution.md) / [Python](python/execution.md))
 - [ ] 迁移设计文档已加 link 到架构 overview
 - [ ] 准备好 [review-pushback-templates.md](review-pushback-templates.md) 里的常见回复模板
 

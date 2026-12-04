@@ -73,7 +73,7 @@ syncPolicy:
 **现象：** Pod 启动后立即退出，日志显示配置项缺失
 
 **排查：**
-1. `kubectl logs <pod-name> -n <namespace>` 查看启动日志
+1. ArgoCD 资源树 → Pod → **Logs** 查看启动日志（`staging-*` 内可选 `kubectl logs <pod-name> -n <namespace>`；其他 namespace 的 kubectl 仅运维）
 2. 对照开源项目文档确认必要的环境变量/配置文件
 3. 检查 ConfigMap 和 ExternalSecret 是否包含所有必要配置
 
@@ -122,7 +122,7 @@ spec:
 
 **原因：** Vault 中尚未创建对应路径
 
-**修复：** 联系运维或应用 owner 创建 Vault 路径并写入值。Builder 域新应用使用 `secret/{env}/app/<app>/<key>`；历史 Ops 路径保持现状，不要为了排障强行迁移。
+**修复：** 应用 owner 按 [vault-kv-manager](../../../security/vault-kv-manager/SKILL.md) 自助创建路径并写入值（app 须已在 `DEV/gitlab-vault-sync` 注册）；平台路径或无权限时经 [Ops escalation](../../cicd-developer/references/ops-escalation.md) 提 Ops Todo。Builder 域新应用使用 `secret/{env}/app/<app>/<key>`；历史 Ops 路径保持现状，不要为了排障强行迁移。
 
 ## PVC 问题
 
@@ -136,8 +136,9 @@ spec:
 
 **现象：** 缩容后旧 PVC 不会自动删除
 
-**说明：** 这是 K8s 设计行为，防止数据丢失。如确认不需要，手动删除：
+**说明：** 这是 K8s 设计行为，防止数据丢失。删除不可逆：确认数据不再需要并得到用户明确确认后，经 [Ops escalation](../../cicd-developer/references/ops-escalation.md) 由运维执行：
 ```bash
+# 运维执行（不可逆，需确认）
 kubectl delete pvc data-my-app-1 -n <namespace>
 ```
 

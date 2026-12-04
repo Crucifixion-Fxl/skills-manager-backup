@@ -209,3 +209,9 @@ if "captcha" in page_content.lower():
 ## API Reference
 
 For full `/auth/challenge` and `/auth/status` endpoint schemas, read `references/auth_challenge_api.md`.
+
+## 平台服务协作
+
+- 规划入口 `internal-apps` / `@internal-apps-desk`，专业分流 `model`。待正式绑定及验收。
+
+按[平台服务转交流程](../service-channel-setup/references/service-handoff.md)核对成员并由 AI 在已绑定的 Buzz Channel 提问或提需求。需要平台方动手时，交给已登记的本机 Buzz Agent，结果回原话题。

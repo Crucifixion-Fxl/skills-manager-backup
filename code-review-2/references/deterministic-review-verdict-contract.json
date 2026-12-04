@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "capability": "deterministic-review-verdict/v1",
+  "flag": "CODE_REVIEW_DETERMINISTIC_VERDICT_ENABLED",
+  "requires_bounded_execution": "CODE_REVIEW_BOUNDED_EXECUTION=true",
+  "requires_ci_assessment_flag": "CODE_REVIEW_CI_ASSESSMENT_ENABLED=true",
+  "requires_ci_assessment_capability": "ci-review-assessment/v1",
+  "validation_option": "deterministicVerdictEnabled",
+  "cli_options": ["--ci-assessment", "--deterministic-verdict"],
+  "partial_conditional": {
+    "available_at_any_review_stage": true,
+    "conclusion": "有条件通过",
+    "score": "N/A",
+    "should_pass": true,
+    "required_review_complete": false,
+    "reviewed_scope": "non-empty list of actually reviewed areas",
+    "incomplete_reasons": "non-empty list preserving actual coverage limitations",
+    "remaining_checks": "non-empty list disclosing uncovered scope; every item has blocking=false",
+    "red_lines": "empty; confirmed findings cannot pass"
+  },
+  "blocking_fields": {
+    "required_when_blocking": [
+      "changed_path",
+      "unresolved_question",
+      "required_by",
+      "fixed_evidence",
+      "clearance_condition",
+      "stage"
+    ],
+    "stage_values": ["source_semantics", "current_security", "l3_release", "product_baseline"],
+    "semantics": "Fixed facts must tie a changed path and behavior to direct current-MR risk, cite the requirement, and identify the fixed evidence and result that clears the gap. The schema validates presence, not factual truth.",
+    "blocking_check_cannot_pass": true
+  },
+  "non_blocking_limitations": [
+    "ordinary inaccessible dependency or source",
+    "incomplete repository search",
+    "missing upstream review or test receipt",
+    "broad unknown product baseline"
+  ],
+  "red_lines": "confirmed findings only",
+  "foundational_errors": "Unreadable diff or required input, review not started, invalid or missing root result, runtime failure, rendering failure, and publication failure remain independent errors and cannot be converted to a pass."
+}

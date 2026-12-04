@@ -372,3 +372,9 @@ AI: 准备执行: cancel_publish_firmwares
 ### 登录方式与失败核验
 
 仅账号密码表单不能证明 LDAP。核对选定部署对应的 `user.py`/实际登录处理器；候选源码的 LDAP bind 不能替代部署版本和真实登录成功证据。用户报告正确账号认证失败后停止盲试，不请求密码到聊天，不自动重置密码、创建账号或修改权限。记录认证失败与部署/目录/权限待核验，和普通尚未操作的 WAITING_USER_LOGIN 区分。
+
+## 平台服务协作
+
+- Buzz **devops** · `@运维需求处理`。先用相关 skill 自查、自助，做不了的运维、SRE 需求和问题带着证据来：仓库和权限、构建和流水线、镜像、ArgoCD、Vault 权限和密钥、Apollo，以及云资源、网络、DNS、证书、集群和节点、日志和监控平台、线上故障；Agent 自行处理或分发，做不了时转负责人季润丰、吕强、丁哲炜。
+
+按[平台服务转交流程](../../agent-harness/service-channel-setup/references/service-handoff.md)核对成员并由 AI 在已绑定的 Buzz Channel 提问或提需求。需要平台方动手时，交给已登记的本机 Buzz Agent，结果回原话题。

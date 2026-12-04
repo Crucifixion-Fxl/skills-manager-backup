@@ -74,6 +74,51 @@ class ProjectHumanLinkTests(unittest.TestCase):
             with self.assertRaises(ContractViolation):
                 validate_operation_response(Op.GET_AUDIENCE_QUERY_SYNC, invalid)
 
+    def test_public_sync_observation_preserves_each_operations_closed_fields(self):
+        resource = {
+            "sync_request_id": "asrq_" + "a" * 26,
+            "project_id": "kiwibit",
+            "audience_id": None,
+            "audience_name": "US Spanish new users",
+            "materialization_request_id": None,
+            "materialization_run_id": "fixture-run",
+            "status": "succeeded",
+            "expected_member_count": 5,
+            "materialized_member_count": 5,
+            "added_count": 4,
+            "removed_count": 2,
+            "missing_alias_count": 1,
+            "malformed_alias_count": 0,
+            "unapproved_domain_count": 0,
+            "duplicate_alias_count": 0,
+            "skipped_count": 1,
+            "requested_at": "2026-10-12T00:00:00Z",
+            "updated_at": None,
+            "completed_at": "2026-10-12T00:01:00Z",
+            "safe_error_code": None,
+        }
+        detail = {"project_id": "kiwibit", "binding_revision": "pbr_" + "a" * 64,
+                  "resource": resource}
+        query = fixtures.ProjectQueryTests.successful_sync_response(
+            audience_detail_url=LINK, provider_resource_url=None)
+        for operation, valid in ((Op.GET_PROJECT_SYNC, detail),
+                                 (Op.GET_AUDIENCE_QUERY_SYNC, query)):
+            self.assertEqual(validate_operation_response(operation, valid), valid)
+            for field, value in (
+                ("destination", {"channel": "mailchimp", "display_name": "Configured label",
+                                 "target": {"type": "segment", "display_name": "Internal name"}}),
+                ("archived_count", 2),
+                ("restored_count", 1),
+            ):
+                with self.subTest(operation=operation, field=field):
+                    invalid = copy.deepcopy(valid)
+                    invalid["resource"][field] = value
+                    if operation == Op.GET_AUDIENCE_QUERY_SYNC and field != "destination":
+                        self.assertEqual(validate_operation_response(operation, invalid), invalid)
+                    else:
+                        with self.assertRaises(ContractViolation):
+                            validate_operation_response(operation, invalid)
+
     def test_plan_response_accepts_optional_link_without_requiring_it(self):
         resource = {"plan_id": PLAN, "name": "Fixture", "plan_hash": "a" * 64,
                     "partition_dt": "2026-09-09", "criteria_hash": "b" * 64,

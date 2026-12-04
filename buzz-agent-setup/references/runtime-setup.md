@@ -117,7 +117,9 @@ GITLAB_HOST=gitlab.addx.ai glab api "projects/<id>/access_tokens"
 
 写请求之后一律再 GET 回读；空输出不能当成功。
 
-## 3. Agent 可被 @ 的三个条件
+## 3. Agent 的频道识别和运行策略
+
+下面三项用于既有托管/旧版Desktop路径。新版Desktop的外部身份与独立worker走 [SaaS身份接入中的外部身份路径](saas-identity.md#2-新版-desktop-的外部-agent-身份)，按已验证版本回读频道识别与真实回帖，不为满足旧入口而导出owner私钥。
 
 | 条件 | 配置 | 缺失后果 |
 |---|---|---|
@@ -125,7 +127,7 @@ GITLAB_HOST=gitlab.addx.ai glab api "projects/<id>/access_tokens"
 | kind:0 profile 带 NIP-OA owner 背书 | Agent 启动 env 含自己的 `BUZZ_AUTH_TAG` | owner 身份不可验证 |
 | owner 签发 kind:30177 策略 | `d` tag 是 Agent pubkey；content 含 name／parallelism／respond_to | Desktop 隐藏，无法 @ |
 
-CLI 创建的 Agent 不会自动发 30177。用 [references/scripts](scripts/README.md) 的 `mint-agent.py` 与 `publish_event.mjs` 铸身份、签名并经 NIP-42 发布。
+本节仅维护已存在的旧版身份及策略。所有受支持的新 worker 都走 [prepare → 官方外部身份授权 → 公司绑定](saas-identity.md)，不再调用会重新随机生成私钥的 mint-agent.py。旧策略更新仍可用 [references/scripts](scripts/README.md) 的签名与 publish_event.mjs，经 NIP-42 发布；不重新铸已有身份。
 
 ### 谁能把 agent 拉进频道：`channel_add_policy`
 
@@ -213,6 +215,8 @@ Harness 必须用官方 `@agentclientprotocol/claude-agent-acp`；Codex 用 `@ag
 
 ## 5. 凭据清白启动
 
+所有新建 Agent 先执行 `saas_setup.py prepare`，在生成密钥前固定必需标记；然后完成 [公司身份绑定](saas-identity.md)：平台账号及Authentik Service Account、私有凭据、固定机器profile和绑定核验齐备后再启动。暂不访问SaaS不构成跳过条件；失败按检查点恢复。
+
 私钥、`BUZZ_AUTH_TAG`、GitLab／SaaS token 不进 Git、消息、日志或 argv。所有持久 agent 只使用 [canonical `run-agent.py`](scripts/run-agent.py)：由固定 `/usr/bin/python3` 直接执行，不经过 shell，也不读取父进程的 `HOME`、`PATH`、`BASH_ENV` 或其它环境。launcher 从 OS 账号数据库取得 home/uid，用 `O_NOFOLLOW` 打开 owner 0600 env，在同一 fd 上验证类型、owner、mode、大小和读前后稳定性；env 值按 literal shell word 解析，绝不执行 `source` 或展开 `$VAR`，然后从空字典构造 buzz-acp 环境。
 
 ```bash
@@ -298,6 +302,7 @@ systemctl --user restart buzz-local-<name>.service   # 改 env／prompt 后重�
 - 无人登录的主机也要让用户单元开机即起，需要开了 linger：`loginctl enable-linger <user>`（本机已开）。
 - 日志固定追加到 `~/.config/buzz/agents/<name>.log`，排查命令见 [troubleshooting.md](troubleshooting.md)。
 - 退役时对应停止、`disable` 并删除该单元，见「9. 退役 Agent」。
+- macOS（仅 Apple silicon）：launcher 在 Linux 上只接受 ELF，在 macOS 上只接受单架构 arm64 Mach-O 的 `buzz-acp`。用 `launchd` 托管同一个 `run-agent.py`，模板、主机前提和已知缺口见 [launchd/agent-launchdaemon.md](launchd/agent-launchdaemon.md)。
 
 ### Executor 的强制隔离
 
@@ -441,10 +446,12 @@ receipt 里的 `git_commit_sha` 要等于你要的 `origin/main` 提交。
 
 Workflow 负责主动唤醒，不做权限决策：
 
-**新建业务 Channel 的每日默认项**：[频道讨论 → 已有 Issue](channel-issue-workflow.md)。每天北京时间22:00启动，汇总前24小时全部实质讨论（含AI原创进展），完成后追加到可信Canvas仓库内对应已有Issue。加载`channel-issue-progress`，生成disabled schedule，按现有身份与权限、固定项目与窗口、唯一目标、写前查重和写后回读确认接入后启用；未匹配/多义保留待处理。默认准备不等于现网启用，既有频道补装另行确认。
+**新建业务 Channel 的每日默认项**：[频道讨论 → Issue](channel-issue-workflow.md)。每天北京时间22:00启动，汇总前24小时全部实质讨论（含AI原创进展），完成后按授权创建或更新可信Canvas仓库内的Issue。加载`channel-issue-progress`，生成disabled schedule，按现有身份与权限、固定项目与窗口、唯一目标、写前查重和写后回读确认接入后启用；未匹配/多义保留待处理。默认准备不等于现网启用，既有频道补装另行确认。
 
-**新建业务 Channel 的默认配置项**：[妙记 → 已有 Issue](minutes-issue-workflow.md)。由人会后在已绑定群发妙记直链或含妙记链接的 Issue，原生 `message_posted` 候选筛选唤醒本频道已注册 `-desk`/指定 agent，加载 `meeting-issue-notes`。先生成 disabled 模板并验收身份、可信 Canvas repo 交集、读取权限、写前查重与写后回读；前提不足记 pending，不宣称启用。不邀请 bot 参会、不订阅日程，后续状态触发开发独立配置。
+**新建业务 Channel 的默认配置项**：[妙记 → Issue](minutes-issue-workflow.md)。由人会后在已绑定群发妙记直链，原生 `message_posted` 按批准的妙记 URL 前缀筛选唤醒本频道已注册 `-desk`/指定 agent，加载 `meeting-issue-notes`。先生成 disabled 模板并验收身份、可信 Canvas repo 交集、读取权限、写前查重与写后回读；前提不足记 pending，不宣称启用。不邀请 bot 参会、不订阅日程，后续状态触发开发独立配置。
 
+
+两项 Workflow 默认 `issue_mode=update-existing`；用户明确授权建单时由调用者在受保护配置记录项目/来源/动作范围并选择 `create-or-update`，既有授权不逐项重复确认。项目凭据选择、创建前查重、assignee 核实、写后读回与重复重放由各方法 Skill 维护。妙记 filter 不匹配 sender，不匹配普通 GitLab Issue URL；显式 @ 可传容器 Issue。执行后回读精确来源并拒绝 bot/Workflow/同步回流及原 sender 未知项；`reply_in_thread: true` 的真实效果须回读。wake 保留 Skill 与必要上下文，结果只在原 Thread 简短报告，审计细节留私有回执或 Issue 证据。
 
 普通 Issue 评论查重为 best-effort，不承诺并发原子幂等；持久账本、独立 writer 和锁不是默认启用前提。发现重复读回核对、报告并更正自有评论；资料无权或目标多义只暂停相关项，未知写结果先读回核对。
 
@@ -483,7 +490,7 @@ Workflow 负责主动唤醒，不做权限决策：
 | 配置 | 正向 | 必须的负向 |
 |---|---|---|
 | 身份 | nsec 派生 pubkey 等于声明值 | 篡改 NIP-OA 签名一位后验签失败 |
-| @ 可达 | role=bot、profile、30177 均存在 | 30177 `respond_to` 与 env 不同即失败 |
+| @ 可达 | 新版外部身份：官方背书、bot 成员、实际原 Thread 回帖；旧版另验 profile/30177 | 按实际客户端/worker 版本核对，不把旧版 30177 当所有入口共同前提 |
 | env | 普通 Agent 拿到自身变量；executor broker 拿到写 token | 普通 Agent／executor LLM 的 `/proc/<pid>/environ` 不含平台写 token；跨 UID 读取 broker env／secret 被内核拒绝；只打印变量名 |
 | prompt | 路径存在 | 进程启动时间不得早于 prompt mtime |
 | token | 允许操作成功 | 明确禁止的写操作被平台权限拒绝 |
@@ -495,7 +502,7 @@ Workflow 负责主动唤醒，不做权限决策：
 
 Prompt 引用的 Skill 既要存在于 SSOT，也要存在于 Agent 实际加载的发布产物；发布路径从插件注册表现读，不能写死旧快照。
 
-FCHAC setup 的真实 E2E 只接 GitLab 与 Buzz。其他 SaaS 使用 mock contract 验证 allow／deny 与 token 选择，不重复验证各 SaaS Skill 已证明的 API 能力，也不接生产凭据。
+本节既有FCHAC同步E2E覆盖GitLab与Buzz。新增Agent创建闭环还必须验收真实Agent平台建号/关联、领取、私有落盘、机器profile和启动核验，隔离mock不能替代该结果。其他业务SaaS按对应owner的授权与验收范围执行，不因身份创建自动授予业务权限。
 
 离线测试与身份自检：
 
@@ -528,3 +535,7 @@ python3 skills/agent-harness/buzz-agent-setup/scripts/run_offline_tests.py
 7. **清掉别处对它的引用**：Channel Canvas 的 Agent 表、频道描述、其它 agent prompt 里写的转交对象、同步路由配置（`route.json` 里的 role→mention）。漏了这一步，别人会继续 @ 一个已经不存在的 agent，或让 route gate 把消息路由给它。
 
 只清理自己创建的对象；别人的 agent、共享 release 目录与仍在使用的配置不动。降权（不是退役）不走本节，见 [agent-credentials.md](agent-credentials.md)「bot 的 access level 改不了」。
+
+## 公司SaaS机器身份
+
+每个新建 Agent 都从 `saas_setup.py prepare` 开始；随后按 [SaaS身份接入](saas-identity.md) 默认建号或明确关联、领取和登记。远程目标统一用 export → receive，恢复用 recover；员工 Cookie/Session 留在配置端，目标登记自己的 profile ID。安装当前canonical run-agent.py即带守卫，不加per-Agent wrapper，原路径和0500权限不变。setup补固定profile、专属目录及持久.saas-required标记；失败不启动。launcher保留未迁移旧Agent的兼容分支，这不允许新建Agent省略setup。

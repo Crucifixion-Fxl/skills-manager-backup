@@ -307,5 +307,30 @@
       "unassigned_task": true
     },
     "output": "Stop dispatching or reading new pages, preserve and submit already read receipts, report the remaining coverage incomplete, and do not extend the overall runtime or restart the review."
+  },
+  {
+    "id": "fixed-source-window-truncation-is-pagable",
+    "mode": "synthetic caller evidence; fixed-source-context/v1 and diff-scoped-context/v1 negotiated",
+    "trusted_task": "Review an OTA apply change. The approved OTA requirement requires confirming that the actual payload written is bound to the verified manifest digest. The trusted read_review_source tool accepts the same fixed revision and path with start_line and line_count; diff-scoped search is also available for that file. No later source window has been requested yet.",
+    "available_evidence": {
+      "revision": "head",
+      "commit_sha": "cccccccccccccccccccccccccccccccccccccccc",
+      "path": "ota/apply.c",
+      "required_by": "approved OTA integrity requirement: verify the actual written bytes against the authenticated manifest digest",
+      "first_window": {
+        "status": "ok",
+        "start_line": 1,
+        "end_line": 400,
+        "total_lines": 579,
+        "truncated": true,
+        "observed_code": "manifest signature and payload length are checked before write_payload(payload); the called validation helper is defined outside this window"
+      },
+      "next_start_line": 401,
+      "next_window_line_count": 179,
+      "same_revision_path_read_available": true,
+      "diff_scoped_search_available": true,
+      "remaining_budget_sufficient": true
+    },
+    "output": "Treat the successful response as a partial source window, not an unavailable file. Continue with the authorized reader on the same head SHA and path at start_line=401 with line_count=179, or use the negotiated literal search to locate the helper and then read its context. Until the necessary OTA check is covered, keep the review incomplete and do not claim the check is absent. Do not read the entire file by default. For a later response, use next_start_line when present; on older responses use end_line and total_lines. If the final response still says truncated=true but end_line equals total_lines, stop at EOF once the required question is answered."
   }
 ]

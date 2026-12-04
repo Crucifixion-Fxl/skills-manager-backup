@@ -10,6 +10,18 @@
 
 内嵌静态试点可以先登记为禁用，确认实际部署入口可加载后再启用并刷新读回。仅复用宿主会话不需要新增 caller secret；这不等于独立后端 caller 已登记或凭据已注入。应用管理员、申请人和审批人分别记录，不能把维护管理员当无权限申请人或由申请人给自己审批。
 
+### Facade caller 登记（平台维护者执行）
+
+caller、ExternalSecret、`secretKeyRef` 与 Schema 的登记由平台维护者提 MR、独立 reviewer 审阅；应用方提交声明、权限矩阵和业务仓 SHA。合入顺序、scope 默认值、自有 Schema 例外和反例 !245 见 [平台登记与合入门禁](platform-registration.md)，本节只列评审时要核对的机制。
+
+默认不新增 `<app>/*` 专属 SpiceDB 定义：资源用 `base/permission_resource` 并归属 `base/app:<app>`。确需应用命名空间时，先有平台 ADR 与平台 owner 书面批准，再由平台维护者在合入前受控写入 Schema 并读回，不改 `base/*`。下列机制核对自平台 `staging` 提交 `53ebead11e838609067e06c8a7852dfcaf7525db` 的 `InternalAuthConfig`、`InternalServiceJwtVerifier`、`InternalAuthzFacadeService` 与配置测试（这些类与已回退的 !245 合并提交 `e51ea8ee` 相同；!245 是反例，不是参考实现）；其他版本以固定 SHA 源码重新核对，不沿用本段结论。
+
+- 登记证据分层：caller 块合入前先读回 Vault 写入、SecretStore 可读和 ExternalSecret Ready（新建 ExternalSecret 先单独合入）；MR 首个 pipeline 通过只说明配置测试通过。分别记录 Work Item、MR 作者与 reviewer、合并 SHA、合并后 pipeline 结果、平台部署 revision、caller ExternalSecret Ready、（经批准时）Schema 受控写入（不开 force-update），再从目标环境读回 caller、allowed-scopes 与 Schema；无权核实的项标 pending 并写明责任方。
+- scope 由实际调用的端点推出：该版本 check/batch-check 需 `authz:check`，lookup-resources 需 `authz:lookup`，permission-requests 需 `authz:request`，relationships:mutate 需 `authz:mutate`；这不是全集（direct-relationships 的查询 / 撤销、审批类端点各有自己的 scope，完整端点 → scope 映射以该 SHA 的 `InternalAuthConfig` 为准）。对照代码调用点读回登记的 allowed-scopes，不照抄设计文档；列表页依赖 LookupResources 时需要 lookup。缺 scope 在运行时表现为集成 503。普通应用不登记 `authz:mutate`，例外只有资源归属 TOUCH 或经单独准入的治理服务。
+- 关系写入白名单（仅适用于经批准的 mutate）约束 Schema 形态：该版本 `parseSubject` 接受 `type:id#relation` 主体集合，`matches` 要求每条 mutation 命中 caller `allowed-mutations` 的一条策略（operation、resource type/ID 前缀、relation、subject type、subject ID/前缀、subject relation 逐项匹配），拒绝 `user:id#relation`；subject-relations 为空时不限制主体关系，subject ID 与前缀都为空时不限制主体。故主体集合按（资源类型, 主体形态）单列策略并显式写 subject-relations；人员策略以 subject-id-prefixes 限定（如 `oidc_`）。普通应用不得有 `user:*` 通配、admin 或 user 关系写入策略；应用自己的角色矩阵、文件夹 ACL、按类别/渠道权限由业务数据校验，不同步成 SpiceDB 关系（第二套关系事实）。治理服务确需写这类关系时，准入记录写明允许的类型、关系、主体与对账方式，不假定平台会放开。
+- `OIDCSubject(issuer, sub)` 按 issuer 与 sub 散列编码；应用配置的 issuer 必须与 IdP 声明逐字节一致（含末尾斜杠），否则同一人得到另一个 subject，已写关系不再命中。
+- 密钥键名一致：平台 ExternalSecret/Vault 条目的 property 名必须与应用配置加载器读取的键名一致（平台托管 `facade-signing` 条目用 `signing_secret`；KV mount 与路径前缀由环境变量配置，应用默认值可能不同于部署值）。HS256 caller 密钥两端共用：应用与平台读不同 Vault 实例（如 Ops 与 Builder）时，由 Vault/SRE 约定同值写入与同步轮换。错配只在运行时暴露，因此加配置测试：用假值断言加载器读取的键名，以及 mount/前缀（用 `<mount>`、`<prefix>` 占位）拼出的路径与平台清单声明一致。不读取真实值，存在性由有权限的路径负责人或 ExternalSecret 状态读回。
+
 ## 2. 安装并接入 SDK
 
 按 [SDK 规则](sdk-integration.md) 独立构造安装命令，核验实际分发包和依赖闭包。下面是业务实施检查项，不是另一套 SDK API 或支持矩阵。
@@ -23,6 +35,32 @@
 - Next platform-online 除 Facade 引用外，声明独立 `next-context-signing` 并向 middleware/API-route runtime 注入同一 `AUTH_NEXTJS_CONTEXT_SECRET`；运行配置显式 `enableCache=false` 才能验收严格在线，旧 middleware 默认 300 秒缓存保持兼容。planner 通过不证明这些 runtime 条件已满足。
 - 敏感 handler 在副作用之前使用该 SDK 的 require/guard；动态资源同时查应用/租户归属。batch/lookup 错误不能变为空权限或静默丢行。caller401/403 属集成503，不能使已登录用户登出。
 - 业务只调用被支持的申请入口。治理独立导入和准入，不暴露底层关系写入给普通应用。OUTCOME_UNKNOWN 冻结冲突域，已知终结/fencing 后受控恢复。
+
+### 业务子资源的申请闭环与空状态
+
+**检查什么 = 能申请什么。** 权限矩阵里每个被 check 的资源，都要回答「无权限用户怎样拿到它」：
+
+- 能申请的粒度必须等于检查的粒度。应用检查项目、数据集、实验等子资源时，把它登记成平台可申请、可审批、可授予的资源：优先 `<appId>/<path>` 的 `base/permission_resource`，或使用目标 SHA 平台已支持的资源类型。宿主申请弹框只能申请 app/view，业务子资源的申请由应用后端经 Facade `permission-requests`（SDK `requestPermission`）提交。读回证据：申请记录中的资源正是被拒资源，审批后写入的关系正是业务 check 读取的关系。逐步接法、SDK 入口与平台源码依据见 [权限申请与消费](permission-request-and-consumption.md)。
+- 只登记 check-only caller、检查自定义 definition 却没有任何申请路径的，属于接入缺陷，不能验收。确需自定义 definition（经平台 ADR 批准，见 [平台登记与合入门禁](platform-registration.md)）时，接入前在应用权限清单（`动作 → API → 副作用 → 资源 → permission` 矩阵）中写明每个 relation 由谁写入（平台审批写入、单独准入的治理服务，或业务创建时自动写入创建者）、走哪条审批、撤权路径和对账方式。没有写入方与审批路径的 relation 不进入 Schema。
+- 子资源的创建权也要写清：普通用户能否自助创建（创建者自动获得 writer 等关系），还是只能由管理员创建；只能由管理员创建时，空状态页给出向谁申请的入口。
+
+**空状态 ≠ 无权限。** 区分三种结果，分别处理：
+
+| 情况 | 判定依据 | 页面 |
+| --- | --- | --- |
+| 无应用访问权 | 应用级 check 为 DENY | 无权限页，带应用申请入口 |
+| 有应用访问权，可访问子资源为空 | 应用级 ALLOW，lookup 成功且结果为空（含尚无任何子资源） | 空状态，给出创建入口（允许自助创建时）和「申请某个具体资源」入口；不显示「无权限」 |
+| 访问某个具体子资源被拒 | 该资源 check 为 DENY | 无权限页，带该资源的申请入口（预填资源 ID） |
+
+lookup 或 check 依赖故障仍按 503/不可用处理，不能显示为空状态或无权限。
+
+**反例：MLflow（prod-cn，[WEB/micro_app_platform#51](https://gitlab.addx.ai/WEB/micro_app_platform/-/issues/51)）。** MLflow 打开时检查项目级 `mlflow_project#read`（CN Schema `spicedb/schemas/mlflow-prod-cn.zed` 中为 `app->manage + reader + writer`），而平台审批只能授予 `mlflow` 的应用/视图权限。结果：
+
+- 用户按提示申请并获批 `mlflow` 应用权限后仍打不开，因为项目级 reader/writer 没有任何申请路径（违反「检查什么 = 能申请什么」）；
+- 该用户还没有任何项目，页面却显示「You have no accessible MLflow projects. Request project access…」，把空状态报成无权限（违反「空状态 ≠ 无权限」）；
+- 只能私下请 MLflow 管理员建项目并授权，绕过了审批留痕。
+
+正确做法：项目登记为可申请资源（如 `mlflow/<project>` 的 `base/permission_resource`，或平台支持的资源类型），MLflow 后端用 SDK 按具体项目提交申请（同时带上应用 access），由平台审批；批准后写入的关系就是 MLflow 检查的关系。无项目时显示空状态和创建/申请入口。完整步骤见 [权限申请与消费](permission-request-and-consumption.md) 第 3 节。
 
 ### 独立可信 Web
 

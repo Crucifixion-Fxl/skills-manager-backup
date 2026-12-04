@@ -17,9 +17,9 @@ Record a small correctable brief in working memory; do not create a local projec
 | Limits | What will this study not establish? |
 
 Ask only for missing facts that materially affect the work. Before VOC collection, Typeform create, audience
-materialization, or Brevo sync, pause and ask the user to confirm that write. In the same turn, invite useful extras
+materialization, or Mailchimp sync, pause and ask the user to confirm that write. In the same turn, invite useful extras
 (VOC: channels, keywords, market/language, time span, comments; form: respondents and language; materialize: full
-cohort versus sample size; Brevo: who this batch invites). Those extras are optional: if the user confirms without
+cohort versus sample size; Mailchimp: who this batch invites). Those extras are optional: if the user confirms without
 them, continue from the current brief. Do not refuse the write, add platform required fields, or loop until they fill
 a form. If the user's latest instruction already named this exact write, treat it as confirmation and do not add an
 empty second approval turn; still mention skippable extras when they would change quality.

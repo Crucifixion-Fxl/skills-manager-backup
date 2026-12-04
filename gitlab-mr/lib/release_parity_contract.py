@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import re
-from datetime import UTC, date, datetime
+from datetime import timezone, date, datetime
 from typing import Any
 
 import yaml
@@ -303,7 +303,7 @@ def allow_rules(
     contract: dict[str, Any],
     today: date | None = None,
 ) -> list[dict[str, Any]]:
-    today = today or datetime.now(UTC).date()
+    today = today or datetime.now(timezone.utc).date()
     rules = contract.get("allowed_differences", [])
     if not isinstance(rules, list):
         raise InputError("allowed_differences must be a list")

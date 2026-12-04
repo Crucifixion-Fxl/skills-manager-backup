@@ -1,6 +1,11 @@
 #!/bin/bash
 set -euo pipefail
 
+# Explicit owner SSO route; original arguments and output shape are retained.
+if [[ "${SUPERSET_AUTH_MODE:-}" == "cli" ]]; then
+  exec python3 "$(dirname "$0")/../../../data/superset/scripts/saas_access_sql.py" "$@"
+fi
+
 source "$(dirname "$0")/_load_credentials.sh"
 
 SUPERSET_BASE_URL="${SUPERSET_BASE_URL:-https://superset-us.addx.live}"

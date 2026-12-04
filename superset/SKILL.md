@@ -15,7 +15,11 @@ description: Apache Superset 数据可视化与 BI 平台操作。查询 Dashboa
 
 ## Rules
 
-### 环境变量
+### 默认从业务请求进入CLI SSO
+
+用户直接说查询Superset本人信息或某个看板时，AI先加载 [authentik-saas-cli](../../security/authentik-saas-cli/SKILL.md)，自动检查/安装正式CLI并复用当前profile；未登录则发起设备授权，员工只完成本人认证及必要MFA。随后从当前身份目录选择目标实例，先校验原本人接口，再由本owner调用对应原API返回结果；不要求用户先手工准备CLI、profile、应用slug或Cookie。已登录不重复授权。默认用`saas_access_request.py`按原授权消费业务API，不维护接口白名单；兼容GET命令`saas_access_read.py`也不限定业务路径；`saas_access_sql.py`只组装SQL Lab原参数，不做本地SQL权限判断或改写SQL；未验API不冒充已通过，JWT/login2仅供用户明确指定的独立旧入口，不是SSO失败回退。
+
+### 环境变量（仅显式使用既有 JWT/login2 入口）
 
 | 变量 | 说明 | 必需 |
 |------|------|------|
@@ -23,9 +27,15 @@ description: Apache Superset 数据可视化与 BI 平台操作。查询 Dashboa
 | `SUPERSET_USERNAME` | 登录用户名 | 是 |
 | `SUPERSET_PASSWORD` | 登录密码 | 是 |
 
+### 认证（CLI 原 SSO）
+
+按上面的默认入口准备或复用 `saas-access` 后，使用 [原SSO与业务请求](references/saas-access-sso.md)。Agent 默认调用 `scripts/saas_access_request.py`：应用入口从当前身份的 Authentik 目录取得，Superset原网页登录凭据（`session` Cookie）由脚本内部获取和使用；它与Agent的App Password分别管理，员工不复制凭据。本地会话文件的内容及保护边界见通用CLI的 [Session与文件](../../security/authentik-saas-cli/references/usage.md#session与文件)。默认沿用当前 profile，需要时才单次指定；此路径不依赖上表的 Superset 本地密码。
+
+本入口支持员工、Agent机器profile和员工代登录后的身份；安装及身份选择见 [authentik-saas-cli](../../security/authentik-saas-cli/SKILL.md)。通用请求、兼容GET命令和SQL Lab参数工具使用同一原Cookie并由Superset核权限；写请求保留CSRF/Referer，SQL类型、语法及执行权限由Superset和数据库判断，具体见引用；普通非管理员在隔离 Linux 中通过，该owner接线的生产、Agent/代登录、其他业务API及宿主结果分别验收。失败保留无权、身份错误、需交互等分类，不自动改用下述 JWT/login2 或浏览器 Cookie。
+
 ### 认证（两步 JWT）
 
-Superset 使用 JWT Token 认证，需先通过 login 接口获取 access_token，再在后续请求中携带 Bearer Token：
+仅在明确选择JWT入口时，先通过login接口取得access_token，后续请求携带Bearer Token；该入口不作为员工CLI SSO的默认流程：
 
 ```bash
 # Step 1: 获取 JWT Token
@@ -43,7 +53,7 @@ export SUPERSET_TOKEN=$(curl -s -X POST "$SUPERSET_URL/api/v1/security/login" \
 
 给 agent 用的服务账号（在 Superset 里创建、有本地密码）通过 `/login2/?next=...` 表单登录建立浏览器会话，完整契约与安全探针见 [login2 会话认证](references/login2-session.md)：保留登录页 CSRF、`Referer`、`User-Agent` 与同一个 cookie jar，以「目标页和目标 API 可读」作为成功判据。**login2 登录失败会重定向到 `/login/`**——那是 SSO 入口，是失败信号而不是可行路径；先核对用户名/密码是否同一服务账号的配对，不要据此判定密码失效。
 
-个人用户不走这条：个人在浏览器 SSO 登录、拿到 token 后粘贴使用，不进本 skill 的程序化登录路径。
+个人用户不走 login2。员工 CLI 原 SSO 使用上面的独立入口；人工网页登录仍按 web-access 流程处理，不复制浏览器凭据给新 CLI。
 
 ### API 参考
 
@@ -51,8 +61,8 @@ API 用法通过 Context7 MCP 查询或访问 Swagger (`https://superset-us.addx
 
 ### 数据安全红线
 
-- 业务数据 SELECT 查询**必须加 `LIMIT`**（默认不超过 1000 行），禁止无限制全表扫描
-- 只允许 SELECT 和用于识别数据源定义的只读元数据语句（`SHOW CREATE TABLE`、`SHOW CREATE VIEW`）；禁止 DDL（CREATE/DROP/ALTER）和 DML（INSERT/UPDATE/DELETE）
+- 分析查询默认使用只读SQL，并按任务需要选择时间范围和返回行数，通常使用 `LIMIT 1000`；工具不自动补写LIMIT或将1000作为本地权限上限。
+- 用户明确授权的数据或结构变更按原API合同执行；Superset及数据库检查实际执行权限，不用客户端SQL关键词匹配代替授权。没有变更授权的分析任务不能自行执行DDL/DML。
 - PII 字段（手机号、邮箱、身份证号）在结果中必须脱敏展示
 - 大表查询必须加分区过滤条件（如日期分区），避免高额计算成本
 
@@ -198,7 +208,7 @@ charts=$(curl -s -H "Authorization: Bearer $SUPERSET_TOKEN" \
 # 假设 DDL 显示该表示例按 days(dvce_created_tstamp) 分区：仅过滤业务时间字段无法保证分区裁剪
 {"database_id": 1, "sql": "SELECT event_name, collector_tstamp FROM analytics.dwd_base_event_hi WHERE collector_tstamp >= TIMESTAMP '2026-07-22 00:00:00' LIMIT 500"}
 
-# DDL 操作 — 被安全策略禁止
+# 未获变更授权的分析任务擅自执行 DDL
 {"database_id": 1, "sql": "DROP TABLE user_data"}
 ```
 
@@ -220,3 +230,9 @@ charts=$(curl -s -H "Authorization: Bearer $SUPERSET_TOKEN" \
 两端直连成功不代替隧道验收。需要 tunnel 模式时，使用本任务隔离的 SSH 连接，将远端 loopback 转发到本机 loopback 的固定平台只读适配器；只允许明确的 GET 路径，固定 origin、预期身份与资源范围，用短时随机租约及本次平台 Cookie 校验请求。Cookie 只经受控 stdin/加密通道交接，不进入 URL、日志或配置文件。必须在远端发起真实请求、观察适配器实际转发，并与本机身份及业务结果比较。
 
 SSH multiplex 控制 socket 路径要短：系统临时目录加 SSH 随机后缀可能超过 macOS Unix socket 长度限制。使用短路径的私有临时目录，不改全局 SSH 配置；避免继承用户已有转发。清理时终止本任务 SSH/适配器进程并删除临时控制目录，以转发端口已无监听作为证据；重新 bind 失败可能只是 TIME_WAIT，不能直接判为残留隧道。清理探针不携带 Cookie，也不额外调用已明确跳过的撤销后拒绝测试。
+
+## 平台服务协作
+
+- 规划入口 `data` / `@data-desk`，专业分流 `bi`。待正式绑定及验收。
+
+按[平台服务转交流程](../../agent-harness/service-channel-setup/references/service-handoff.md)核对成员并由 AI 在已绑定的 Buzz Channel 提问或提需求。需要平台方动手时，交给已登记的本机 Buzz Agent，结果回原话题。

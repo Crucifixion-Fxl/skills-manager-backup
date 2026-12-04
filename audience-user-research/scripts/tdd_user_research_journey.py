@@ -80,6 +80,27 @@ def _trusted_resource_url(
     )
 
 
+def _trusted_mailchimp_campaign_url(value: Any) -> bool:
+    if not isinstance(value, str):
+        return False
+    try:
+        parsed = urlsplit(value)
+        port = parsed.port
+    except ValueError:
+        return False
+    return (
+        parsed.scheme == "https"
+        and re.fullmatch(r"us[1-9][0-9]{0,2}\.admin\.mailchimp\.com", parsed.hostname or "")
+        is not None
+        and parsed.username is None
+        and parsed.password is None
+        and port is None
+        and parsed.path == "/campaigns/show"
+        and re.fullmatch(r"id=[1-9][0-9]{0,9}", parsed.query) is not None
+        and not parsed.fragment
+    )
+
+
 def _invoke(
     operation: str,
     *,
@@ -705,7 +726,7 @@ def _campaign(
         or result.get("source_materialization_run_id") != run_id
         or result.get("list_id") != list_id
         or not isinstance(campaign_id, str)
-        or not _trusted_resource_url(result.get("campaign_url"), "app.brevo.com")
+        or not _trusted_mailchimp_campaign_url(result.get("campaign_url"))
     ):
         raise JourneyError("campaign_binding_mismatch")
     status = _invoke(
@@ -820,7 +841,7 @@ def run(mode: str, sample_size: int | None = None) -> dict[str, Any]:
         research_id,
         binding_revision,
         {
-            "operation": "sync_brevo",
+            "operation": "sync_mailchimp",
             "idempotency_key": f"sync-{run_token}-0001",
             "source_materialization_run_id": run_id,
             "expected_count": materialization_count,
@@ -849,7 +870,7 @@ def run(mode: str, sample_size: int | None = None) -> dict[str, Any]:
             "materialization_status": "succeeded",
             "materialization_member_count": materialization_count,
             "links_count": materialization_count,
-            "brevo_sync_status": "succeeded",
+            "mailchimp_sync_status": "succeeded",
             "campaign_draft_created": True,
             "campaign_id": campaign_id,
             "voc_status": voc_status,

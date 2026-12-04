@@ -1,6 +1,6 @@
 ---
 name: tencent-cloud-cli
-description: 通过 tccli 管理腾讯云资源。当用户提到腾讯云、CVM、TKE、COS、CLB、CDB、Redis、CDN、DNSPod、SSL、CFS、VPC、安全组、腾讯云账单、云函数、日志服务，或需要查询/操作腾讯云资源时使用。即使用户只说"看看腾讯云的机器"、"查一下 TKE 集群"、"腾讯云这个月花了多少"也应触发。
+description: 通过 tccli 管理腾讯云资源。当用户提到腾讯云、CVM、TKE、COS、CLB、CDB、Redis、CDN、DNSPod、SSL、CFS、VPC、安全组、腾讯云账单、云函数、日志服务，或需要直接查询/操作腾讯云资源时使用（主要面向运维，需要本机已有可用 profile）。只想知道某个资源 / IP / 域名在哪个账号、区域时先用 cmdb。
 ---
 
 # tencent-cloud-cli
@@ -13,11 +13,12 @@ description: 通过 tccli 管理腾讯云资源。当用户提到腾讯云、CVM
 
 ## 账户信息
 
-CN 当前集群全部在腾讯云，AWS CN 集群已弃用。按环境选择账号，不能再默认 prod 账号。
+CN 当前集群全部在腾讯云，AWS CN 集群已弃用。按环境选择账号，不能再默认 prod 账号；CN prod 有两个集群，分属两个账号，按目标集群选。集群事实以 [clusters.yaml](../../delivery/cicd-developer/references/data/clusters.yaml) 为准。
 
 | 环境 | 主账号 UIN | Region | GitOps 集群目录 |
 |------|-----------|--------|----------------|
 | prod / cn-main | `100014919455` | `ap-beijing` | `tencent-100014919455-cn-main` |
+| prod / cn-prod（`cls-302bzai9`，AWS prod-cn 存量服务迁入） | `100052802231` | `ap-beijing` | `tencent-100052802231-cn-prod` |
 | staging | `100052802231` | `ap-beijing` | `tencent-100052802231-cn-staging` |
 | tech-service | `100052802231` | `ap-beijing` | `tencent-100052802231-cn-tech-service` |
 
@@ -90,6 +91,11 @@ tccli <Service> <Action> [--profile <profile>] [--region <region>] [--参数名 
 
 ## 执行流程
 
+### Step 0: 先判断要不要用云 CLI
+
+- 只读定位类问题（某个 IP / 域名 / 实例 / 数据库在哪个云、哪个账号和区域，某账号有多少某类资源，谁对公网开了端口）先用 [cmdb](../cmdb/SKILL.md) 查，不需要各云凭据。cmdb 数据最多落后约 4.5 小时；查不到、不在采集范围或要分钟级实时状态时再用本 skill。
+- 非运维人员且本机没有对应 profile / 凭据：不要引导配置 AK 或长期凭据，改走 cmdb；确实需要运维在云上查询或变更，按 [ops-collaboration-request](../../collaboration/ops-collaboration-request/SKILL.md) 提需求，被运维侧阻塞时走 [ops-escalation](../../delivery/cicd-developer/references/ops-escalation.md)。
+
 ### Step 1: 检查本机工具和凭据来源
 
 先检查 `tccli --version` 和已有 profile 名称。工具不存在、认证失败或配置缺失时读取 `references/setup.md`；优先使用本机已有配置和用户授权的凭据来源，不先执行未选定账号的资源命令。
@@ -100,9 +106,9 @@ tccli <Service> <Action> [--profile <profile>] [--region <region>] [--参数名 
 
 1. **目标账户**：按上表确定主账号 UIN，然后枚举本机已有 profile 名称。profile 即使只有一个也必须验证，不默认使用 `default`，也不假定 `old`、`new` 或集群目录名是可用 profile。
    - 用腾讯云 STS `GetCallerIdentity` 对候选 profile 做只读校验，核对返回的 `AccountId`（主账号 UIN）与目标 UIN 一致；不能用子账号 `UserId` / `PrincipalId` 代替；仅展示身份标识，不输出凭据。
-   - 已验证新账号 profile 可用于 staging 和 tech-service，但仍须核对目标集群 ID；共用账号不代表共用集群。
+   - 已验证新账号 profile 可用于 cn-prod、staging 和 tech-service，但仍须核对目标集群 ID；共用账号不代表共用集群。
    - 找不到匹配身份时报告缺口，不退回旧账号。`DescribeRegions` 成功只能证明 API 可访问，不能证明选对账户。
-2. **目标区域**：当前三个 CN 集群使用 `ap-beijing`，命令显式传 `--region ap-beijing`；其他资源区域以任务证据为准。
+2. **目标区域**：当前四个 CN 集群使用 `ap-beijing`，命令显式传 `--region ap-beijing`；其他资源区域以任务证据为准。
 3. **操作内容**：判断读/写操作
 
 ### Step 3: 执行命令
@@ -165,9 +171,10 @@ tccli <Service> <Action> --help
 ```
 ⚠️ 即将执行写操作：
 
-  账户: 腾讯云 prod-cn (AppId: 1302606863)
+  账户: 腾讯云 cn-main 老账号 100014919455 (AppId: 1302606863)
+  Profile: <已用 GetCallerIdentity 校验的 profile>
   区域: ap-beijing
-  命令: tccli cvm StopInstances --InstanceIds '["ins-abc123"]'
+  命令: tccli cvm StopInstances --InstanceIds '["ins-abc123"]' --profile <已校验的 profile> --region ap-beijing
 
 确认执行？(y/n)
 ```
@@ -253,3 +260,9 @@ tccli cos PutObject ...  ← tccli 不支持 COS 数据操作，应用 coscmd
 | 场景 | 条件 |
 |------|------|
 | 紧急故障恢复 | 用户明确声明紧急情况，可简化确认流程（仍需展示命令） |
+
+## 平台服务协作
+
+- Buzz **devops** · `@运维需求处理`。先用相关 skill 自查、自助，做不了的运维、SRE 需求和问题带着证据来：仓库和权限、构建和流水线、镜像、ArgoCD、Vault 权限和密钥、Apollo，以及云资源、网络、DNS、证书、集群和节点、日志和监控平台、线上故障；Agent 自行处理或分发，做不了时转负责人季润丰、吕强、丁哲炜。
+
+按[平台服务转交流程](../../agent-harness/service-channel-setup/references/service-handoff.md)核对成员并由 AI 在已绑定的 Buzz Channel 提问或提需求。需要平台方动手时，交给已登记的本机 Buzz Agent，结果回原话题。

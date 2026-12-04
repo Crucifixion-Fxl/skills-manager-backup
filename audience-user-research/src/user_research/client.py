@@ -121,6 +121,7 @@ class AudienceClientConfig:
     allow_localhost_http: bool = False
     project_id: str = ""
     attachment_dir: str = ""
+    tool_profile: str = "full"
 
     @classmethod
     def from_environment(cls) -> AudienceClientConfig:
@@ -146,6 +147,7 @@ class AudienceClientConfig:
             allow_localhost_http=os.environ.get("AUDIENCE_ALLOW_LOCALHOST_HTTP_FOR_TESTS") == "1",
             project_id=os.environ.get("AUDIENCE_PROJECT_ID", ""),
             attachment_dir=os.environ.get("AUDIENCE_ATTACHMENT_DIR", ""),
+            tool_profile=os.environ.get("USER_RESEARCH_TOOL_PROFILE", "full"),
         )
 
 
@@ -158,6 +160,12 @@ class AudienceClient:
     """A typed, fixed-operation client; origin and credential stay host-owned."""
 
     def __init__(self, config: AudienceClientConfig) -> None:
+        from .profiles import operation_specs_for_profile
+
+        try:
+            self._operation_specs = operation_specs_for_profile(config.tool_profile)
+        except (OSError, ValueError):
+            raise SafeApiError("tool_profile_invalid") from None
         self._config = config
         self._verified_context: dict[str, Any] | None = None
         self._origin = _validate_origin(config)
@@ -166,7 +174,7 @@ class AudienceClient:
         )
 
     def capabilities(self) -> frozenset[Operation]:
-        return frozenset(OPERATION_SPECS)
+        return frozenset(self._operation_specs)
 
     @property
     def verified_context(self) -> dict[str, Any] | None:
@@ -188,6 +196,8 @@ class AudienceClient:
         body: Mapping[str, Any] | None = None,
     ) -> dict[str, Any] | None:
         """Call one registered operation. ``operation`` cannot select a method or URL."""
+        if operation not in self._operation_specs:
+            raise SafeApiError("operation_not_allowed")
         if operation in HOST_ATTACHMENT_OPERATIONS:
             raise SafeApiError("attachment_output_required")
         if operation != SELF_CONTEXT_OPERATION and self._verified_context is None:
@@ -196,6 +206,8 @@ class AudienceClient:
             spec = OPERATION_SPECS[operation]
         except KeyError:
             raise SafeApiError("operation_not_allowed") from None
+        if operation.value == "personal_research_configure_holdout" and body is None:
+            body = {}
         _encode_body(body)
         try:
             validated_body = validate_operation_request(
@@ -225,6 +237,26 @@ class AudienceClient:
             validate_operation_query(operation, query_values)
         except ContractViolation:
             raise SafeApiError("invalid_query_parameters") from None
+        if operation.value == "project_mailchimp_engagement_contact_activity":
+            # The ordinary Research action does not grant identifying activity.
+            # Read the same key's current, destination-scoped capability instead
+            # of inferring the separate platform grant from the command inventory.
+            capability_query = {
+                name: value for name, value in query_values.items() if name == "destination_id"
+            }
+            capabilities = self.call(
+                Operation("project_mailchimp_engagement_capabilities"),
+                path={"project_id": path_values["project_id"]},
+                query=capability_query,
+            )
+            if not isinstance(capabilities, dict) or (
+                capabilities.get("contact_activity_available") is not True
+            ):
+                raise SafeApiError(
+                    "mailchimp_contact_activity_unavailable",
+                    status=403,
+                    guidance="Contact activity requires an independent platform grant",
+                )
         rendered_path = _render_path(spec.path, path_values) + _render_query(
             spec.query, query_values
         )
@@ -259,6 +291,8 @@ class AudienceClient:
         query: Mapping[str, str] | None = None,
     ) -> dict[str, Any]:
         """Download one reviewed attachment without returning its bytes to the caller."""
+        if operation not in self._operation_specs:
+            raise SafeApiError("operation_not_allowed")
         if operation not in HOST_ATTACHMENT_OPERATIONS:
             raise SafeApiError("operation_not_attachment")
         spec = OPERATION_SPECS[operation]
@@ -391,6 +425,25 @@ class AudienceClient:
     ) -> None:
         if operation not in PROJECT_OPERATIONS or not isinstance(response, dict):
             return
+        if operation.value in {
+            "personal_research_get_holdout",
+            "personal_research_configure_holdout",
+        }:
+            # HoldoutStatus is an unwrapped response from the project-bound route.
+            # A child GET returns its study root, while configure must echo its own root.
+            study_id = response["study_research_id"]
+            if re.fullmatch(r"research_[a-f0-9]{26}", study_id) is None:
+                raise ContractViolation
+            if operation.value == "personal_research_configure_holdout":
+                if study_id != path.get("research_id"):
+                    raise ContractViolation
+                requested_expiry = body.get("last_batch_expires_on") if body is not None else None
+                if (
+                    requested_expiry is not None
+                    and response["last_batch_expires_on"] != requested_expiry
+                ):
+                    raise ContractViolation
+            return
         if response.get("project_id") != path.get("project_id"):
             raise ContractViolation
         if self._verified_context is not None:
@@ -403,6 +456,7 @@ class AudienceClient:
             "idea_id",
             "research_id",
             "form_id",
+            "campaign_id",
             "source_materialization_run_id",
             "operation",
         ):
@@ -414,6 +468,16 @@ class AudienceClient:
                 continue
             if response_declares_property(operation, identifier) or observed is not None:
                 raise ContractViolation
+        if operation.value == "project_mailchimp_engagement_report":
+            campaign = response.get("campaign")
+            if not isinstance(campaign, dict) or (
+                campaign.get("campaign_id") != path.get("campaign_id")
+            ):
+                raise ContractViolation
+        if operation.value == "personal_research_designs_detail":
+            for identifier in ("source_project_id", "source_research_id"):
+                if response.get(identifier) != path.get(identifier):
+                    raise ContractViolation
         if operation.value in {
             "personal_action_configuration_get",
             "personal_action_configuration_put",
@@ -549,7 +613,7 @@ def _required_actions(
 ) -> frozenset[str]:
     required = {configured} if configured is not None else set()
     if operation.value == "personal_research_journey_operation" and body is not None:
-        if body.get("operation") == "sync_brevo":
+        if body.get("operation") in {"sync_brevo", "sync_mailchimp"}:
             required.add("audience_sync.request")
     return frozenset(required)
 

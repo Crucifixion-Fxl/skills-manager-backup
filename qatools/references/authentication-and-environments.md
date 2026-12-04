@@ -49,8 +49,7 @@ Use the first non-empty value in this order and stop:
 2. `${A4X_PASSWORD_FILE:-$HOME/.codex/password}` key
    `qatools.staging-api-key`.
 3. The same file's `qatools.staging` JWT.
-4. If none exists, stop and tell the user how to configure one. Do not ask for
-   the plaintext in chat and do not attempt programmatic SSO login.
+4. If none exists, use the [unified CLI SSO route](cli-sso.md). The agent obtains and privately consumes the original Micro App JWT; the employee only completes Device authorization when needed. Do not ask for plaintext in chat. Existing credentials and an explicitly selected legacy login keep their behavior.
 
 Expected file shape:
 
@@ -99,7 +98,7 @@ must not create its own credential or borrow another user's credential.
 ## JWT fallback
 
 Use JWT only when no API key is configured or the user explicitly chooses it.
-The token comes from the Feishu SSO platform entry, not the qa-tools service URL:
+The preferred interactive route is [CLI SSO](cli-sso.md), using the platform original OIDC JWT, not an Authentik Access Token. The steps below remain an explicitly selected legacy route and are not an automatic fallback after CLI failure. Its token comes from the platform entry, not the qa-tools service URL:
 
 1. Open `https://micro-app-platform-us.addx.live/qa-tools-staging/` and sign in.
 2. In browser DevTools, open Application/Local Storage for

@@ -1,6 +1,6 @@
 ---
 name: web-access
-description: 统一处理网站和平台登录、授权、会话恢复及人工网页验证；覆盖本机和远程开发、Casdoor/飞书/Micro App、平台 Token、MFA 与 Cloudflare challenge。需要首次调研业务功能或开发适配器时使用 platform-onboarding。
+description: 处理本机或远程的浏览器登录、飞书私聊二维码、MFA、验证码及 Cloudflare 网页验证，并复用平台原生认证；已接入 Authentik 的 CLI SSO 使用 authentik-saas-cli，首次平台能力调研使用 platform-onboarding。
 ---
 
 # 统一平台访问
@@ -8,6 +8,13 @@ description: 统一处理网站和平台登录、授权、会话恢复及人工�
 ## Description
 
 供平台专用 Skill、官方 CLI/API、OpenCLI 和普通网站任务共用。已知平台先从 [平台索引](../platform-onboarding/references/tools.json) 找 owner 的接入 reference；未知网站也能建立浏览器会话和人工接管，身份/Token/API 契约由 [platform-onboarding](../platform-onboarding/SKILL.md) 按需调研。
+
+## 认证入口选择
+
+- 对应 owner 已声明支持的 Authentik CLI SSO：调用 [authentik-saas-cli](../../security/authentik-saas-cli/SKILL.md)，由 owner 提取原凭据并验证目标身份。遵循 owner 的默认认证方式，不因通用优先级擅自改走密码／旧 JWT 登录。
+- 平台官方 CLI OAuth、API Token 或明确的业务 OAuth：沿用 owner 契约；未适配的应用不假装已支持通用 CLI，也不将这些 Token 自动换成浏览器会话。
+- 需要真实网页、MFA、扫码或挑战验证：继续本 Skill 的浏览器流程。用户明确选择向本人飞书私聊发送二维码时，读取 [二维码登录](references/feishu-qr-login.md)及其回调参考；通用验证不默认发二维码。
+- 在真实 ClawPlex Gateway 环境才使用 [clawplex-remote-auth](../clawplex-remote-auth/SKILL.md)；不把普通 401 当作该环境存在的证据。
 
 ## Workflow
 
@@ -70,3 +77,14 @@ OpenCLI 版本的 browser 子命令与 adapter 执行可能采用不同 transpor
 远端原生执行失败先区分 SSH transport 与 SaaS 认证：SSH banner/连接超时且远端未启动消费者时，只记远端未验收，不能算 Token 拒绝、API 失败或安装失败。以一次有界无业务 SSH 探针确认连接；保持本机已取得结果，恢复连接后仅补远端缺失范围，避免重复本机业务读取和 npm 安装。
 
 浏览器 RPC/脚本请求与私有凭据接收端均须有界：先确认任务消费者已启动且 READY，再触发一次已授权的浏览器私有转交。任务 loopback socket 只监听环回、限定一次接收、设置 accept/read/总生命周期期限及输入大小上限；到期或失败关闭 socket/进程并丢弃内存秘密，不留下长期等待的接收端。控制 RPC 超时只是通道结果，不证明网页登录失败或凭据无效；先区分请求是否送达、消费者是否启动/收到、身份探针是否运行，未知不称转发 PASS，不盲目重发登录、OAuth 交换或相同转交。未启动消费者时保持网页登录状态，先修复接收通道，再补未覆盖范围。
+
+## Examples
+
+- 已适配的公司 SaaS CLI 查询：遵循该 owner 的默认认证方式，调用 authentik-saas-cli 复用当前 profile，核对原用户后执行业务。
+- 页面要求 MFA 或用户明确选择飞书私聊二维码：复用本任务浏览器及已授权渠道，读对应参考，验证真实目标身份后继续。
+
+## 平台服务协作
+
+- 规划入口 `internal-apps` / `@internal-apps-desk`，专业分流 `auth`。待正式绑定及验收。
+
+按[平台服务转交流程](../service-channel-setup/references/service-handoff.md)核对成员并由 AI 在已绑定的 Buzz Channel 提问或提需求。需要平台方动手时，交给已登记的本机 Buzz Agent，结果回原话题。

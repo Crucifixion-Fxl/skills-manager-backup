@@ -1,0 +1,7 @@
+{
+  "schema_version": 1,
+  "capability": "gitops-source-snapshot/v1",
+  "tool": "read_review_source",
+  "operation": "gitops-resources",
+  "flag": "CODE_REVIEW_GITOPS_SOURCE_SNAPSHOT_ENABLED"
+}

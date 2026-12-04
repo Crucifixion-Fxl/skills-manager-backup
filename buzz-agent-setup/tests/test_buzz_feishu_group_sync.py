@@ -1762,6 +1762,15 @@ class Membership(unittest.TestCase):
         self.assertIn(OWNER_APP, p.add_bots)
         self.assertIn(OWNER_OPEN, p.add_users)
 
+    def test_owner_bot_opt_out_leaves_its_seat_available_and_protects_existing_bot(self):
+        foreign = {f"cli_foreign{i:08d}" for i in range(14)}
+        plan = self.plan(actual_bots=foreign, auto_add_owner_bot=False)
+        self.assertEqual(plan.add_bots, (AGENT_APP,))
+        self.assertEqual(plan.blocked_bots, ())
+        plan = self.plan(actual_bots={OWNER_APP, AGENT_APP}, auto_add_owner_bot=False,
+                         desired_bots=set(), managed_bots={OWNER_APP, AGENT_APP})
+        self.assertEqual(plan.remove_bots, (AGENT_APP,))
+
     def test_add_only_mode_removes_nothing(self):
         """L1-FGS-021: remove_extras=False 时不移出任何人或 bot。"""
         p = self.plan(remove_extras=False, actual_bots={OWNER_APP, AGENT_APP}, desired_bots=set())
@@ -2460,6 +2469,17 @@ class RoundIdentity(TmpCase):
         self.assertEqual(w.users, {OWNER_OPEN, ALICE_OPEN, BOB_OPEN, EXTRA_OPEN})
         self.assertEqual(set(w.bots), {OWNER_APP, AGENT_APP})
         self.assertEqual((report["unmapped_members"], report["removals_withheld"]), (1, "unmapped_members"))
+
+    def test_round_with_owner_bot_auto_add_disabled_uses_agent_bot_only(self):
+        world = self.world()
+        world.bots.pop(OWNER_APP)
+        env = Env(self.tmp, auto_add_owner_bot=False, feishu_unmapped_senders="skip",
+                  reaction_sync="agents_only")
+        _, report = self.run_round(world, env)
+        self.assertNotIn(OWNER_APP, world.bots)
+        self.assertGreater(report["to_feishu"], 0)
+        self.assertGreater(report["to_buzz"], 0)
+        self.assertTrue(all(call["app"] == AGENT_APP for call in world.lark_sends()))
 
     def test_second_round_is_idempotent_does_not_echo_and_moves_cursors(self):
         """L2-1-FGS-006: 第二轮不重发任何一条，不把第一轮镜像出去的消息反弹回来；两个游标都推进到本轮时间。"""

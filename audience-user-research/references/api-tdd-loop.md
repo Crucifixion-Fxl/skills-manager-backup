@@ -19,7 +19,7 @@ The existing Typeform journey fake covers compiled-VOC compatibility and must as
 5. Typeform native body retains stable refs and the Platform's provider readback returns its bound fingerprint;
 6. selection preserves the full user intent;
 7. materialization uses exact selection/count and only its successful receipt/run;
-8. Brevo sync uses that exact run and succeeds once;
+8. Mailchimp sync uses that exact run and succeeds once;
 9. Draft uses the synchronized List and `{{ contact.SURVEY_URL }}`, reads back `draft`, and stops.
 
 The fake accepts a Draft body without sender, matching the Platform-owned sender boundary. This proves request shape and
@@ -68,7 +68,7 @@ fewer, even when the eligible selection is larger; never add a test-only runtime
 3. Create a disposable Research and form; compare exact Typeform definition/readback.
 4. Prepare one bounded selection, request materialization, and poll the exact receipt/run.
 5. Read one bounded personalized link and confirm its form/research/batch binding without persisting identity.
-6. Request Brevo sync for the same run and verify exact aggregate receipt and List.
+6. Request Mailchimp sync for the same run and verify exact aggregate receipt and List.
 7. Create the unsent Draft; verify List, contact URL variable, `draft` status and returned URL. Do not send.
 8. Submit one marked answer through the user-visible form.
 9. Operators briefly enable only the independent response Sensor, wait for its run, then stop it. The Agent Skill does

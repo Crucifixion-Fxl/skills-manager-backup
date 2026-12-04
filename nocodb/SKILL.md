@@ -291,3 +291,9 @@ curl -s "https://nocodb.addx.live/api/v1/db/data/v1/AmazonApi/monthly_sales?limi
 优先已授权平台 API Token；没有 Token 时先完成真实 LDAP 登录并检测目标 `/api/v1/auth/user/me` 身份。若当前部署支持登录签发的 `xc-auth` 会话，可仅在进程内存中传递给本机与远端原生 HTTP 消费器，不自动创建新的管理 Token，也不能把 `xc-auth` 和 `xc-token` 当成同一种凭据。分别核验目标身份、部署版本和相同只读结果，对照网页；退出登录、清除进程内存并关闭任务页面，关闭页面本身不等于退出。
 
 项目元数据列表不一定遵守 `limit` 参数：检查实际返回数量与分页契约，不把参数存在当成服务端限制已生效。业务数据查询必须采用当前版本实际支持的分页并限制数量。只读验收不查询凭据表或导出秘密。
+
+## 平台服务协作
+
+- 规划入口 `data` / `@data-desk`，专业分流 `pipeline`。待正式绑定及验收。
+
+按[平台服务转交流程](../../agent-harness/service-channel-setup/references/service-handoff.md)核对成员并由 AI 在已绑定的 Buzz Channel 提问或提需求。需要平台方动手时，交给已登记的本机 Buzz Agent，结果回原话题。

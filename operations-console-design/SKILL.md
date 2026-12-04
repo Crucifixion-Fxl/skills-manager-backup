@@ -1,6 +1,6 @@
 ---
 name: operations-console-design
-description: 为新 C 端业务或新功能设计“领域治理台”型管理后台的方法论 Skill。用于从业务目标出发，识别业务治理边界、决策点、方案对象、外部系统绑定、发布闭环，以及与 CMS、GrowthBook/实验平台、审批系统、运行时服务之间的职责分工。适用于用户提到“设计管理后台”“运营后台怎么做”“给 C 端应用配一个 admin”“梳理 admin 与 CMS/GrowthBook 边界”“设计 scene/recipe 与多系统集成模型”等场景，尤其适合不是普通 CRUD、而是需要校验、发布、审计、回滚的后台。
+description: 为内部 SaaS、审批/工单工具、管理后台及领域治理台设计业务边界、任务流程和界面的方法论 Skill。用于从业务目标出发，识别业务治理边界、决策点、方案对象、外部系统绑定、发布闭环，以及与 CMS、GrowthBook/实验平台、审批系统、运行时服务之间的职责分工。适用于用户提到“设计管理后台”“运营后台怎么做”“给 C 端应用配一个 admin”“梳理 admin 与 CMS/GrowthBook 边界”“设计 scene/recipe 与多系统集成模型”等场景，覆盖 Linear 风格的信息密度与任务界面，以及 Impeccable 的清晰度、状态、排版和可访问性检查；复杂治理台进一步覆盖校验、发布、审计和回滚。
 ---
 
 # operations-console-design
@@ -13,45 +13,49 @@ description: 为新 C 端业务或新功能设计“领域治理台”型管理�
 
 更深一层的问题是 `主权和边界不清`。哪些对象应该由管理后台治理，哪些应该继续由 GrowthBook、CMS、Dittofeed 或运行时系统持有，很多团队并没有稳定模型。结果通常是：后台变成多个专业系统的半成品复制品，或者反过来只是一个录配置的 CRUD 页面，既无法降低风险，也无法形成清晰的发布、审计和回滚闭环。
 
-这个 skill 要解决的，正是这类 `多系统配置失配 + 发布风险高 + 边界不清` 的问题。它把后台定义为一个 `operations console / domain governance console`：用统一的领域模型来承接业务决策对象，用明确的 binding 连接 GrowthBook、CMS 和渠道系统，并把校验、发布、审计、回滚收进一个受控治理闭环里。
+在领域治理台分支，本 Skill 处理这类 `多系统配置失配 + 发布风险高 + 边界不清` 的问题，并把这类后台定义为一个 `operations console / domain governance console`：用统一的领域模型来承接业务决策对象，用明确的 binding 连接 GrowthBook、CMS 和渠道系统，并把校验、发布、审计、回滚收进一个受控治理闭环里。
 
 ## Description
 
-把新 C 端业务的配套后台视为 `领域治理台`，而不是普通 CRUD 页面。
+先把产品识别为内部 SaaS，再区分任务/审批工具、数据维护台与领域治理台。只有需要治理业务发布的场景才使用完整的治理台模型。
 
-这个 skill 的目标不是帮用户列几个菜单，而是帮用户形成一套完整判断：
+这个 skill 的目标是形成一套完整判断：
 - 这个后台到底在治理什么
 - 哪些对象由后台拥有，哪些只是在外部系统里被引用
-- 页面结构如何服务建模、校验、发布和审计
+- 页面结构如何服务用户完成任务，以及适用时的建模、校验、发布和审计
 - 控制面、运行时和外部系统如何分层
 
 详细概念和样例放在 references 中，本文件只保留方法论主流程。
 
 ## Rules
 
-- 先用抽象概念建模，再落具体术语；默认先写 `Domain / DecisionPoint / Strategy / *Binding`，不要直接把 `Scene / Recipe` 当通用模型。
+- 先分类产品和用户任务，再决定模型；简单审批/工单不强造 `Strategy`、实验对象或业务 `PublishOrder`。
+- 内部 SaaS 的视觉与交互按 [内部 SaaS 界面](references/internal-saas-ui.md)；用户指定 Linear 时以其精度、层级和紧凑任务布局为参考，并沿用项目已确认的品牌与组件。
+- 用 [设计质量检查](references/design-quality-review.md) 完成设计和交付；Impeccable 是可引用的方法，不要求安装外部插件、修改 hooks 或执行远程脚本。
+- 外部审批系统持有决策时优先采用其原生表单与操作；本站只持有申请入口、执行与回执，避免重复建设审批人后台。审批通过、执行成功与真实生效分别展示。
+- 对确认为领域治理台的场景，先用抽象概念建模，再落具体术语；默认先写 `Domain / DecisionPoint / Strategy / *Binding`，不要直接把 `Scene / Recipe` 当通用模型。
 - 不要把外部主实体硬建成本地治理对象；主权在 CMS、GrowthBook、Dittofeed 等系统时，优先建 `Binding`。
 - 不要把 `ContentBinding` 和 `DeliveryBinding` 混成一个模糊引用字段。
 - 不要为了形式统一而强造 `Strategy`；当渠道主权在外部系统时，只建 `DecisionPoint + Binding`。
-- 页面结构必须服务校验、发布、审计和回滚；只有 CRUD 没有 `PublishOrder` 的方案不算治理台。
+- 领域治理台的页面结构必须服务校验、发布、审计和回滚；此时只有 CRUD 没有受控发布对象的方案不算治理台。审批/工单工具使用自己的申请、决策、执行、回执生命周期，不为形式统一增加发布单。
 - 运行时不应跨 DC 同步强依赖控制面；默认消费区域内可读的发布结果或缓存。
 - 跨系统的 variant 身份用**人话字符串 slug**（`summer_banner_v2`），admin 拥有它，外部系统按 string 存。禁用 DB 主键或 JSON 结构体作为跨系统身份。见 `references/cross-system-variant-key.md`。
 - A/B 正交维度不过度拆分：**业务上总是一起改的两块要并成一个对象**（例如 banner 内容 + paywall 路由）。每多一个独立 A/B 对象翻倍 drift 风险与运维复杂度。
-- 跨系统强校验只放在**发布 preflight**；combobox、提示、copy 按钮是润滑剂，真正的兜底在 `POST /publish-orders` 上的 `detectDrift()`。
+- 对涉及 CMS/GrowthBook 等外部配置的治理台，配置漂移强校验放在**发布 preflight**，例如 `POST /publish-orders` 的 `detectDrift()`；表单提示不能替代该校验。此规则不限制认证/授权核验：申请提交、审批结果接收与每次执行前仍须按各自边界检查身份、资源、参数和权限。
 - Schema 演进按 **5 阶段相位**走：doc → additive read → 并行表 backfill → consumer 切换 → (可选) 写穿 → drop 旧表。每阶段独立可回滚。见 `references/migration-phasing.md`。
 
 ## Method
 
 ### Step 1 - 判断是不是领域治理台
 
-先判断当前要设计的是不是本 skill 处理的对象。
+先确认系统是否为内部 SaaS、用户是谁、要完成什么工作，再选择下列分支。本 Skill 可用于 C 端业务的内部配套后台，也可用于员工权限申请、审批、工单等内部产品。系统面向内部不意味着自动属于领域治理台。
 
 判断表：
 
 | 类型 | 典型特征 | 是否适合本 skill |
 |------|---------|----------------|
-| 数据维护台 | 维护孤立主数据，无复杂生命周期 | 否 |
-| 工作流操作台 | 以人工处理、审批流转、工单操作为中心 | 部分适合 |
+| 数据维护台 | 维护孤立主数据，无复杂生命周期 | 使用任务信息架构和界面规则；不引入治理发布模型 |
+| 工作流操作台 | 以申请、审批流转、工单操作为中心 | 使用申请/决策/执行/回执模型与外部流程绑定 |
 | 领域治理台 | 以业务决策对象为中心，需要校验、发布、审计、回滚 | 是 |
 
 只要满足以下多数条件，就按领域治理台设计：
@@ -59,6 +63,10 @@ description: 为新 C 端业务或新功能设计“领域治理台”型管理�
 - 存在规则、场景、方案、实验、内容引用、投放对象等概念
 - 配置不能“改完即生效”，而要经过验证、审批或发布
 - 同时依赖 CMS、实验平台、审批系统、渠道系统中的两类及以上
+
+**工作流分支**：先识别 `Application / Decision / Execution / Receipt` 的实际 owner；申请期望值和最终批准值分别保存，执行必须绑定批准的目标与参数。外部流程已经提供审批表单时，页面只保留申请与结果。可引用 [异步状态机](references/async-publish-state-machine.md) 的持久意图、补偿与对账原则；不要复制其中 S3/发布状态名或一律自动回滚。完成后进入界面设计与质量检查。
+
+**治理台分支**：继续 Step 2–10，以下 CMS/GrowthBook/渠道模型仅在实际依赖这些系统时适用。
 
 ### Step 2 - 先拆主权
 
@@ -228,7 +236,9 @@ Dry Run 的标准输出不应只有 true / false，至少应包含：
 
 ## Output
 
-一个合格的设计产出，至少应包含：
+所有分支都应交付：产品分类与角色任务、对象/外部系统主权、主要旅程与异常恢复、页面结构与语义状态、视觉依据和渲染证据、明确的不做项。内部 SaaS 的视觉值写到项目 `DESIGN.md` 或等价文档，不把某个项目的 HEX 值写成公司通用规则。
+
+确认为领域治理台的设计还应包含：
 
 1. 一句话定义这个后台的本质
 2. 主权拆分：Admin / CMS / GrowthBook / Dittofeed / Runtime
@@ -245,6 +255,9 @@ Dry Run 的标准输出不应只有 true / false，至少应包含：
 - `docs/plans/YYYY-MM-DD-<topic>-admin-design.html`
 
 ## References
+
+- [references/internal-saas-ui.md](references/internal-saas-ui.md) — 内部 SaaS / Linear 风格的任务界面、页面分工、信息密度与响应式
+- [references/design-quality-review.md](references/design-quality-review.md) — 参考 Impeccable 的设计、审查与交付方法，不依赖外部执行工具
 
 - [references/domain-model.md](references/domain-model.md) — 完整参考方案：概念总表、关系总览、主权判断、三个例子映射
 - [references/admin-ia-and-flows.md](references/admin-ia-and-flows.md) — 页面信息架构、角色任务、核心操作流
@@ -294,3 +307,14 @@ Dry Run 的标准输出不应只有 true / false，至少应包含：
 - push：`DecisionPoint + DeliveryBinding`
 - GrowthBook：`ExperimentBinding`
 - Runtime：消费已发布结果，而不是直接强依赖控制面
+
+
+### Good — 内部权限申请工具
+
+用户要让员工申请 GitLab 权限、在飞书审批，采用 Linear 风格。
+
+- 分类为内部 SaaS / 工作流工具；本地拥有申请与授权执行，飞书拥有审批决策，GitLab 拥有实际成员权限。
+- 申请侧支持链接或 repo；飞书表单分别展示申请角色和可编辑的授予角色，执行采用明确批准的值。
+- 本地展示审批、授权、生效三个阶段；原生飞书能够完成的审批不复制成本地审批人后台。
+- 页面采用克制的中性色、单一强调色、紧凑表单/表格和完整异常状态；实际品牌值由项目设计契约决定。
+- 不引入 CMS、GrowthBook、Strategy 或业务 PublishOrder；没有这些对象不影响其作为审批工具的完整性。

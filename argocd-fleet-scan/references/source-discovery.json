@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "tool": "argocd-fleet-scanner",
+  "owner": "argocd-fleet-scan",
+  "repo": "https://gitlab.addx.ai/DEV/argocd-fleet-scanner",
+  "researchCommit": "30d540a23f250cb773e2205cbf187b14e286f726",
+  "routeEntries": [
+    "README.md",
+    "PLAN.md",
+    "internal/auth/auth.go",
+    "cmd/scanner/main.go",
+    "cmd/scanner/history_proxy.go",
+    "cmd/scanner/settings_proxy.go",
+    "k8s/base/ingress.yaml",
+    "k8s/base/rollout.yaml",
+    "k8s/overlays/sg-devops/configmap.yaml",
+    "k8s/overlays/sg-devops/ingress-patch.yaml"
+  ],
+  "verification": "source-verified",
+  "deploymentConsistency": "pending",
+  "officialReferences": [],
+  "needsResearch": [
+    "Deployed image revision versus commit 30d540a (Image Updater tracks newest Harbor build)",
+    "Runtime login and read paths not exercised in this research"
+  ],
+  "apiDiscovery": {
+    "method": "Read cmd/scanner/main.go route registration and internal/auth at commit 30d540a.",
+    "ui": "https://argocd-fleet.addx.live",
+    "auth": "Server-side OAuth 2.0 Authorization Code with Casdoor (Feishu upstream); 7-day HMAC session cookie fleet-scanner-session; email only, no group check; no personal API token.",
+    "readPaths": [
+      "GET /",
+      "GET /api/scan-meta.json",
+      "GET /api/history.json",
+      "GET /api/events.json",
+      "GET /api/settings.json"
+    ],
+    "publicPaths": [
+      "GET /healthz",
+      "GET /oauth2/login",
+      "GET /oauth2/callback"
+    ],
+    "writePaths": [
+      "POST /api/settings.json (RSI daily MR cap 0-20; RSI_ADMIN_EMAILS only)"
+    ],
+    "network": "sg-devops ALB with office security group sg-0db0926ae86d282d3; office network or VPN only.",
+    "configuredTargets": 14,
+    "targetsNote": "k8s/overlays/sg-devops/configmap.yaml at main 832ecc4 (checked 2026-11-20) lists 14 clusters including cn-prod tencent-100052802231-cn-prod; Linode clusters are not included.",
+    "coverage": "Scanner HTTP routes mapped from source; runtime pending"
+  },
+  "deploymentEvidence": {
+    "repo": "https://gitlab.addx.ai/DEV/k8s",
+    "researchCommit": "47800f690df48d1f46174593809dd67e9773a48e",
+    "path": "docs/plans/2026-07-20-image-updater-git-writeback.md",
+    "notes": "Names DEV/argocd-fleet-scanner project1533 and application CR source ownership; does not establish current runtime auth/API/source revision."
+  },
+  "consumerEvidence": {
+    "repo": "https://gitlab.addx.ai/engineering/skills",
+    "researchCommit": "bac8d3ee819650381b8a613a6e8526c153d7b244",
+    "paths": [
+      "skills/argocd-fleet-scan/SKILL.md"
+    ]
+  }
+}

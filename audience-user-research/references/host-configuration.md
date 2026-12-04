@@ -6,7 +6,7 @@ Use the one transport the host actually provides:
 
 - Hermes and other tool-only hosts use their registered named Audience operations. The Hermes Skill bundle does not
   install this repository's `scripts/` or `src/`, so it must not attempt a Python CLI fallback.
-- Any Agent running a complete Skill installation can use the package's standard-library Python client from any
+- Any Agent running a complete canonical Skill clone can use the repository's standard-library Python client from any
   working directory:
 
 ```bash
@@ -15,7 +15,7 @@ python3 /absolute/path/to/skills/product/audience-user-research/scripts/api.py c
 ```
 
 The complete bundle includes `SKILL.md`, `references/`, `scripts/`, `src/` and `contracts/`. Do not install a second
-client, construct raw HTTP, or ask for Typeform/Brevo credentials when either supported transport is available.
+client, construct raw HTTP, or ask for Typeform/Mailchimp credentials when either supported transport is available.
 `AUDIENCE_PLATFORM_BASE_URL` is accepted only for `https://audience-workflow-api-prod-us.addx.live` and
 `https://audience-workflow-api-staging-us.addx.live`. Any other HTTPS host fails with `origin_not_allowed` before the
 Project key is placed on a request. HTTP is only for localhost when `AUDIENCE_ALLOW_LOCALHOST_HTTP_FOR_TESTS=1`.
@@ -96,4 +96,4 @@ hosts use their own transport timeouts.
 
 A contract in this checkout describes the intended client surface. Current availability comes from the deployed
 self-context, readiness, capabilities and operation responses. A local green test or configured key does not prove an
-environment has enabled Typeform, DATA sensors or Brevo.
+environment has enabled Typeform, DATA sensors or Mailchimp.

@@ -4,7 +4,7 @@
 
 ## 目标与已有凭据
 
-Official tccli selected explicit profile SecretId/SecretKey or approved temporary STS. Current CN prod 100014919455; staging/tech 100052802231.
+Official tccli selected explicit profile SecretId/SecretKey or approved temporary STS. Current CN prod has two clusters: 100014919455 (cn-main) and 100052802231 (cn-prod, cls-302bzai9); staging/tech 100052802231.
 
 环境/域名/profile 以 owner SKILL 为准；只使用本次目标，不扫描其它 profile 或失败后自动换环境。凭据通过批准机制私密注入；不在命令参数、日志、聊天、仓库或回执中输出。
 

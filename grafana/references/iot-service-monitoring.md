@@ -82,4 +82,4 @@ title: iot-service-monitoring
 - 通用 Grafana 操作仍走 `grafana`。
 - 日志、工单、设备事件排查走 `troubleshooting`。
 - PromQL 直查走 `prometheus`。
-- 本文不负责直接改 dashboard/alert：产出建议后由 `grafana` 或 `grafana-dashboard-alert-update` 执行变更。
+- 本文不负责直接改 dashboard/alert：产出建议后由 `cicd-developer`（Dashboard-as-Code / vmalert）执行变更。

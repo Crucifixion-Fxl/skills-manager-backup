@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "tool": "argocd-fleet-scanner",
+  "owner": "argocd-fleet-scan",
+  "status": "source-verified-runtime-pending",
+  "contract": "saas-access.md",
+  "notes": "源码 commit 30d540a：UI https://argocd-fleet.addx.live，办公网/VPN 可达；Go 服务自身做 Casdoor（飞书）OAuth Authorization Code 登录，7 天 HMAC 会话 Cookie，只按邮箱识别，无个人 API token；只读路径 /、/api/scan-meta.json、/api/history.json、/api/events.json、GET /api/settings.json；唯一写路径 POST /api/settings.json 仅 RSI_ADMIN_EMAILS。不要把 ArgoCD token、本地 kubectl 身份或浏览器 Cookie 套到 scanner。",
+  "runtimeCallsPerformed": false,
+  "credentialHandling": "No login, credential reads, token issuance, global installation or SaaS business calls performed.",
+  "researchCommit": "30d540a23f250cb773e2205cbf187b14e286f726"
+}

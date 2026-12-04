@@ -328,8 +328,8 @@ patches:
 | eu-staging | `harbor-39070-eu-staging.addx.live` |
 | sg-devops | `harbor-12571-sg-devops.addx.live` |
 | us-prod-data | `harbor-76949-us-data.addx.live` |
-| eu-prod-data | `harbor-76949-eu-data.addx.live` |
 | cn-k8s (TKE prod，100014919455) | `harbor-cn.addx.live` |
+| cn-tke-prod (TKE prod，100052802231) | `harbor-02231-cn-prod.addx.live` |
 | cn-tke-staging (100052802231) | `harbor-02231-cn-staging.addx.live`（部署内网入口） |
 | cn-tke-tech-service (100052802231，目录准入 allowed / verified) | `harbor-02231-cn-tech-service.addx.live` |
 | us-tech-service-gke | `harbor-a4xt-us-tech.addx.live` |
@@ -337,7 +337,7 @@ patches:
 
 CN staging 的 Pod 镜像示例为 `harbor-02231-cn-staging.addx.live/base/<name>:<tag>`；SG 同步使用同一 registry 的 `harbor-02231-cn-staging-pub.addx.live`。采用内网域名前，确认平台同步的 `harbor-registry-secret` 在 Docker `auths` 中有精确内网 hostname；缺失则先由平台补齐并验证，不自动切换现存 image refs 或 Secret。网络、token realm 与部署证据见 [Harbor 双入口合同](../../harbor/SKILL.md)。
 
-CN tech-service 私网与受限公网入口已于 2026-10-19 核验，见 [准入回执](../../cicd-developer/references/cn-tech-service-admission-2026-10-19.md)；`harbor-02231-cn-tech-service-pub.addx.live` 用于获准的外部同步。平台组件使用 `harbor-registry-pull`，不能照抄 staging 的 Secret 名；应用仍须核验实际 Secret 分发、精确 hostname auth key、镜像及 AppProject source/destination/kind。目录准入不替代这些逐应用门禁。
+CN tech-service 私网与受限公网入口已于 2026-10-19 核验，见 [准入说明](../../cicd-developer/references/cn-tencent-migration.md)；`harbor-02231-cn-tech-service-pub.addx.live` 用于获准的外部同步。平台组件使用 `harbor-registry-pull`，不能照抄 staging 的 Secret 名；应用仍须核验实际 Secret 分发、精确 hostname auth key、镜像及 AppProject source/destination/kind。目录准入不替代这些逐应用门禁。
 
 ## overlays/staging-us/external-secret.yaml
 
@@ -437,10 +437,10 @@ spec:
 | `aws-002497567426-us-tech-service/` | us-eks-tech-service |
 | `aws-010840394398-eu-tech-service/` | eu-eks-tech-service |
 | `aws-769494896000-us-data/` | us-prod-data |
-| `aws-769494896000-eu-data/` | eu-prod-data |
 | `aws-390709477306-us-staging/` | us-staging |
 | `aws-390709477306-eu-staging/` | eu-staging |
 | `tencent-100014919455-cn-main/` | cn-k8s (TKE prod) |
+| `tencent-100052802231-cn-prod/` | cn-tke-prod (TKE prod) |
 | `tencent-100052802231-cn-staging/` | cn-tke-staging |
 | `tencent-100052802231-cn-tech-service/` | cn-tke-tech-service（目录准入 allowed，逐应用权限仍须核验） |
 | `gcp-a4xcloud-tech-service-us-us-tech-service/` | us-tech-service-gke |

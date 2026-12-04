@@ -248,7 +248,7 @@ CONFIG_KEYS = {"channel_id", "chat_id", "owner_open_id", "owner_app_id", "mirror
                "people_api", "remove_extras", "agents", "buzz_cli", "buzz_cli_sha256", "lark_cli", "desk_pubkey"}
 OPTIONAL_CONFIG_KEYS = {"reaction_map", "identity", "message_format", "feishu_sender_allowlist", "feishu_unmapped_senders",
                        "buzz_unmapped_senders", "buzz_unmanaged_agents", "membership_sync", "reaction_sync", "people_cache_file",
-                        "binding_claim"}
+                        "binding_claim", "auto_add_owner_bot"}
 # Config feishu_sender_allowlist: only these Buzz pubkeys' Feishu messages are mirrored into Buzz (absent = everyone
 # who is mapped and in the channel, as before). At most this many distinct pubkeys.
 MAX_SENDER_ALLOWLIST = 50
@@ -1621,17 +1621,19 @@ def preflight_existing_chat(chat: Mapping[str, Any], *, owner_open_id: str, bots
 
 def plan_membership(*, desired_users: set[str], desired_bots: set[str], actual_users: set[str],
                     actual_bots: set[str], owner_open_id: str, owner_app_id: str, managed_bots: set[str],
-                    remove_extras: bool, protected: frozenset[str] = frozenset()) -> MembershipPlan:
+                    remove_extras: bool, protected: frozenset[str] = frozenset(),
+                    auto_add_owner_bot: bool = True) -> MembershipPlan:
     """Users are ids in the chosen identity space (`owner_open_id` is the owner's id there, whatever its kind);
     `protected` are users that stay whoever else is wanted (the group's own owner)."""
     users_want = set(desired_users) | {owner_open_id} | set(protected)
     foreign = set(actual_bots) - set(managed_bots) - {owner_app_id}
-    capacity = max(MAX_BOTS_PER_CHAT - len(foreign) - 1, 0)
+    owner_bot = {owner_app_id} if auto_add_owner_bot or owner_app_id in actual_bots else set()
+    capacity = max(MAX_BOTS_PER_CHAT - len(foreign) - len(owner_bot), 0)
     wanted = set(desired_bots) - {owner_app_id}
     # Bots already in the group keep their seat; newcomers queue by app id.
     order = sorted(wanted & set(actual_bots)) + sorted(wanted - set(actual_bots))
     kept, blocked = order[:capacity], sorted(order[capacity:])
-    bots_want = set(kept) | {owner_app_id}
+    bots_want = set(kept) | owner_bot
     remove_users: list[str] = []
     remove_bots: list[str] = []
     if remove_extras:
@@ -3283,6 +3285,8 @@ def _validated_config(cfg: Any) -> dict[str, Any]:
         raise GroupSyncError("config lark_cli must point at lark-cli")
     if not isinstance(cfg["remove_extras"], bool):
         raise GroupSyncError("config remove_extras must be true or false")
+    if not isinstance(cfg.get("auto_add_owner_bot", True), bool):
+        raise GroupSyncError("config auto_add_owner_bot must be true or false")
     if "reaction_map" in cfg:
         _check_reaction_map(cfg["reaction_map"])
     if "feishu_sender_allowlist" in cfg:
@@ -3905,7 +3909,9 @@ def preflight_command(config_path: Path, mode: str, chat_id: str | None, *, base
                     "error_code": exc.code}
         _, actual_bots = clients.owner.members(chat_id)
         members = clients.buzz.members(cfg["channel_id"])
-        wanted = _desired_agent_bots(cfg, members) | {cfg["owner_app_id"]}
+        wanted = _desired_agent_bots(cfg, members)
+        if cfg.get("auto_add_owner_bot", True):
+            wanted.add(cfg["owner_app_id"])
         result = preflight_existing_chat(chat, owner_open_id=cfg["owner_open_id"],
                                          bots_to_add=len(wanted - set(actual_bots)),
                                          remove_extras=cfg["remove_extras"])
@@ -3960,6 +3966,8 @@ def create_chat_command(config_path: Path, name: str, *, base_env: Mapping[str, 
     cfg = load_config(config_path)
     if cfg["chat_id"]:
         raise GroupSyncError("config is already bound to a chat; refusing to create another")
+    if not cfg.get("auto_add_owner_bot", True):
+        raise GroupSyncError("create-chat uses the owner app bot; create as user and bind the existing chat")
     intent = Path(config_path).with_name(Path(config_path).name + CREATE_INTENT_SUFFIX)
     if intent.exists() or intent.is_symlink():
         raise GroupSyncError(f"an earlier create-chat may already have created the group ({intent.name} remains): "
@@ -4340,7 +4348,7 @@ class Round:
         self.report["claim_published"] = 1
 
     def _tell_stop(self, reason: str, winner: BindingClaim) -> None:
-        """Once per conflict, in the group (the owner's bot) and in the channel (the mirror). A failed notice is retried
+        """Once per conflict, in the group and in the channel (the mirror). A failed notice is retried
         with the same idempotency key (Feishu) or the same event id (Buzz) while that still dedupes, then given up."""
         name = winner.name or winner.mirror[:12]
         text = {"same_channel": f"飞书群同步：本频道已由「{name}」所在的机器同步，这边已停。",
@@ -4365,7 +4373,12 @@ class Round:
             self.persist()
             try:
                 if side == "feishu":
-                    self.clients.owner.send(self.cfg["chat_id"], text, "claim-" + note)
+                    if self.cfg.get("auto_add_owner_bot", True):
+                        sender = self.clients.owner
+                    else:
+                        self.verify_desk()
+                        sender = self.proxy_client()
+                    sender.send(self.cfg["chat_id"], text, "claim-" + note)
                 else:
                     self._mirror_publish(9, [["h", self.cfg["channel_id"]]], text, created_at=first)
             except GroupSyncError:
@@ -4408,7 +4421,8 @@ class Round:
         plan = plan_membership(desired_users=desired_users, desired_bots=desired_bots,
                                actual_users=actual_users, actual_bots=set(self.bot_members),
                                owner_open_id=self.owner_id, owner_app_id=cfg["owner_app_id"],
-                               managed_bots=managed, remove_extras=remove_extras, protected=protected)
+                               managed_bots=managed, remove_extras=remove_extras, protected=protected,
+                               auto_add_owner_bot=cfg.get("auto_add_owner_bot", True))
         withheld = report["removals_withheld"]
         plan, reason = guard_removals(plan, unmapped=report["unmapped_members"], allow_bulk=self.allow_bulk_removal)
         report["removals_withheld"] = reason or withheld

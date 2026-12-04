@@ -1,0 +1,25 @@
+{
+  "$schema": "http://iglucentral.com/schemas/com.snowplowanalytics.self-desc/schema/jsonschema/1-0-0#",
+  "self": {
+    "vendor": "com.tracking_lab",
+    "name": "kbtv_video_first_frame",
+    "format": "jsonschema",
+    "version": "1-0-0"
+  },
+  "type": "object",
+  "properties": {
+    "playback_attempt_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "initialize_elapsed_ms": {
+      "type": "integer",
+      "minimum": 0
+    }
+  },
+  "required": [
+    "playback_attempt_id",
+    "initialize_elapsed_ms"
+  ],
+  "additionalProperties": false
+}

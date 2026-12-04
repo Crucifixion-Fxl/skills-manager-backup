@@ -31,7 +31,7 @@ import json
 import re
 import shutil
 import subprocess
-from datetime import UTC, datetime
+from datetime import timezone, datetime
 from pathlib import Path
 from typing import Any, Callable
 from urllib.parse import quote, urlsplit
@@ -300,7 +300,7 @@ def build_receipt(request: dict[str, Any], snapshot: dict[str, Any], source: str
         "review_state": review, "source": source, "binding_role": role[0], "binding_role_source": role[1],
         "verified": result == "VERIFIED", "result": result, "errors": errors,
         "gap": {"reason": primary, "owner": owner, "next_action": action} if primary else None,
-        "verified_at_utc": datetime.now(UTC).isoformat(),
+        "verified_at_utc": datetime.now(timezone.utc).isoformat(),
     }
 
 

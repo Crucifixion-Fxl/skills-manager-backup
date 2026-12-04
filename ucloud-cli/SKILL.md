@@ -33,8 +33,8 @@ description: 通过 UCloud CLI 管理 UCloud 云资源。当用户提到 UCloud�
 # 首次初始化（交互式，自动创建 default profile）
 ucloud init
 
-# 添加新 profile
-ucloud config add --profile <name> --public-key <key> --private-key <key>
+# 添加新 profile：不要用 --public-key / --private-key 参数传 key（会进 shell history 和进程列表），
+# 用交互式 `ucloud init`，或由用户本人在终端私下输入
 
 # 查看已有 profile
 ucloud config list
@@ -295,3 +295,9 @@ ucloud api --Action PutFile ...  ← 应提醒用户使用 us3cli
 | 场景 | 条件 |
 |------|------|
 | 紧急故障恢复 | 用户明确声明紧急情况，可简化确认流程（仍需展示命令） |
+
+## 平台服务协作
+
+- Buzz **devops** · `@运维需求处理`。先用相关 skill 自查、自助，做不了的运维、SRE 需求和问题带着证据来：仓库和权限、构建和流水线、镜像、ArgoCD、Vault 权限和密钥、Apollo，以及云资源、网络、DNS、证书、集群和节点、日志和监控平台、线上故障；Agent 自行处理或分发，做不了时转负责人季润丰、吕强、丁哲炜。
+
+按[平台服务转交流程](../../agent-harness/service-channel-setup/references/service-handoff.md)核对成员并由 AI 在已绑定的 Buzz Channel 提问或提需求。需要平台方动手时，交给已登记的本机 Buzz Agent，结果回原话题。

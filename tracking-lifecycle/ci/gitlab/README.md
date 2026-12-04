@@ -100,3 +100,7 @@ Hook 由 Skill 无 shell 执行，非零退出或任一输出缺失/空文件即
 `tracking:publish` 使用 `TMT_TOKEN` 调用现有 `onlineRelease`，且不能执行项目 hook。结果是 `release.json`；非 PASS 时现有生产部署 job 不应运行。如果 API 结果未知、生产 Iglu 回读不一致或平台发布后 App 部署失败，先检查平台当前状态与 prod schema，处理已发生的副作用，不自动重发另一候选。
 
 在目标 GitLab 实例用 CI Lint 检查 include、stage、job token allowlist 和实际 Runner 配置后再启用保护分支发布。当前模板在本仓库只经过 YAML 解析与 Skill 单测，没有真实 GitLab pipeline、平台 PAT 或 Naturehood staging 验收记录。
+
+## 4. MR 的本地检查
+
+开发者复用项目已有测试，在本机生成 Markdown。提 MR 时将内容写入描述，供中央 Code Review 查看。普通 MR 不需要在业务仓增加采集作业。具体命令见[本地 MR 证据](../../references/local-tdd.md#本地-mr-证据)。生产发布继续使用本页前面的独立门禁。

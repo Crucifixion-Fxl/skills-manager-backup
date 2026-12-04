@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # /// script
-# requires-python = ">=3.11"
+# requires-python = ">=3.10"
 # dependencies = []
 # ///
 """只读核验 Issue 提交/更新回执：同一组实时 GET 同时证明 marker 评论与评审状态。

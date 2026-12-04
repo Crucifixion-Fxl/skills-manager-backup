@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "capability": "deadline-review-verdict/v1",
+  "flag": "CODE_REVIEW_DEADLINE_VERDICT_ENABLED",
+  "requires_bounded_execution": "CODE_REVIEW_BOUNDED_EXECUTION=true",
+  "requires_phased_execution": "CODE_REVIEW_PHASED_EXECUTION=true",
+  "requires_ci_assessment_flag": "CODE_REVIEW_CI_ASSESSMENT_ENABLED=true",
+  "requires_ci_assessment_capability": "ci-review-assessment/v1",
+  "validation_option": "deadlineVerdictEnabled",
+  "cli_options": ["--ci-assessment", "--deadline-verdict"],
+  "result_field": {
+    "name": "ci_assessment",
+    "shape": "same as ci-review-assessment/v1; no new result fields",
+    "required_review_complete": "false for a partial conditional result",
+    "reviewed_scope": "non-empty list of actually reviewed source, behavior, or review areas",
+    "remaining_checks": "non-empty list of actual unreviewed scope; every item must have blocking=false and a specific basis",
+    "incomplete_reasons": "non-empty list preserving the actual coverage gap",
+    "red_lines": "empty for a partial pass; in this CI policy, only confirmed findings belong in red_lines"
+  },
+  "partial_conditional": {
+    "conclusion": "有条件通过",
+    "score": "N/A",
+    "should_pass": true,
+    "required_review_complete": false,
+    "all_remaining_checks_nonblocking": true
+  },
+  "blocking": "A remaining item, including an uncertain P0 candidate, blocks only when fixed facts bind it to a changed path and behavior, show a direct impact on this MR, and name the concrete evidence and outcome that clear it. Otherwise keep the candidate nonblocking and out of red_lines. Elapsed time, unfinished work, a missing coverage record by itself, a ledger entry, or a broad firmware baseline unknown is not a blocker.",
+  "runtime_boundary": "Trusted CI alone decides whether the research cutoff has elapsed and the synthesis phase may use this contract. A model field or local flag does not prove the cutoff.",
+  "fail_closed": "Missing base material, review not started, missing or invalid root output, runtime failure, and result rendering or publication failure cannot be converted to a passing verdict.",
+  "priority": "When the full opt-in is active, only confirmed findings belong in red_lines; uncertain P0 candidates use the concrete blocker test above. The partial conditional verdict exception is available only in trusted post-cutoff synthesis and overrides only the incomplete-to-verdict mapping in ci-review-assessment/v1. All local and legacy CI runs retain their existing rules; evidence access and receipt integrity are unchanged."
+}

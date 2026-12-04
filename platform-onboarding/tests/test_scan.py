@@ -179,6 +179,14 @@ class InventoryTests(unittest.TestCase):
         self.assertEqual(len(ids), len(set(ids)))
         result = scan.catalog(root, scan.scan(root), registry)
         self.assertGreater(len(result['tools']), 49)
+        device_cloud = next(item for item in registry['tools'] if item['id'] == 'device-cloud')
+        self.assertEqual(device_cloud['owner'], 'device-cloud')
+        self.assertEqual(device_cloud['businessConsumers'], [
+            'device-cloud-host-usage', 'kb-testing', 'vh-testing', 'vn-testing',
+            'guard-testing', 'firmware-testing', 'golf-testing',
+        ])
+        self.assertEqual(device_cloud['accessProfile'], 'skills/hardware/device-cloud/references/auth-profile.json')
+        self.assertFalse((root / 'skills/quality/testing-runtime/references/auth-profile.json').exists())
         for item in registry['tools']:
             self.assertNotIn(item['owner'], {'remote-web-session', 'tracker-manager'})
             for field in ('accessProfile', 'authDiscovery', 'sourceDiscovery'):

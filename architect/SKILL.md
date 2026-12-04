@@ -240,7 +240,7 @@ cat > CLAUDE.md <<'EOF'
 - `addx:{system-specific}` —— 如 `dev-infra` / `operations-console-design` / `marketing-cms` ...
 
 ## 规约（违反会被 review 拦截）
-- **做架构 / 接口 / 数据契约变更前，必读 `docs/architecture/<system>/<component>/adrs/` + `docs/architecture/adrs/` 里所有 `Accepted` 状态的 ADR**（不只是看标题，要读 Decision Outcome + Consequences 全文）；老仓若仍有 `docs/adr/` / `docs/adrs/` 也要读，但新 repo-wide ADR 不再创建到旧路径。新决策推翻旧的就写新 ADR；旧 ADR 改为 `status: Superseded`，并在 `superseded-by` 数组写入新 ADR ID，**不删**
+- **做架构 / 接口 / 数据契约变更前，必读 `docs/architecture/<system>/<component>/adrs/` + `docs/architecture/adrs/` 里所有 `Accepted` 状态的 ADR**（不只是看标题，要读 Decision Outcome + Consequences 全文；有 `amended-by` 的要顺着读完所有修订）；老仓若仍有 `docs/adr/` / `docs/adrs/` 也要读，但新 repo-wide ADR 不再创建到旧路径。新决策推翻旧的就写新 ADR；旧 ADR 改为 `status: Superseded`，并在 `superseded-by` 数组写入新 ADR ID，**不删**
 - 跨 Component 调用走 ports interface（不准 import 对方 internal；CI: go-arch-lint / import-linter / ArchUnit）
 - 不准直连的外部服务：列具体几个（如 FCM / Stripe / GrowthBook 走中台）
 - 数据所有权：表 owner 唯一，跨 Component 取数走 ports 或事件
@@ -472,6 +472,8 @@ vertical-first 文档的核心风险是同一机制被 `index.html`、`app/`、`
 **待定 ADR**：当追问尚未得到回答、信息不足以做出决策时，**必须创建待定 Markdown ADR**（front matter `status: Pending`），而不是跳过不写。待定 ADR 记录已知的 Context 和 Options，**Decision Outcome 节明确写"需要回答以下问题才能决策：1) ... 2) ... 3) ..."**（不要写空 ADR / "TBD" / "待补"）。这样确保不确定的决策点被显式跟踪，不会在后续设计中被遗忘。Pending ADR 仍按影响范围放到正确 ADR 目录，不放临时目录。
 
 **改决策**：绝不删 ADR、绝不改已 Accepted 的 ADR 的决策内容 —— 要改就新写一条 ADR；新 ADR 的 `supersedes` 数组写旧 ADR ID，旧 ADR 改为 `status: Superseded` 且 `superseded-by` 数组写新 ADR ID（双向链；详见 adr-format.md 的 Status 生命周期段）。
+
+只改旧 ADR 一部分时用 `amends`（旧 ADR 保持 Accepted 并补 `amended-by`），不 supersede；多个 session 在不同分支并行写 ADR 时由协调者统一发号、索引标注所在分支，详见 [`references/adr-format.md`](references/adr-format.md) 的局部修订与并行 session 段。
 
 **ADR 落地位置（按影响范围三选一）**：① 单 Component 决策 → `docs/architecture/<system>/<component>/adrs/NNNN-*.md`（树 1）；② vertical 内部决策（如 sync 的 Phase 1/2 路线、share 的端云签名方案）→ `docs/architecture/verticals/<vertical>/adrs/NNNN-*.md`（树 2，编号独立从 0001 起，见 [§2.0.1](#201-vertical-视图准入规则-vs-system-子树视图)）；③ 跨 vertical 元决策 / repo-wide 决策（如 modular-monolith、vertical 准入规则本身）→ `docs/architecture/adrs/NNNN-*.md`。
 
@@ -926,6 +928,22 @@ docs/testing/
 
 ---
 
+## 评审稿（发给评审人的方案）
+
+方案发到 Issue 或评审会时，评审人要判断的是“方案是否可行、还缺哪些决定”，不是复盘作者怎么想出来的。
+
+1. **正文只放最终方案和待确认问题**：首屏回答要解决什么、最终怎么做、范围与不做什么、还要谁确认什么。调研过程、执行流水、被否的上一版、版本对比和中间决策过程放到文末附录，或者不放。
+2. **待确认项写成疑问句或选择题**：每条写清 ① 确认什么（具体到字段、接口或数值）② 影响哪里（不确认会卡住哪一步、改动哪部分）③ 作者建议 ④ 由谁拍板。不写“规则待定”“需确认 X”这类陈述句。
+3. **发出前逐项核对待确认项**：到 Issue 讨论、PRD 正文和既往评审结论里查一遍。已有答案的直接写进正文并注明出处，不再列为待决。
+
+| ❌ | ✅ |
+|---|---|
+| 开头是“与 v1 的关系”“调研过程”，方案在第 4 节才出现 | 开头是方案摘要和待确认表，过程放附录 |
+| “5. 说明长度规则：待产品决策”（PRD 已写明） | 按 PRD 写入正文：“说明最长 500 字（PRD §3）” |
+| “需要确认附件上传失败的处理” | “附件上传失败时，按单个文件重试（A），还是整包重传（B）？影响上传接口与 App 重试 UI；建议 A；请 @产品 拍板” |
+
+---
+
 ## 文档 Review（`docs/TODO.html`）
 
 `TODO.html` 用三种状态跟踪所有待 review 条目：待做 / 进行中 / 已完成
@@ -938,6 +956,7 @@ Review 时重点检查：
 - US 状态是否与代码实现同步
 - Product / Architecture 对 Phase 划分的理解是否对齐
 - vertical `index.html` 是否有架构图、核心流程图、DDD 边界、代码结构和 `问题 -> SSOT -> 引用方式` 表
+- 评审稿是否符合 [评审稿](#评审稿发给评审人的方案)：正文只有最终方案与待确认问题，待确认项为疑问句或选择题且未在 Issue / PRD 中已有答案
 - 是否把进度状态、测试执行流水账写进了设计文档；这类内容应归 `dev-workflow` 的 `PROGRESS.html` 或项目进度页
 - 无 UI technical vertical 的 L3 是否用 public API / harness 作为黑盒入口，而不是强行要求 UI
 - **ADR 是否合规**：在正确的 ADR 目录、文件名是 `NNNN-*.md`、YAML front matter 五字段齐全；`/architect` 新建的正文使用 Context and Problem Statement + Considered Options〔≥2〕 + Trade-off Analysis + Decision Outcome + Consequences 标准模板。HTML 架构页有 ADR 索引表且与 `adrs/README.md` 同步；被推翻的旧 ADR 使用 `status: Superseded` + 非空 `superseded-by`（不删决策史）；`Pending` 状态必须列出需要回答的问题，不得只有 `TBD` / `待补`。对历史提升 ADR 或索引漂移的 review 严重级别按 `code-review` 判定，不反向改变本 authoring 默认值 —— 详见 [`references/adr-format.md`](references/adr-format.md)

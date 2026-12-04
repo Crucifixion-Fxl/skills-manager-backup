@@ -1,6 +1,6 @@
 ---
 name: cicd-platform
-description: A4x CICD 上线单平台（cicd.addx.live）的浏览器自动化操作 Skill。用于查询、创建和编辑上线单，添加项目，推进测试/校验/审批/灰度/验收流程，部署 PRE/GRAY/PROD，查看或取消部署，执行回滚、灰度开关、灰度比例调整、灰度白名单/黑名单、扩量前预扩容、放量切流与缩容、Apollo Review/Pre/Prod 发布，以及管理员挂起/恢复/跳步/回退。用户提到 CICD 平台、上线单、cicd.addx.live、上线单详情链接、灰度放量、预扩容、特批上线或平台部署按钮时使用。
+description: A4x CICD 上线单平台（cicd.addx.live）的浏览器自动化操作 Skill，只用于老的 Jenkins 服务；走 ArgoCD 的服务生产发布不需要上线单。用于查询、创建和编辑上线单，添加项目，推进测试/校验/审批/灰度/验收流程，部署 PRE/GRAY/PROD，查看或取消部署，执行回滚、灰度开关、灰度比例调整、灰度白名单/黑名单、扩量前预扩容、放量切流与缩容、Apollo Review/Pre/Prod 发布，以及管理员挂起/恢复/跳步/回退。用户提到 CICD 平台、上线单、cicd.addx.live、上线单详情链接、灰度放量、预扩容、特批上线或平台部署按钮时使用。
 ---
 
 # cicd-platform
@@ -139,3 +139,11 @@ AI：打开 /#/task/351/detail，确认上线单未作废/未挂起、项目为 
 用户：把上线单 420 的美国 PROD 调到 80%，并完成放量。
 AI：先读取线上灰度配置，明确“PROD 输入 80% → 实际 gray.ratio 20%”；若 20% 高于当前实际 gray 比例，先预扩容并等待成功，再经确认切流量，最后重新读取配置验证。
 ```
+
+## 平台服务协作
+
+- Buzz **gitsecops** · `@gitsecops-desk`。GitLab、共享 CI、Runner、缓存、CICD 接入与部署平台问题。
+- Buzz **devops** · `@运维需求处理`。先用相关 skill 自查、自助，做不了的运维、SRE 需求和问题带着证据来：仓库和权限、构建和流水线、镜像、ArgoCD、Vault 权限和密钥、Apollo，以及云资源、网络、DNS、证书、集群和节点、日志和监控平台、线上故障；Agent 自行处理或分发，做不了时转负责人季润丰、吕强、丁哲炜。
+- Buzz **backend-release** · `@release-agent`。后端上线流程的排期、灰度和上线确认；先用于询问与演练。
+
+按[平台服务转交流程](../../agent-harness/service-channel-setup/references/service-handoff.md)核对成员并由 AI 在已绑定的 Buzz Channel 提问或提需求。需要平台方动手时，交给已登记的本机 Buzz Agent，结果回原话题。

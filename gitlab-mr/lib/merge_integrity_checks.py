@@ -6,8 +6,8 @@ from collections import Counter
 from dataclasses import dataclass, field
 
 from merge_integrity_git import (
-    GitError, _decode, authored, blob, changed, content_lines, describe, git, git_bytes, renames, rev, short,
-    simulate,
+    GitError, TreeEntry, _decode, authored, changed, content_lines, describe, git, git_bytes, renames, rev, short,
+    simulate, tree_entry,
 )
 
 CHECKS = ("A", "B", "C", "D", "E")
@@ -47,10 +47,11 @@ class Drop:
     """Content an automatic merge would keep but the recorded merge does not."""
 
     path: str
-    lines: Counter          # dropped text lines (empty for binary)
-    binary_oid: str | None  # auto-merge object id when the file is binary
+    lines: Counter          # dropped text lines (empty for atomic entries)
+    original: TreeEntry     # full identity kept by the automatic merge
+    atomic: bool            # compare binary, gitlink and mode/type changes by full identity
     added_only: bool        # the merge only added lines on top of the automatic result
-    reset: bool             # deleted, binary replaced, or reset to one parent's version
+    reset: bool             # deleted, atomic identity replaced, or reset to one parent's version
 
 
 def two_parents(merge: str) -> tuple[str, str] | None:
@@ -64,29 +65,33 @@ def merge_drops(merge: str, parents: tuple[str, str]) -> tuple[str, list[Drop]]:
     sides = (*parents, *git("merge-base", "--all", *parents).split())
     drops: list[Drop] = []
     for path in sorted(changed(auto, merge) - conflicts):
-        a_oid, m_oid = blob(auto, path), blob(merge, path)
-        if a_oid == "-":
+        a_entry, m_entry = tree_entry(auto, path), tree_entry(merge, path)
+        if a_entry is None:
             continue  # the merge introduced a file the replay does not have: an addition
-        a_lines, m_lines = content_lines(a_oid), content_lines(m_oid)
-        if a_lines is None or (m_lines is None and m_oid != "-"):
-            drops.append(Drop(path, Counter(), a_oid, False, True))
+        a_lines, m_lines = content_lines(a_entry), content_lines(m_entry)
+        if a_lines is None or (m_entry is not None and
+                               (m_lines is None or a_entry.mode != m_entry.mode)):
+            drops.append(Drop(path, Counter(), a_entry, True, False, True))
             continue
         lost = Counter(a_lines) - Counter(m_lines or ())
-        reset = m_oid == "-" or m_oid in {blob(p, path) for p in sides}  # a parent's or a base's version
-        drops.append(Drop(path, lost, None, not lost, reset))
+        reset = m_entry is None or m_entry in {tree_entry(p, path) for p in sides}
+        drops.append(Drop(path, lost, a_entry, False, not lost, reset))
     return auto, drops
 
 
-def present(lines: Counter, ref: str, paths: set[str], binary_oid: str | None) -> bool:
+def present(drop: Drop, ref: str, paths: set[str]) -> bool:
     """True when ref holds the dropped content at one of the candidate paths."""
     for path in paths:
-        oid = blob(ref, path)
-        if binary_oid is not None:
-            if oid == binary_oid:
+        entry = tree_entry(ref, path)
+        if drop.atomic:
+            if entry == drop.original:
                 return True
             continue
-        have = content_lines(oid)
-        if have is not None and not (lines - Counter(have)):
+        if entry is None:
+            continue
+        # Text loss is line-level; a later chmod does not remove the source's lines.
+        have = content_lines(entry)
+        if have is not None and not (drop.lines - Counter(have)):
             return True
     return False
 
@@ -108,7 +113,8 @@ def check_a(report: Report, t: str, s: str, bases: list[str], tree: str, conflic
             if old == new:
                 continue
             for path in sorted(changed(old, new) - conflicts):
-                if not (blob(t, path) == blob(old, path) and blob(tree, path) == blob(t, path) != blob(s, path)):
+                if not (tree_entry(t, path) == tree_entry(old, path) and
+                        tree_entry(tree, path) == tree_entry(t, path) != tree_entry(s, path)):
                     continue
                 if authored(f"{old}..{t}", path):
                     warn.add(path)
@@ -141,7 +147,8 @@ def check_b(report: Report) -> None:
         edited = [d.path for d in drops if d.added_only]
         if reset:
             report.add("B", "FAIL", f"{describe(merge)}: {len(reset)} non-conflict file(s) reset to one parent, deleted "
-                       "or replaced (binary) although the automatic merge keeps both sides", reset, commit=short(merge))
+                       "or replaced (binary/gitlink/mode) although the automatic merge keeps both sides",
+                       reset, commit=short(merge))
         if trimmed:
             lines = sum(sum(d.lines.values()) for d in trimmed)
             report.add("B", "WARN", f"{describe(merge)}: {len(trimmed)} non-conflict file(s) lose {lines} line(s) of "
@@ -159,7 +166,7 @@ def check_c(report: Report, t: str, s: str, bases: list[str], tree: str, conflic
     lost: dict[str, set[str]] = {}
     for base in bases:
         for p in sorted((changed(base, s) - changed(base, t)) - conflicts):
-            if blob(tree, p) == blob(t, p) and blob(s, p) != blob(t, p):
+            if tree_entry(tree, p) == tree_entry(t, p) and tree_entry(s, p) != tree_entry(t, p):
                 lost.setdefault(p, set()).add(base)
     fail, warn = [], []
     for path, path_bases in sorted(lost.items()):
@@ -219,7 +226,7 @@ def check_d(report: Report, bases: list[str], tree: str, conflicts: set[str]) ->
         if path in conflicts:
             continue
         if added == "-":  # binary: count a removed file as a deletion
-            if blob(tree, path) == "-" and blob(t, path) != "-":
+            if tree_entry(tree, path) is None and tree_entry(t, path) is not None:
                 shrinking.append(path)
         elif int(deleted) > int(added):
             shrinking.append(path)
@@ -249,9 +256,9 @@ def check_e(report: Report, t: str, s: str, bases: list[str], tree: str, inner: 
         to_source, to_tree = renames(auto, s), renames(auto, tree)
         own, latent = [], []
         for d in drops:
-            if not present(d.lines, s, {d.path} | to_source.get(d.path, set()), d.binary_oid):
+            if not present(d, s, {d.path} | to_source.get(d.path, set())):
                 continue  # the source does not carry the dropped content either
-            if present(d.lines, tree, {d.path} | to_tree.get(d.path, set()), d.binary_oid):
+            if present(d, tree, {d.path} | to_tree.get(d.path, set())):
                 continue  # already restored
             names = {d.path} | to_source.get(d.path, set())
             (own if any(p in changed(b, s) for b in bases for p in names) else latent).append(d.path)

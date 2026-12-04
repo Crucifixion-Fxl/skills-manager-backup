@@ -20,6 +20,9 @@ Git 探针禁用 optional locks、hooks、fsmonitor、untracked cache；status �
 - [ ] Facade/OIDC/Web bridge/会话/context/失效回调/legacy direct 的凭据目的隔离；受控注入引用、workload、轮换责任与读回明确，不查看值。
 - [ ] Next platform-online 的 `next-context-signing` 与 Facade 引用独立，`AUTH_NEXTJS_CONTEXT_SECRET` 在 middleware/API-route runtime 配对生效；实际 `enableCache=false`，不把保留的 legacy 默认 300 秒缓存当严格在线。
 - [ ] Go Web bridge 的 `web-bridge-client` 对应已注册 ClientID/ClientSecret；消费方自管业务 session key 独立，未误用临时 HMAC purpose 或 caller key。
+- [ ] 平台登记按 [合入门禁](platform-registration.md)：平台仓有 Work Item；caller/ExternalSecret/Schema MR 由平台维护者提交并有独立 reviewer，不是应用方自写自合；Vault 写入、SecretStore 可读与该 caller 的 ExternalSecret Ready 都在 caller 块合入前读回（新建 ExternalSecret 先单独合入）。
+- [ ] 普通应用 caller 只含 `authz:check`（按需 `authz:lookup`/`authz:request`），allowed-scopes 与代码实际调用的端点逐一对应；`authz:mutate` 仅限资源归属 TOUCH 或经单独准入的治理服务；无 `user:*`、admin 或应用角色矩阵写入。
+- [ ] 无应用专属 Schema 类型；确有经平台 ADR 批准的例外时，Schema 在合入前受控写入并读回，合并 SHA、合并后 pipeline、ExternalSecret Ready 分别留证。Secret property 名与应用加载器键名有假值配置测试。
 - [ ] metadata 仅作 schema/静态能力发现，资源登记、caller 有效 scope、动态归属和 SDK 支持各有证据。
 - [ ] 没有可执行登记、注入、测试身份或跨应用试点入口时，明确缺口和责任方，未借用其他身份。
 
@@ -44,6 +47,7 @@ Git 探针禁用 optional locks、hooks、fsmonitor、untracked cache；status �
 ## 审批、治理与缓存（按所需能力）
 
 - [ ] 普通应用仅申请，不直接授予；申请者由可信认证上下文覆盖。
+- [ ] 每个被检查的业务资源都有可用的申请路径（读回证据）：申请由应用后端经 Facade `permission-requests` 用支持 `requestPermission` 的 SDK 提交，申请记录中的资源就是被拒资源，审批写入的关系与业务 check 读取的关系一致（见 [权限申请与消费](permission-request-and-consumption.md)）；取消申请不算撤权；自定义 definition 的写入方、审批、撤权与对账已记在应用权限清单。非管理员按该资源走通 DENY → 申请 → 独立审批 → ALLOW → 撤权 → DENY，只有应用级申请不算（反例见 WEB/micro_app_platform#51）。
 - [ ] 申请/审批各自重复键、不同 payload、回调重复/乱序按实际接口契约验证。
 - [ ] 审批拒绝/取消不写关系；关系或审计失败不宣称最终生效。
 - [ ] 写后响应丢失、部分写入、超时迟到 grant/revoke 交错：OUTCOME_UNKNOWN 冻结冲突域，终结/fencing/恢复后才解锁；一次 readback 不解锁。
@@ -63,6 +67,7 @@ Git 探针禁用 optional locks、hooks、fsmonitor、untracked cache；status �
 - [ ] 只向已登记可信 origin 转发凭据；CORS/CSP/cookie/SameSite/ingress 有证据。
 - [ ] 独立可信 Web 保留必要回调与安全会话；exact redirect、state、防重放、code 原子消费与服务端 secret 生效。
 - [ ] 用户401触发认证，确定deny403展示无权/申请，依赖503显示不可用；caller401/403不引发用户登出。
+- [ ] 空状态 ≠ 无权限：有应用访问权但可访问子资源为空（含尚无子资源）时显示空状态和创建/申请入口；具体资源被拒时无权限页带该资源的申请入口。
 
 ## 分层回执和完成边界
 

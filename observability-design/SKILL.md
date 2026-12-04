@@ -17,7 +17,7 @@ description: Use when designing observability, experiment metrics, monitoring au
 - AB 实验启动前 → `:design` 入口聚焦 AB 四层指标
 
 **不在范围：**
-- 埋点工具本身的配置（委派 `tracking-lifecycle`、`sentry-onboarding`）
+- 埋点工具本身的配置（委派 `tracking-lifecycle`；新应用 Sentry 接入委派 `cicd-developer` 的 `workflows/add-sentry.md`）
 - Dashboard / 告警平台的具体操作（委派 `grafana`、`sla-metric`、`superset`、`growthbook`、`prometheus`）
 - issue 管理（委派 `gitlab-issue-sop`）、MR 创建（委派 `gitlab-mr`）
 - AI metric review job 实现 → 见 `scripts/metrics-review.gitlab-ci.yml`
@@ -45,7 +45,7 @@ description: Use when designing observability, experiment metrics, monitoring au
 | 配 SLA 指标（dapp） | — | — | `sla-metric` |
 | 配 GrowthBook metric | — | — | `growthbook` |
 | 配 Superset chart / dashboard | — | — | `superset` |
-| 创 Sentry project | — | — | `sentry-onboarding` |
+| 创 Sentry project | — | — | `cicd-developer`（`workflows/add-sentry.md`） |
 | 注册埋点 schema | — | — | `tracking-lifecycle` |
 | 本地契约落地（scrape/alert/dashboard verify.sh） | — | — | `prom-grafana-dev` |
 | metric config diff review（CI-sync 路径：YAML parity + 口径 SQL；Skill-driven 路径：docs 设计意图一致性）| — | — | `code-review`（以本 skill 第 6 节 + [metrics-config-as-code.md](references/metrics-config-as-code.md) D4 / D4' 为规范）|
@@ -66,7 +66,7 @@ description: Use when designing observability, experiment metrics, monitoring au
 9. **Issue 跟踪** - 把每个 gap 连接到已存在 issue；没有 issue 的 gap 才新建 issue
 10. **Dashboard + Metric as-Code 回归守护** — dashboard JSON / alert rules YAML / 业务指标 YAML（GrowthBook/Superset/SLA...）必须进 Git。CI 每次 MR 跑：
     - Dashboard 层：`verify.sh` 4 类断言（scrape/alert/provisioning/panel-promql round-trip）
-    - Metric 层：set parity 双向 diff + AI 一致性 review（include [scripts/metrics-review.gitlab-ci.yml](scripts/metrics-review.gitlab-ci.yml)）
+    - Metric 层：set parity 双向 diff + AI 一致性 review（include [scripts/metrics-review.gitlab-ci.yml](scripts/metrics-review.gitlab-ci.yml)）。注意：set parity 的确定性 lint（`scripts/lint-metrics-parity.mjs`）**尚未实现**（customer-care master 上不存在，2026-11-07 核实），目前只有 AI review，不能当作阻断门禁
     禁止"手动在 BI UI 改指标**不走任何治理**"——改动必须：(a) CI-sync 路径 → 先改 YAML → sync 下发 → UI 验证；或 (b) Skill-driven 路径 → 先改设计意图 docs（MR review）→ 跑 skill register → UI 验证。(Metric-as-Code 详见第 6 节 + [metrics-config-as-code.md](references/metrics-config-as-code.md))
 
 **硬规则：**
@@ -178,9 +178,9 @@ AB 实验指标按"时效 × 用途"分四层（详见 [ab-metric-taxonomy.md](r
 **Monorepo 目录约定**：BI config-as-code 所有工具（grafana / growthbook / superset / sla ...）统一放 `observability/` 伞下；`scripts/observability/` 留 scripts（本地 dev tooling），`k8s/**/prometheusrule.yaml` 留 k8s（K8s CRD）。详见 [metrics-config-as-code.md](references/metrics-config-as-code.md)。
 
 **参考实现（canonical）**：customer-care 仓
-- `growthbook/metrics.yml` + `sync.mjs` + `sync-lib.mjs` — CI-sync 路径已 merge，包含顶层 `factTableFilters` 复用注册表 + `proportion` vs `ratio` 正确使用（D7/D30 留存必须 ratio，分母 `IS NOT NULL` 排除未到期样本）
+- `observability/growthbook/metrics.yml` + `sync.mjs` + `sync-lib.mjs` — CI-sync 路径已 merge（已迁到 `observability/` 伞目录，根目录 `growthbook/` 已不存在），包含顶层 `factTableFilters` 复用注册表 + `proportion` vs `ratio` 正确使用（D7/D30 留存必须 ratio，分母 `IS NOT NULL` 排除未到期样本）
 - `docs/architecture/smart_popup/observability.html §8.6 + §8.7` — "指标定义 → 消费端接入"分层写法（§8.6 metric catalog / §8.7 per-consumer 映射 GrowthBook/SLA/Superset）；对应本 skill `design-doc-template.md §6.5` crosswalk 模板
-- `observability/growthbook/` + `observability/superset/` 伞目录结构 + `scripts/lint-metrics-parity.mjs` set-parity lint + 配套 Superset config-as-code —— **尚未 merge**（GitLab MR !222/!225 路上），引用时请到 MR 核对，master 上目前仍是根目录 `growthbook/` 的单消费者形态。
+- `observability/growthbook/` 伞目录已在 master；`observability/superset/` Superset config-as-code 和 `scripts/lint-metrics-parity.mjs` set-parity lint 在 master 上仍不存在（2026-11-07 核实），引用前到仓库核对。
 
 ## 执行流程
 
@@ -200,7 +200,7 @@ AB 实验指标按"时效 × 用途"分四层（详见 [ab-metric-taxonomy.md](r
 10. **写设计文档并链接 issue** — 按 [design-doc-template.md](references/design-doc-template.md) 的内容结构产出 `docs/plans/YYYY-MM-DD-<feature>-observability-design.html`，已有 issue 直接回链；缺失项再委派 `gitlab-issue-sop`
 11. **Dashboard + Metric as-Code 回归守护** — dashboard JSON / alert rules YAML / 业务指标 YAML（GrowthBook/Superset/SLA...）必须进 Git。CI 每次 MR 跑：
     - Dashboard 层：`verify.sh` 4 类断言（scrape/alert/provisioning/panel-promql round-trip）
-    - Metric 层：set parity 双向 diff + AI 一致性 review（include [scripts/metrics-review.gitlab-ci.yml](scripts/metrics-review.gitlab-ci.yml)）
+    - Metric 层：set parity 双向 diff + AI 一致性 review（include [scripts/metrics-review.gitlab-ci.yml](scripts/metrics-review.gitlab-ci.yml)）。注意：set parity 的确定性 lint（`scripts/lint-metrics-parity.mjs`）**尚未实现**（customer-care master 上不存在，2026-11-07 核实），目前只有 AI review，不能当作阻断门禁
     禁止"手动在 BI UI 改指标**不走任何治理**"——改动必须走 CI-sync 或 Skill-driven 治理流程（见第 6 节 D3）。**Monorepo 场景目录约定**：dashboard JSON 放 `observability/grafana/dashboards/`，alert rules 放 `observability/prometheus/rules/`；契约验证委派 `prom-grafana-dev`（参考 `docs/architecture/tdd-infra/overview.html §1.0` 的 as-code 清单）。(Metric-as-Code 详见第 6 节 + [metrics-config-as-code.md](references/metrics-config-as-code.md))
 
 > 如果设计需要代码 / 配置改动，再继续委派 `gitlab-mr`。没有明确的 gap tracking 前，不要直接跳到 MR。

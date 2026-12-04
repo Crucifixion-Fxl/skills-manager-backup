@@ -91,3 +91,9 @@ curl -X POST 'https://datahub-schema-search.addx.live/api/sync'
 ```
 
 应回复：数据由后台定时任务自动同步，无需手动触发。
+
+## 平台服务协作
+
+- 规划入口 `data` / `@data-desk`，专业分流 `bi`。待正式绑定及验收。
+
+按[平台服务转交流程](../../agent-harness/service-channel-setup/references/service-handoff.md)核对成员并由 AI 在已绑定的 Buzz Channel 提问或提需求。需要平台方动手时，交给已登记的本机 Buzz Agent，结果回原话题。

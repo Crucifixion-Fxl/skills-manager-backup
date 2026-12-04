@@ -37,10 +37,65 @@ def _route(version, method, path, operation_id, label=None, action=None, respons
 V3 = "/api/platform/v3/projects/{project_id}"
 RESEARCH = V3 + "/research"
 JOURNEY = RESEARCH + "/{research_id}/journey"
+HOLDOUT = RESEARCH + "/{research_id}/holdout"
 
 # Exact route + operationId pairs are reviewed. A new OpenAPI operation never
 # enters the Agent inventory merely because the bundled snapshot changed.
 REVIEWED_ROUTES: Final = (
+    # Engagement reads remain exact Project routes. Single-contact activity is
+    # additionally default-off under the platform's independent per-key grant.
+    _route(
+        "v3",
+        "GET",
+        V3 + "/providers/mailchimp/engagement-capabilities",
+        "project_mailchimp_engagement_capabilities",
+        action="research.results.read",
+    ),
+    _route(
+        "v3",
+        "GET",
+        V3 + "/providers/mailchimp/campaigns",
+        "project_mailchimp_engagement_campaigns",
+        action="research.results.read",
+    ),
+    _route(
+        "v3",
+        "GET",
+        V3 + "/providers/mailchimp/campaigns/{campaign_id}/report",
+        "project_mailchimp_engagement_report",
+        action="research.results.read",
+    ),
+    _route(
+        "v3",
+        "GET",
+        V3 + "/providers/mailchimp/campaigns/{campaign_id}/links",
+        "project_mailchimp_engagement_links",
+        action="research.results.read",
+    ),
+    _route(
+        "v3",
+        "GET",
+        V3 + "/providers/mailchimp/campaigns/{campaign_id}/contacts/{subscriber_hash}/activity",
+        "project_mailchimp_engagement_contact_activity",
+        action="research.results.read",
+    ),
+    _route(
+        "v3", "GET", V3 + "/research-designs", "personal_research_designs_list", action="forms.read"
+    ),
+    _route(
+        "v3",
+        "GET",
+        V3 + "/research-designs/{source_project_id}/{source_research_id}",
+        "personal_research_designs_detail",
+        action="forms.read",
+    ),
+    _route(
+        "v3",
+        "GET",
+        V3 + "/audience-materializations",
+        "personal_list_audience_materializations",
+        action="audience_sync.materialization.read",
+    ),
     _route("v3", "GET", "/api/platform/v3/personal-key", "get_project_personal_key_context"),
     _route(
         "v3",
@@ -278,6 +333,8 @@ REVIEWED_ROUTES: Final = (
         "personal_research_query_capabilities",
         action="research.prepare",
     ),
+    _route("v3", "GET", HOLDOUT, "personal_research_get_holdout", action="research.prepare"),
+    _route("v3", "POST", HOLDOUT, "personal_research_configure_holdout", action="research.prepare"),
     _route(
         "v3",
         "POST",

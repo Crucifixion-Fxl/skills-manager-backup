@@ -1,6 +1,6 @@
 ---
 name: log-ingestion-elasticsearch
-description: 引导将新应用接入 FluentBit 日志收集体系：存量 Kafka→Vector→ES，以及新腾讯云 CN staging 的 FluentBit→ES 直写。含前置调研 hard-stop、baseline 捕获、分阶段 apply + 健康门禁、10 跳端到端证据链验证。当运维人员说"接入日志收集"、"配置日志"、"新应用日志"、"把 XX 的日志接上"、"onboard logging"、"日志接入"，或需要将任何新服务加入现有日志管道时使用此 Skill。即使用户只提到某个新应用需要看日志、查日志，也应考虑触发。
+description: 引导将新应用接入 FluentBit 日志收集体系：存量 Kafka→Vector→ES，以及新腾讯云 CN staging 的 FluentBit→ES 直写。含前置调研 hard-stop、baseline 捕获、分阶段 apply + 健康门禁、10 跳端到端证据链验证。当运维人员说"接入日志收集"、"配置日志"、"新应用日志"、"把 XX 的日志接上"、"onboard logging"、"日志接入"，或需要将任何新服务加入现有日志管道时使用此 Skill。这是运维流程（需 kubectl 与主机权限）；非运维的接入请走 cicd-developer，查日志请走 troubleshooting。
 ---
 
 # 日志收集接入
@@ -9,13 +9,13 @@ description: 引导将新应用接入 FluentBit 日志收集体系：存量 Kafk
 
 ## 描述
 
-本 skill 把新应用接入既有日志收集管道。覆盖 US / EU / CN 三个地区，先按真实集群和 FluentBit OUTPUT 选择直写 ES 或 Kafka/Vector 路径。
+本 skill 是**运维流程**（全程需要 kubectl 与主机权限，仅 SRE/运维执行），把新应用接入既有日志收集管道。非运维的应用日志接入走 `cicd-developer`（`workflows/add-logging.md`），查日志走 `troubleshooting`。覆盖 US / EU / CN 三个地区，先按真实集群和 FluentBit OUTPUT 选择直写 ES 或 Kafka/Vector 路径。
 
-**CN 入口必须先分流（2026-09-28）**：AWS CN 已弃用；prod = `tencent-100014919455-cn-main`，staging = `tencent-100052802231-cn-staging`，tech-service = `tencent-100052802231-cn-tech-service`，见 [CN 清单](../../infrastructure/k8s-ops/references/cn-tencent-inventory.md)。新 staging 已有 Git 声明 `logging/fluent-bit.yaml` 直写集群内 ES，**先读 [新 CN staging 直写 ES 流程](references/cn-staging-direct-es.md)，不执行下面的 Kafka/Vector 步骤**。新 tech-service 的日志管道需从实际 Application/OUTPUT 发现，不能默认复用 prod 的 CKafka、Vector 或旧 AWS OpenSearch。
+**CN 入口必须先分流（2026-09-28）**：AWS CN 已弃用；prod 有两个集群：`tencent-100014919455-cn-main`（cn-main）和 `tencent-100052802231-cn-prod`（catalog `cn-tke-prod`，新路由 `prod-cn-tke-2231` 当前 blocked，见 [日志接入说明](../../delivery/cicd-developer/references/logging/README.md)；集群事实以 [`clusters.yaml`](../../delivery/cicd-developer/references/data/clusters.yaml) 为准），staging = `tencent-100052802231-cn-staging`，tech-service = `tencent-100052802231-cn-tech-service`，见 [CN 清单](../../infrastructure/k8s-ops/references/cn-tencent-inventory.md)。新 staging 已有 Git 声明 `logging/fluent-bit.yaml` 直写集群内 ES，**先读 [新 CN staging 直写 ES 流程](references/cn-staging-direct-es.md)，不执行下面的 Kafka/Vector 步骤**。新 tech-service 的日志管道需从实际 Application/OUTPUT 发现，不能默认复用 prod 的 CKafka、Vector 或旧 AWS OpenSearch。
 
 **适用场景**：运维人员说"接入日志收集"、"配置日志"、"新应用日志"、"把 XX 的日志接上"、"onboard logging"、"日志接入"，或需要将新服务加入现有日志管道的任何场景。
 
-**不适用**：查询 ES 现有日志（用 `troubleshooting` skill）、告警排查（用 `sla-alert-analysis` skill）、从零搭建日志栈（本 skill 假设管道已存在）。
+**不适用**：查询 ES 现有日志（用 `troubleshooting` skill；CN 日志见其「CN 日志查询」小节，不要再推回本 skill）、告警排查（用 `sla-alert-analysis` skill）、从零搭建日志栈（本 skill 假设管道已存在）。
 
 **核心动作**：参数采集 → 前置调研 hard-stop → baseline 捕获 → 分 AZ 改 ConfigMap → 分阶段 apply + 健康门禁 → 10 跳端到端证据链验证。
 
@@ -302,3 +302,9 @@ apply 后**必须**记录到 `${A4X_RESOURCE_CHANGES_DIR:-$HOME/Project/A4x/reso
 6. Q6 管理方 → 是 git 管理还是 Helm / Terraform / ArgoCD 托管
 
 全部通过后进 Step 2-8。**流程没有"静默失败"空间**——每一跳都有证据。
+
+## 平台服务协作
+
+- 规划入口 `data` / `@data-desk`，专业分流 `logs`。待正式绑定及验收。
+
+按[平台服务转交流程](../../agent-harness/service-channel-setup/references/service-handoff.md)核对成员并由 AI 在已绑定的 Buzz Channel 提问或提需求。需要平台方动手时，交给已登记的本机 Buzz Agent，结果回原话题。

@@ -1,6 +1,6 @@
 # SDK Usage — Go
 
-> 本文件教 **`a4x-logger-sdk/go` 怎么正确用**(API 入口 / logger 源 / IDTYPE 反射 / 禁用写法 / SDK 行为承诺)。不教怎么 recon 项目(看 [project-recon.md](project-recon.md))也不教接入流程(看 [execution.md](execution.md))。
+> 本文件教 **`a4x-logger-sdk/go` 怎么正确用**(API 入口 / logger 源 / IDTYPE 反射 / 禁用写法 / SDK 行为承诺)。不教怎么 recon 项目(看 [project-recon.md](../project-recon.md))也不教接入流程(看 [execution.md](execution.md))。
 >
 > **基准版本**:v0.2.2(`NewRequestID` 引入 + gozero adapter caller dedup 修复)。
 >
@@ -252,7 +252,7 @@ func (m *LoggerMiddleware) Wrap(next http.Handler) http.Handler { ... m.inject(.
 
 `session_id` / `task_name`(定时任务 / 业务流程级会话用 `logger.With(zap.String("task_name", "daily-report"))`)
 
-**完整细节 + 变体命名 + IDTYPE 6 种值** → [fields-and-idtype.md](fields-and-idtype.md)
+**完整细节 + 变体命名 + IDTYPE 6 种值** → [fields-and-idtype.md](../fields-and-idtype.md)
 **Verify**:`Read <sdk>/spec/log_format.json`(字段列表 + null-omit / placeholder_input 契约)
 
 ---
@@ -311,7 +311,7 @@ logger.Info("user_created", zap.Any("user", sensitive.Wrap(user)))
 
 Verify:`Grep '^func Wrap\b' <sdk>/go/sensitive/`
 
-**选型**:日常业务走 6.1 主路径。拿不到 struct 只有标量 → 6.2。硬要用 zap.Any → 6.3。详细对比见 [fields-and-idtype.md](fields-and-idtype.md)。
+**选型**:日常业务走 6.1 主路径。拿不到 struct 只有标量 → 6.2。硬要用 zap.Any → 6.3。详细对比见 [fields-and-idtype.md](../fields-and-idtype.md)。
 
 ---
 
@@ -415,4 +415,4 @@ SDK 的 `Info(msg, args...)` 自动检测 args 模式(verified [logger.go:275-33
 | IDTYPE 反射必须走 3 条路径之一 | message 里是否加 `duration_ms` |
 | canonical key 通过 middleware `.With()` 绑,不在 per-call 重复传 | action 命名 snake_case verb_noun |
 
-**项目层 convention 看** [log-style-guide.md](log-style-guide.md)。**migration 时不强行 retrofit**,见 [execution.md](execution.md) Step 5 的"机械替换 4 规则"。
+**项目层 convention 看** [log-style-guide.md](../log-style-guide.md)。**migration 时不强行 retrofit**,见 [execution.md](execution.md) Step 5 的"机械替换 4 规则"。

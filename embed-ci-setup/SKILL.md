@@ -281,3 +281,10 @@ sonar-analysis:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
     - when: never
 ```
+
+## 平台服务协作
+
+- Buzz **devops** · `@运维需求处理`。先用相关 skill 自查、自助，做不了的运维、SRE 需求和问题带着证据来：仓库和权限、构建和流水线、镜像、ArgoCD、Vault 权限和密钥、Apollo，以及云资源、网络、DNS、证书、集群和节点、日志和监控平台、线上故障；Agent 自行处理或分发，做不了时转负责人季润丰、吕强、丁哲炜。
+- Buzz **同仁堂(Embedded-ci)** · `@扁鹊-gitlab-codex-rw`。固件 GitLab CI 故障与接入需求；先按问题咨询，不把角色名当写入授权。
+
+按[平台服务转交流程](../../agent-harness/service-channel-setup/references/service-handoff.md)核对成员并由 AI 在已绑定的 Buzz Channel 提问或提需求。需要平台方动手时，交给已登记的本机 Buzz Agent，结果回原话题。

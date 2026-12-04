@@ -105,3 +105,9 @@ Collect SDK 是 `infra/ai-data-platform` 仓库给设备、App、Web Tool 和云
 ❌ 信封字段自己发明一个 `schema_version` 字段——信封本来就没有 schema 名，加了字段和真实契约对不上。
 
 ❌ 只生成「Rerun 写 RRD → Collect SDK 提交」的调用代码，不加积压上限——写盘一慢，进程内存就按数据产生速度无上限上涨（实测 16 Mbps 视频时 +60 MiB/min），手机上会被系统杀掉。见 Step 4.5。
+
+## 平台服务协作
+
+- 规划入口 `data` / `@data-desk`，专业分流 `collect`。待正式绑定及验收。
+
+按[平台服务转交流程](../../agent-harness/service-channel-setup/references/service-handoff.md)核对成员并由 AI 在已绑定的 Buzz Channel 提问或提需求。需要平台方动手时，交给已登记的本机 Buzz Agent，结果回原话题。

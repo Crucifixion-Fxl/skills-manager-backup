@@ -284,7 +284,7 @@ class AudienceSyncClient:
             ProjectOperation.VALIDATE_AUDIENCE_QUERY: "structured_criteria_available",
             ProjectOperation.PREVIEW_AUDIENCE_QUERY: "preview_available",
             ProjectOperation.MATERIALIZE_AUDIENCE_QUERY: "materialization_available",
-            ProjectOperation.SYNC_AUDIENCE_QUERY: "brevo_sync_available",
+            ProjectOperation.SYNC_AUDIENCE_QUERY: "mailchimp_sync_available",
         }
         if operation not in flags:
             return
@@ -299,6 +299,9 @@ class AudienceSyncClient:
             except ContractViolation:
                 raise SafeApiError("query_path_onboarding_required") from None
         if operation == ProjectOperation.SYNC_AUDIENCE_QUERY:
+            if (body.get("segment_name") is not None
+                    and capability.get("mailchimp_business_name_available") is not True):
+                raise SafeApiError("project_query_mailchimp_business_name_disabled")
             destinations = self.call(
                 ProjectOperation.GET_PROJECT_SYNC_CAPABILITIES, path=project_path
             )
@@ -307,8 +310,8 @@ class AudienceSyncClient:
             if not any(
                 item.get("destination_id") == body["destination_id"]
                 and item.get("destination_revision") == body["destination_revision"]
-                and item.get("kind") == "brevo"
-                and item.get("target_type") == "folder"
+                and item.get("kind") == "mailchimp"
+                and item.get("target_type") == "list"
                 for item in destinations["destinations"]
             ):
                 raise SafeApiError("project_destination_unavailable")

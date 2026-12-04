@@ -1,0 +1,20 @@
+schemaVersion: 1
+kind: scenario
+host: node-lab
+applicationId: 182
+action: 离开第一张卡片后重新进入，先收到上一次访问的就绪回调
+expectations:
+  - event: &ready {type: SELF_DEFINE, trackerType: BASE, spm: [kbtv_video_first_frame], eventName: kbtv_video_first_frame}
+    meaning: 初始化就绪
+    count: 1
+    fields: {initialize_elapsed_ms: 120}
+    displayFields:
+      initialize_elapsed_ms: {label: 初始化耗时, unit: 毫秒}
+  - event: &leave {type: SELF_DEFINE, trackerType: BASE, spm: [kbtv_video_leave], eventName: kbtv_video_leave}
+    meaning: 离开卡片
+    count: 1
+sequence:
+  - event: *leave
+    fields: {playback_attempt_id: visit-1}
+  - event: *ready
+    fields: {playback_attempt_id: visit-2}

@@ -97,6 +97,6 @@ gcloud projects list --format="table(projectId,name,projectNumber)"
 | `command not found: gcloud` | 未安装或不在 PATH | 按上方安装步骤安装；安装后执行 `source ~/.bashrc` 或重启终端 |
 | `You do not currently have an active account selected` | 未登录 | 执行 `gcloud auth login` |
 | `The project property is set to the empty string` | 未设置默认项目 | `gcloud config set project <project-id>` 或命令中指定 `--project` |
-| `PERMISSION_DENIED` | 当前用户无权操作该资源 | 联系管理员授权 IAM 角色 |
-| `HttpError 403` | API 未启用或权限不足 | 确认项目中已启用对应 API：`gcloud services enable <api>` |
+| `PERMISSION_DENIED` | 当前用户无权操作该资源 | 先看 cmdb 等只读路径能否代替；确实需要授权时不要自行扩权，按 [ops-escalation](../../../delivery/cicd-developer/references/ops-escalation.md) 提给运维（Ops Todo + 轮转名单），写明 account、principal、action、resource、reason |
+| `HttpError 403` | API 未启用或权限不足 | 只读确认：`gcloud services list --enabled --project <project-id>`。启用 API（`gcloud services enable <api>`）是写操作，需按写操作展示命令并经用户确认，非运维交给项目 owner 执行 |
 | `Could not load the default credentials` | ADC 未配置 | 执行 `gcloud auth application-default login` |

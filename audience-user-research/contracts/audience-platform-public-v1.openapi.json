@@ -6066,7 +6066,8 @@
         "enum": [
           "vicohome",
           "kiwibit",
-          "neopace"
+          "neopace",
+          "viconature"
         ],
         "title": "ProductScope"
       },

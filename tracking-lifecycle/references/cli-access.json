@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "auth_contract": "references/auth-contract.json",
+  "runtime_source": "authentik-saas-cli/owner-session-v1",
+  "generated_consumer": true,
+  "verification": {
+    "fixture": "private-protocol-and-consumer-tests-passed",
+    "runtime": "passed-scoped-employee-2026-12-03",
+    "scope_note": "仅 prod-us-tech；staging目录入口会重定向另一域名，别名及回调尚未固定，不沿用prod通过状态。"
+  },
+  "identity": {
+    "path": "/api/user/getCurrentUser",
+    "id_path": [
+      "data",
+      "userId"
+    ],
+    "id_type": "integer",
+    "require": {
+      "code": 200,
+      "success": true
+    }
+  },
+  "auth_origins": [
+    "https://us-analytics-management.theunismart.com"
+  ],
+  "required_claims_note": "Existing real Feishu union identity and original UserRole; do not fabricate Agent Feishu fields."
+}

@@ -3,7 +3,7 @@ name: gitlab-issue-sop
 description: GitLab issue 管理 SOP — 验收执行结束或用户确认通过/免验/阻塞时，AI 主动回写关联 Issue/MR，不依赖 release-agent；AI create/update/close 必带当前 agent 环境、session ID、恢复检查点与回读回执；创建前查重、指定 assignee、标签治理、进展评论、看板和关联。AI 即将改该 Issue 时先写会话认领（harness、session id、恢复指针），该 Issue 分支的 push、MR 与 session 清理都回写 Issue。适用于开发发现、PM/运营/QA 反馈、review 文档导入、AI 对话中已确认的需求变化，也适用于从飞书群聊、文档 revision、会议纪要/妙记提取证据，创建或更新预研 Issue（含鉴权、自动查找会议、权限复查和完整来源链接）。GitLab CE 适配。
 ---
 
-**按动作加载与读回**：已有项目任务开始持久产物前完整读取 `references/lifecycle-binding.md`，用 `scripts/check_artifact_binding.py --issue <URL> --repository <namespace/project>` 实时核验关联 Issue（一个即可，可跨项目；旧的 `--root-issue`/`--work-item` 双参数仍兼容）；发布评审/合并/关闭前同时读取 `references/status-workflow.md` 并对账适用字段。不要以只读入口前几行声明全部规则已加载。记录实际返回片段、摘要和所覆盖规则；历史缺失不补造。评审链接已发布后读回 `status::in-review` 或明确记录项目模式缺口，不能仅有 comment 而漏状态流转；MR 提交/更新回执由 [gitlab-mr issue-sync](../../delivery/gitlab-mr/reference/issue-sync.md) 的 `verify_issue_sync_receipt.py` 实时核验，exit 0 前不得宣称同步完成，缺口保持 `BLOCKED`/`ISSUE_SYNC_UNVERIFIED`。写结果未知按稳定 marker 先对账，不重放；离线证据校验不替代实时权限与绑定检查。
+**按动作加载与读回**：已有项目任务开始持久产物前完整读取 `references/lifecycle-binding.md`，用 `scripts/check_artifact_binding.py --issue <URL> --repository <namespace/project>` 实时核验关联 Issue（一个即可，可跨项目；旧的 `--root-issue`/`--work-item` 双参数仍兼容）；发布评审/合并/关闭前同时读取 `references/status-workflow.md` 并对账适用字段。不要以只读入口前几行声明全部规则已加载。记录实际返回片段、摘要和所覆盖规则；历史缺失不补造。评审链接已发布后读回 `status::in-review` 或明确记录项目模式缺口，不能仅有 comment 而漏状态流转；MR 提交/更新回执由 [gitlab-mr issue-sync](../../delivery/gitlab-mr/reference/issue-sync.md) 的 `verify_issue_sync_receipt.py` 实时核验，exit 0 前不得宣称同步完成，缺口保持 `BLOCKED`/`ISSUE_SYNC_UNVERIFIED`。写结果未知按稳定 marker 先对账，不重放；离线证据校验不替代实时权限与绑定检查。卡在需要某个人拍板时，用 `scripts/request_decision.py` 一次完成换 `status::awaiting-decision`、改 assignee 为拍板人、发决策评论并读回，规则见 `references/status-workflow.md` 的 `status::awaiting-decision` 一节。
 
 # gitlab-issue-sop
 
@@ -30,7 +30,17 @@ GitLab issue 管理的标准操作流程 (SOP)，覆盖**创建 / 状态 / 关�
 - MR 创建/合并（委派 `gitlab-mr`）
 - CI/CD 配置（委派 `gitlab-ci`）
 
+当 Issue 的变更或验收对象涉及原理图、PCB、器件库或电子设计交付物时，建单、提 MR 前和阶段验收时分别使用[电子设计补充模板](references/electronics-design.md)。混合任务仅对电子对象追加相应字段。
+
 ## 核心使用场景
+
+### 电子设计与目录上下文
+
+电子项目按 [电子设计 Issue 上下文](references/electronics-context.md) 记录板卡、设计版、目录规则及阶段/Release/CFG 的多对多引用。目录解析委派公共入口，在线 Issue 绑定、状态与回读仍由本 SOP 核验。
+
+### 自动化测试发现与版本关联
+
+测试发现的 Issue 创建、查重、版本/构建关联及确认影响范围，遵循 [自动化测试发现上下文](references/test-discovery-context.md)。云测保存执行事实和发现关联，GitLab保存Issue内容/状态及确认影响；不用动态版本Labels充当唯一关联，不把Issue关闭改写为测试通过。执行Skill引用此规范，不复制字段或标签体系。
 
 ### 部署后验收回写与待办
 
@@ -96,7 +106,7 @@ Device Cloud Host 推广使用反馈另按 [上位机反馈规范](references/de
 
 ### 场景 E：AI 对话中的需求变化
 
-当开发、设计或 review 已经绑定 canonical Issue，而用户在与 AI 的对话中确认了新的 scope、验收标准、约束、交付物或 Skill gap 时，这不是只存在于 session 里的补充信息，必须按下方 [AI 对话中的需求变化](#ai-对话中的需求变化) 追加 requirement revision comment。
+当开发、设计或 review 已经绑定 canonical Issue，而用户在与 AI 的对话中确认了新的 scope、验收标准、约束、交付物或 Skill gap 时，先按 [需求归属与验收边界](references/scope-boundaries.md) 判断归属：原目标的修订追加 requirement revision；同目标执行工作按需拆子 Task；独立新目标查重后创建或复用独立工作项，再关联原项。记录不能只留在 session。
 
 讨论中的候选想法、对既有 AC 的同义解释、未被确认的建议不构成需求变化，不应制造 revision 噪音。
 
@@ -156,7 +166,7 @@ API 用法：创建/更新 issue 时传 `assignee_id`（数字）或 `assignee_i
 - AI session 结束后人类（或下一个 AI session）能接得住
 - AI 对已绑定 Issue 做第一次会改变仓库的动作之前，先追加本会话的认领 comment；看到别的会话 status=active 且人没有明确接手或继续，就停止
 - 该 Issue 分支的每次 push、MR 创建或更新、session 清理都追加进展 comment；未合并或未验收的工作不算完成
-- AI 对话中已确认的需求变化必须回写 canonical Issue，不能只留在 transcript、commit 或报告中
+- AI 对话中已确认的新要求先判断归属，再回写承接该目标的 canonical Issue，不能只留在 transcript、commit 或报告中
 
 ## Issue 类型
 
@@ -621,8 +631,8 @@ CE 版本 **只支持 `relates_to`**，不支持 `blocks/is_blocked_by`。
 
 **什么时候拆**：
 
-1. **先看发布节奏。** 多产品同一波一起上 → **不拆**，一条 issue 挂主产品 milestone，`app/*` 标出覆盖范围；**各产品节奏不同 → 必须拆**，因为一个 issue 只能挂一个 milestone。
-2. 节奏相同时再叠人的判断：**可独立验收才拆**，否则 Task 噪音比不拆更糟。
+1. **先看交付目标。** 原目标修订、同目标执行拆分、独立新目标按 [需求归属与验收边界](references/scope-boundaries.md) 区分；独立新目标不因同一会话、仓库或发布窗口而并入原项。
+2. **同目标内按责任边界拆。** 独立 owner、发布节奏、环境、审批或验收结果需要分别跟踪时拆子 Task；只是临时命令或步骤时保留 checklist。多产品节奏不同、需要分别挂 milestone 时拆分；节奏相同本身不能决定是否拆分。
 
 **拆开之后**：每个 Task 挂**自己那条产品线的 milestone**，`app/*` 在 Task 上**收敛为单值**，`status::` 各自独立流转。
 
@@ -705,7 +715,7 @@ session 清理追加一条进展 comment，把本会话标成 `status: released`
 
 ## 进展评论 SOP
 
-**永远新增 comment，不要改原始描述。** 原始描述是 issue 的不可变事实（背景/范围/验收），进展走 comment 保留时间线。
+**进展新增 comment，不改原始描述。** 原始 intake（背景/范围/验收）作为历史事实保留，进展走 comment 保留时间线。误归类的受限纠正按 [迁移规则](references/scope-boundaries.md#误归类纠正) 执行；显式授权的清理仍须备份与迁移回读，不能借此重写原始需求。
 
 **AI 写操作必须携带当前会话与恢复信息。** 创建 Issue 时把创建者环境快照放入 description 的独立附录；update（含 comment、label、assignee、milestone、关联与 reopen）和 close 都追加带当前环境的操作回执。覆盖直接 API、glab、批量脚本和由 Agent 发起的自动化路径；复用已有进展/MR 回执，不重复发空评论。统一字段、认领、回读与断电恢复步骤以 [Agent 环境与中断恢复契约](references/agent-session-context.md) 为准。
 
@@ -727,11 +737,11 @@ AI 开工前先认领；换 session 或环境时追加新记录。session 清理
 
 ## AI 对话中的需求变化
 
-Issue 是需求的 canonical source，AI session 不是。只要当前工作已经绑定 Issue，人与 AI 在对话中**确认**了需求变化，就必须在继续受影响的实现前向 canonical Issue 新增 comment。不得覆盖原始描述，也不得只改本地计划、报告、commit message 或 MR description。
+Issue 是需求的 canonical source，AI session 不是。人与 AI 在对话中**确认**了新要求后，先按 [需求归属与验收边界](references/scope-boundaries.md) 确定承接项。**仍属于原交付目标的需求变化**，必须在继续受影响的实现前向原 canonical Issue 新增 comment；独立新目标写入其自己的工作项并与原项关联。不得覆盖原始描述，也不得只改本地计划、报告、commit message 或 MR description。
 
 ### 什么算需求变化
 
-满足任一项，并且用户已经确认，才写 requirement revision：
+已确定属于原交付目标，满足任一项，并且用户已经确认，才写 requirement revision：
 
 - 新增、删除或改变目标用户、业务结果、Scope、AC、约束或交付物；
 - review 发现新的能力 / Skill gap，并决定把它纳入当前需求；
@@ -742,11 +752,11 @@ Issue 是需求的 canonical source，AI session 不是。只要当前工作已�
 
 ### 写回顺序
 
-1. 解析当前 canonical Issue；找不到时先按 Dedupe 流程定位或创建，不能猜一个 Issue。
+1. 先判断归属，再解析承接该目标的 canonical Issue；独立新目标按 Dedupe 流程定位或创建独立项，不默认沿用当前 Issue。具体分类、独立验收及误归类纠正见 [需求归属与验收边界](references/scope-boundaries.md)。
 2. 比较最新 Issue revision 与本轮已确认内容，写出真正的 delta；相同 revision 不重复发。
 3. 在 GitLab 写权限已被当前请求授权时立即新增 comment；未授权时生成 GitLab-ready 草案并明确标记待写回，不能声称已同步。
 4. 如果 source、AC 或 accepted assumption 改变，创建新的 Requirements Attempt，使用 `supersedes` 保留旧 Artifact / Gate 历史。
-5. 后续方案、commit、MR 和 review Task 都回链同一 Issue；如果变更使已有产物失效，在影响范围中明确列出。
+5. 后续方案、commit、MR 和 review Task 回链其实际交付目标的 Issue；同一目标保持唯一主项，跨仓不重复建需求。独立目标分别记录验收与完成状态；真实依赖另行说明，不从关联关系自动继承阻塞。如果变更使已有产物失效，在影响范围中明确列出。
 
 推荐 comment 模板：
 
@@ -778,6 +788,7 @@ Issue 是需求的 canonical source，AI session 不是。只要当前工作已�
 - **好例子**：review 中确认“新发现的对话式研发方法也要进入 weekly report”，AI给原 Issue 新增“需求修订”comment，列出新的 method classification、AC 和对现有 evaluator 的影响，再继续实现。
 - **坏例子**：AI只在聊天中答应“会支持”，随后改 Skill 和开 MR；Issue 仍保留旧 Scope，下一位 reviewer 无法知道为什么发生这些改动。
 - **不是 revision**：用户把“保留证据”换一种说法解释，但没有改变证据字段、验收方式或边界；无需新增需求修订。
+- **独立新目标**：L4 真机验收期间新增“统一 Golf/KB 看板优先级来源与筛选”，建立独立工作项；其看板验收不自动等待 L4 真机通过。详见 [分类反例](references/scope-boundaries.md#分类反例)。
 
 ## Rules
 
@@ -803,7 +814,7 @@ Issue 是需求的 canonical source，AI session 不是。只要当前工作已�
 7. **所有变更先建 issue** — 不允许先写代码/改 SOP/改文档再补 issue
 8. **方案提交后必须 comment 回链** — 方案 commit 和设计文档链接必须回到 issue，供人 review
 9. **开发分支必须从 issue `Create branch` 创建** — 不允许手工绕过，否则 commit 和 merge 关联会失真
-10. **AI 对话中的已确认需求变化必须追加回 canonical Issue** — 用 requirement revision comment 保留 delta，不覆盖原始 intake；无写授权时保留待写回草案并明确告知
+10. **AI 对话中的已确认新要求先判断归属再写回** — 原目标修订追加 canonical Issue，独立新目标查重后单独承接；保留 delta 与原始 intake，不自动继承关联项验收/阻塞；无写授权时保留待写回草案并明确告知
 11. **AI 开工前先认领，push / MR / session 清理都回写 Issue** — 追加 comment，不改 description，也不改历史认领。别的会话 status=active 时停止，除非人明确接手或继续。用户级 memory 不能代替 Issue 上的锁
 
 12. **AI 的 create/update/close 必带当前环境和 session ID** — 按 [恢复契约](references/agent-session-context.md) 留存操作回执并回读；中断后先核对远端状态与回执，再决定是否重试

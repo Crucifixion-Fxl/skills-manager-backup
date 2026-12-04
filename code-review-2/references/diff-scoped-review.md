@@ -1,5 +1,14 @@
 # Diff 优先的取证范围
 
+代码变更同时适用 [跨仓库源码依赖专项](cross-repository-source-dependency-review.md)。
+该中央政策在生效后对固定 head 的 confirmed 活跃存量源码依赖同样阻断，属于明确的
+确定性政策适用范围，不享受仅新增行/pre-existing 豁免；宽限期仅告警。
+这不改变 confirmed-only、未知/partial 结果、取证权限或复用上游证据的规则。
+
+[Git submodule 依赖专项](git-submodule-dependency-review.md) 同样盘点固定 head 的
+存量 gitlink 和支持的动态子模块依赖，按其自身中央日期分级，不限于新增/修改行。
+它禁止依赖机制，不能套用实现源码规则的接口/二进制内容豁免；未知不成为红线。
+
 设计依据：[范围与停止条件](../../../../docs/quality/design/code-review-diff-scoped-context.md)。
 本规则补充行为覆盖规则，不豁免真实高风险变更、项目规则或必要依赖核验。
 
@@ -19,7 +28,9 @@
 
 视觉证据只在存在明确的视觉验收问题，且源码、文字、结构数据或可信规格不能充分回答时才必需。例如，只需核对 SVG 的元素 ID、引用关系或已明确编码的结构属性时，可审源码/diff，不因出现 SVG 就要求预览；需要判断实际渲染后的层级、裁切、可读性、版面、方向或物理安装效果时，若源码与结构证据不能回答，则必须实际读取对应预览。EDA/PCB 场景先核对结构、网络/引脚及适用的 ERC/DRC 结果，再针对这些结果不能回答的布局或物理方向问题读取图像。
 
-必要预览缺失、不可读或未实际观察时，该视觉问题保持 `NOT_CHECKED`，并使整体结果保持 `incomplete`、`should_pass=false`；不能用源码覆盖或工具返回冒称视觉已通过。非必要预览缺失只记录限制，不得把它升级成阻断，也不得写成视觉 `PASS`。必要性和报告表达沿用现有 schema；不新增 code/visual 状态字段。
+固定源码 `file` 读取返回的 `start_line`、`end_line`、`total_lines` 与 `truncated` 描述当前窗口。`truncated=true` 只表示这个窗口不是整文件，不表示源码不可用或读取失败；即使最后一页的 `truncated` 仍为 `true`，也不能据此请求不存在的后续内容。先核对 revision、路径和窗口元数据，再结合工具提供的 `next_start_line` 判断是否还有后续行；旧响应没有该字段时，以 `end_line` 和 `total_lines` 判断边界。若必要内容不在当前窗口，沿获准能力对同一固定 revision/path 传 `start_line` 与 `line_count` 续读；已协商 `diff-scoped-context/v1` 时，必要时可先用该文件的字面量 `search` 定位，再读取命中窗口。必要问题已回答就停止，不默认全文读取；只有明确问题确需整文件覆盖时才继续覆盖全文件。不能仅因 `truncated=true` 标记 `incomplete`，也不能仅凭已读窗口宣称后续内容不存在。必要窗口确实不可读取或预算耗尽时，记录具体问题和未覆盖区间并保持 `incomplete`。
+
+必要预览缺失、不可读或未实际观察时，该视觉问题保持 `NOT_CHECKED` 并记录具体覆盖缺口；不能用源码覆盖或工具返回冒称视觉已通过。是否阻断整体结论按[全阶段确定性结果政策](deterministic-review-verdict.md)判定：预览缺失本身不阻断；固定事实若证明缺失项对应的视觉要求直接影响当前 diff，且可指出固定解阻证据和具体解除条件，才阻断。非必要预览缺失只记录限制，也不得写成视觉 `PASS`。必要性和报告表达沿用现有 schema；不新增 code/visual 状态字段。
 
 大型 JSON/HTML 的 `review_evidence_checkpoint` 是覆盖**当前范围内全部合格候选**的整组工具，不会按 `role`、`required_by` 或 reviewer 选择过滤。只有具体 `required_by` 确实要求核验整个候选集合，且只读相关 diff、必要源码或现有 bounded view 不能回答问题时，才显式调用；必须先说明整组范围为何必要。若问题只涉及子集/局部，或整组中含有与该问题无关的候选，不要为使用工具扩大范围；沿现有 diff、必要源码和 bounded view 审查，并准确记录实际核验范围，不声称完成整组机械对账。计划一经创建，计划内每项/每页都必须对账；不能再用 optional 标记、改 profile 或删回执绕过缺页校验。
 
@@ -27,7 +38,7 @@
 
 - 问题已有充分证据回答就停止；不为覆盖表枚举无关 Job、全仓消费者或所有触发组合。
 - 必要证据：缺失会改变本次具体风险的判断，必须写明未决问题、所需路径与失败原因。
-  仍无法取得时按行为覆盖规则保持 `incomplete`，不评分、不假通过、不将缺口算作业务 bug。
+  仍无法取得时保留覆盖未完成记录；整体结论是否阻断按[确定性结果政策](deterministic-review-verdict.md)的固定事实门槛判断，不将缺口算作业务 bug。
 - 可选上下文：现有证据足以判断，只是进一步确认；不可访问只记录限制，不能单独置为
   `incomplete`，也不能把必要证据重新命名为可选以绕过门禁。
 - 平台取证失败与业务缺陷分别报告。工具拒绝不证明实现不存在；已有确认缺陷仍报告。
@@ -49,7 +60,10 @@
   （`^[A-Z_][A-Z0-9_]{0,63}$`）。解析输入上限 256 KiB、输出上限 64 KiB；只返回
   变量引用的有限结构元数据，不返回配置值、脚本、Job 名或配置全文。它不代表已解析
   有效继承、外部 include 或所有运行消费者，不能据此宣称整个 CI 兼容。
-- 两者均指定 `revision=base|head`，使用 `offset`（默认 0）和 `limit`（默认 50、最多
+- `config` 的 Job 声明查询在工具实际暴露 `job` 和 `field` 时可用。传精确 Job 名及
+  `field=needs|dependencies`，不传变量名或分页参数。结果只提供静态声明位置、目标哈希和
+  受控属性。直接声明缺失时仍需考虑继承及 include，静态声明不能证明实际流水线结果。
+- 字面量搜索和变量查询均指定 `revision=base|head`，使用 `offset`（默认 0）和 `limit`（默认 50、最多
   100）对匹配记录分页，**不是源码行号**。读取 `records/total_matches/truncated/next_offset`；
   仅在回答必要问题时继续分页。截断、`unknown` 或缺能力不能推导“无消费者”。即使局部
   查询完整且零匹配，也只证明该文件和查询范围未命中，不证明 include/动态引用不存在。
@@ -58,6 +72,10 @@
 
 ```json
 {"source":"root","revision":"head","path":".gitlab-ci.yml","operation":"config","symbol":"FLUTTER_IMAGE","offset":0,"limit":50}
+```
+
+```json
+{"source":"root","revision":"head","path":".gitlab-ci.yml","operation":"config","job":"build","field":"dependencies"}
 ```
 
 对镜像版本小改动，先结合 diff 与变量投影判断具体影响。如果未决问题确实需要继承值或

@@ -1,11 +1,14 @@
 # Audience Sync Skill
 
+此安装包同步自 canonical [`lli/audience-sync-skill` revision `5dfead67`](https://gitlab.addx.ai/lli/audience-sync-skill/-/commit/5dfead6748510004acc13b4d303c35bbac60bd7c)。
+精确来源见 [semantic owner](contracts/semantic-owner.json)；共享发布适配及飞书导航见仓库 `docs/requirements/589/plan.md`。
+
 The canonical Skill and fixed Python client for production Project audience
 selection, preview, materialization and exact-run membership sync.
 
 Start with [SKILL.md](SKILL.md). Use the host's named operations when available.
 The Skill root is the directory containing this `SKILL.md`. A complete installed
-`skills/experimentation/audience-sync` directory or full repository clone supports the bundled
+`skills/audience-sync` directory or full repository clone supports the bundled
 adapter with Python 3.9+, without runtime package installation or a separate Git
 clone. Keep `scripts/`, `src/` and `contracts/` together under that Skill root:
 
@@ -78,3 +81,12 @@ comparisons only for read-only cases using equivalent isolated host inputs.
 Run the authorized production effect case once with the Skill, recording exact
 new request/run evidence; do not duplicate writes for a comparison baseline.
 See [the delivery plan](docs/plans/2026-09-09-publishing-cold-start-delivery.md).
+
+### CI checks
+
+Lint and verification run in parallel on the shared SG runner. The pinned Ruff
+version is downloaded through the existing anonymous Nexus PyPI proxy and uses
+a project-local pip cache. A cold cache follows the same install path. Full
+unit tests, secret scanning, contract/source locks and wheel smoke checks remain
+enabled for every pipeline, including documentation changes. This keeps the
+pipeline simple; runtime Skill instructions do not depend on CI cache state.

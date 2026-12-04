@@ -1752,15 +1752,19 @@ class CardDocs(unittest.TestCase):
             self.assertIn("卡片", text)
 
     def test_the_card_section_says_why_the_button_is_https_and_what_union_id_cannot_do(self):
-        """L1-FGS-232: 「消息卡片」一节写明：为什么按钮只能是 https（飞书桌面端吞掉 buzz://）、不带签名的链接为什么可以、@ 的三种形式与
+        """L1-FGS-232: 「消息卡片」一节写明：为什么链接只能用 HTTPS（飞书拦截 buzz://）、无签名消息入口的适用边界、@ 的三种形式与
         union_id 不可用（230099）、30 KB 上限与截断、飞书拒绝卡片时回退成文字（-text 键、",text" 记号）与结果不确定时不回退。"""
         start, end = self.DOC.find("## 消息卡片"), self.DOC.find("## 配置（0600")
         self.assertTrue(0 <= start < end, msg="the reference has no 消息卡片 section before 配置")
         section = self.DOC[start:end]
-        for term in ("https", "buzz://", "吞掉", "签名", "`n`", "HMAC", "`<at email=…></at>`", "`<at id=ou_…></at>`", "`@名字`",
+        for term in ("HTTPS", "buzz://", "拦截", "签名", "feishu-channel-tab.md#选择可用的-http-入口", "`<at email=…></at>`", "`<at id=ou_…></at>`", "`@名字`",
                      "union_id", "230099", "100290", "30 KB", "28 KB", "（内容过长已截断，完整内容请在 Buzz 中打开）",
                      "回退成文字", "-text", ",text", ",card", "原样重复首次尝试", "结果不确定", "`sender_type=app`", "`＜`", "`CHANNEL_PEOPLE_EMAILS_ENABLED`"):
             self.assertIn(term, section, msg=term)
+
+        link_reference = (self.SKILL / "references" / "feishu-channel-tab.md").read_text(encoding="utf-8")
+        for term in ("HMAC", "`n`", "无 `s`/`n` 的消息入口"):
+            self.assertIn(term, link_reference, msg=term)
 
     def test_the_card_section_says_what_the_title_and_subtitle_are(self):
         """L1-FGS-248: 「消息卡片」一节写明标题是消息的第一行（去哪些记号、`[gitlab-notify:v1]` 行跳过、72 列加「…」、没有可用的行退回发言人、

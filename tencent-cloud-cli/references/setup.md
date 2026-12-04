@@ -70,6 +70,6 @@ tccli cvm DescribeRegions --profile <profileName>
 | `AuthFailure.SecretIdNotFound` | SecretId 错误 | 重新配置：`tccli configure --profile <name>` |
 | `AuthFailure.SignatureFailure` | SecretKey 错误 | 重新配置 profile |
 | `AuthFailure.TokenFailure` | 临时凭证过期 | 重新获取临时凭证 |
-| `UnauthorizedOperation` | CAM 子账号权限不足 | 联系管理员授权对应 API 权限 |
+| `UnauthorizedOperation` | CAM 子账号权限不足 | 先看 cmdb 等只读路径能否代替；确实需要授权时不要自行扩权，按 [ops-escalation](../../../delivery/cicd-developer/references/ops-escalation.md) 提给运维（Ops Todo + 轮转名单），写明 account、principal、action、resource、reason |
 | `InvalidParameter` | 参数格式错误 | `tccli <Service> <Action> --help` 查看参数说明 |
 | `UnsupportedRegion` | 不支持的区域 | 检查区域代码是否正确（如 `ap-beijing`） |

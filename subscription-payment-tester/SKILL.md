@@ -183,3 +183,9 @@ test:payment:
 - [Stripe测试指南](stripe-tester/SKILL.md)
 - [Airwallex测试指南](airwallex-tester/SKILL.md)
 - [Apple Pay测试指南](../applepay-tester/SKILL.md)
+
+## 平台服务协作
+
+- 规划入口 `vas` / `@vas-desk`，专业分流 `payment`。待正式绑定及验收。
+
+按[平台服务转交流程](../../agent-harness/service-channel-setup/references/service-handoff.md)核对成员并由 AI 在已绑定的 Buzz Channel 提问或提需求。需要平台方动手时，交给已登记的本机 Buzz Agent，结果回原话题。

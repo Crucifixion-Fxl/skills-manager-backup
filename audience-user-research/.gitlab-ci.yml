@@ -1,0 +1,49 @@
+stages:
+  - lint
+  - verify
+
+default:
+  tags:
+    - us-tech-amd64
+
+ruff:
+  stage: lint
+  image: python:3.9-slim
+  script:
+    - python -m pip install --disable-pip-version-check --no-cache-dir ruff==0.11.13
+    - python -m ruff check .
+    - python -m ruff format --check .
+
+verify:
+  stage: verify
+  image: python:3.9-slim
+  script:
+    - python scripts/check_secrets.py
+    - PYTHONPATH=src python -m unittest discover -s tests -v
+    - python -m compileall -q src tests scripts
+    - python scripts/update_operation_registry.py --check
+    - python scripts/update_tool_profiles.py --check
+    - python scripts/update_source_lock.py --check
+    - python -m pip wheel --disable-pip-version-check --no-deps --wheel-dir dist .
+    - >-
+      python -c
+      'import glob, zipfile;
+      wheel = glob.glob("dist/*.whl"); assert len(wheel) == 1;
+      names = zipfile.ZipFile(wheel[0]).namelist();
+      required = ["user_research/contracts/project-control-plane.openapi.json", "user_research/contracts/operation-registry.json", "user_research/contracts/semantic-owner.json", "user_research/contracts/source.json"];
+      assert all(any(name.endswith(item) for name in names) for item in required)'
+    - python -m venv /tmp/user-research-wheel-smoke
+    - /tmp/user-research-wheel-smoke/bin/pip install --disable-pip-version-check --no-index --no-deps dist/*.whl
+    - >-
+      /tmp/user-research-wheel-smoke/bin/python -c
+      'import json, subprocess;
+      from importlib import resources;
+      root = resources.files("user_research").joinpath("contracts");
+      assert root.joinpath("project-control-plane.openapi.json").is_file();
+      result = subprocess.run(["/tmp/user-research-wheel-smoke/bin/user-research-api", "capabilities"], cwd="/tmp", check=True, capture_output=True, text=True);
+      payload = json.loads(result.stdout);
+      assert payload["ok"] is True;
+      assert "get_project_personal_key_context" in payload["operations"];
+      assert "personal_voc_execution_get" in payload["operations"];
+      assert "personal_research_journey_form" in payload["operations"];
+      assert all(not name.startswith("send_") for name in payload["operations"])'

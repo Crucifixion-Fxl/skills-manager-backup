@@ -14,7 +14,7 @@ AWS CN 集群已弃用；prod 在腾讯云 `100014919455` / `cn-main`，staging 
 | 新 CN staging（`cn-staging`） | 集群 `victoria-metrics` namespace 的 vmsingle，发现实际 Service 后 port-forward | 用 `PROMETHEUS_CN_STAGING_URL` 指定已确认的本地 API base；不得回退到 prod |
 | CN tech-service（`cn-tech-service`） | `https://victoria-metrics-cn-tech-service-tke.addx.live/select/0/prometheus`（2026-10-19 查询 HTTP 200） | VMCluster API base 必须包含租户路径；调用方权限、租户及实际采集范围仍须核验 |
 
-来源：`argocd-apps/tencent-100052802231-cn-staging/victoria-metrics-k8s-stack-application.yaml` 与 `k8s/clusters/tencent-100014919455-cn-main/victoria-metrics-config/`；tech-service 的入口证据见 [2026-10-19 准入回执](../../../delivery/cicd-developer/references/cn-tech-service-admission-2026-10-19.md)及 [CN 入口与边界](../../../infrastructure/k8s-ops/references/cn-tencent-inventory.md#cn-tech-service-入口已核验2026-10-19)。回执不替代执行时核验，不能把 `cn-*` job 一律送到旧 Thanos。
+来源：`argocd-apps/tencent-100052802231-cn-staging/victoria-metrics-k8s-stack-application.yaml` 与 `k8s/clusters/tencent-100014919455-cn-main/victoria-metrics-config/`；tech-service 的入口证据见 [2026-10-19 准入说明](../../../delivery/cicd-developer/references/cn-tencent-migration.md)及 [CN 入口与边界](../../../infrastructure/k8s-ops/references/cn-tencent-inventory.md#cn-tech-service-入口已核验2026-10-19)。回执不替代执行时核验，不能把 `cn-*` job 一律送到旧 Thanos。
 
 `query-helpers.py` 支持上述目标。prod 可用 `PROMETHEUS_CN_PROD_URL` 覆盖 API base；staging / tech-service **必须**通过 `PROMETHEUS_CN_STAGING_URL` / `PROMETHEUS_CN_TECH_SERVICE_URL` 显式提供已核实的 API base，缺失时不发网络请求，不自动回退其他域名或 prod。tech-service 可使用上表入口或现场核验的 port-forward，仍需确认当前身份、租户及采集范围。新 staging / tech-service 的 Grafana UID 必须从目标实例发现后通过 `GRAFANA_CN_STAGING_DATASOURCE_UID` / `GRAFANA_CN_TECH_SERVICE_DATASOURCE_UID` 提供；没有 UID 时 helper 不会复用 prod。
 

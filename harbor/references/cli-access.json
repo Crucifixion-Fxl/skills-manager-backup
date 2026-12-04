@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "runtime_source": "authentik-saas-cli/owner-session-v1",
+  "auth_contract": "references/auth-contract.json",
+  "generated_consumer": true,
+  "verification": {
+    "fixture": "private-protocol-and-consumer-tests-passed",
+    "runtime": "passed-scoped-employee-2026-12-03",
+    "scope_note": "仅AX Harbor已验，不替代Docker registry/robot身份。"
+  },
+  "identity": {
+    "path": "/api/v2.0/users/current",
+    "id_path": [
+      "user_id"
+    ],
+    "id_type": "integer"
+  }
+}

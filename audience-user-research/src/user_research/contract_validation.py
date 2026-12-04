@@ -16,6 +16,10 @@ class ContractViolation(Exception):
     """A deliberately detail-free contract validation failure."""
 
 
+class _SchemaContractViolation(ContractViolation):
+    """Malformed schema/reference; never invert it as a value mismatch."""
+
+
 _SAFE_ATTACHMENT_CONTENT_TYPES = frozenset({"application/x-ndjson", "text/csv", "text/markdown"})
 
 
@@ -309,16 +313,78 @@ def _coerce_parameter(value: str, schema: dict[str, Any], document: dict[str, An
 def _matches(value: Any, schema: dict[str, Any], document: dict[str, Any]) -> bool:
     try:
         _validate(value, schema, document)
+    except _SchemaContractViolation:
+        raise
     except ContractViolation:
         return False
     return True
 
 
+def _validate_negated_schema(
+    schema: Any,
+    document: dict[str, Any],
+    seen: frozenset[str] = frozenset(),
+    aliases: frozenset[str] = frozenset(),
+) -> None:
+    """Check schema structure before value mismatches can short-circuit negation."""
+    if not isinstance(schema, dict):
+        raise _SchemaContractViolation
+    if "$ref" in schema:
+        reference = schema["$ref"]
+        if not isinstance(reference, str) or reference in aliases:
+            raise _SchemaContractViolation
+        if reference in seen:
+            return
+        _validate_negated_schema(
+            _resolve(reference, document), document, seen | {reference}, aliases | {reference}
+        )
+    if schema.get("type") not in (
+        None,
+        "object",
+        "array",
+        "string",
+        "integer",
+        "number",
+        "boolean",
+        "null",
+    ):
+        raise _SchemaContractViolation
+    if "not" in schema:
+        _validate_negated_schema(schema["not"], document, seen)
+    for keyword in ("allOf", "anyOf", "oneOf"):
+        if keyword in schema:
+            for branch in _schema_list(schema[keyword]):
+                _validate_negated_schema(branch, document, seen)
+    properties = schema.get("properties", {})
+    required = schema.get("required", [])
+    if not isinstance(properties, dict) or not isinstance(required, list):
+        raise _SchemaContractViolation
+    if any(not isinstance(name, str) for name in required):
+        raise _SchemaContractViolation
+    for child in properties.values():
+        _validate_negated_schema(child, document, seen)
+    additional = schema.get("additionalProperties", True)
+    if not isinstance(additional, (bool, dict)):
+        raise _SchemaContractViolation
+    if isinstance(additional, dict):
+        _validate_negated_schema(additional, document, seen)
+    if "items" in schema:
+        _validate_negated_schema(schema["items"], document, seen)
+
+
 def _validate(value: Any, schema: dict[str, Any], document: dict[str, Any]) -> None:
+    if not isinstance(schema, dict):
+        raise _SchemaContractViolation
     reference = schema.get("$ref")
+    if "$ref" in schema and not isinstance(reference, str):
+        raise _SchemaContractViolation
     if isinstance(reference, str):
         _validate(value, _resolve(reference, document), document)
         return
+    if "not" in schema:
+        _validate_negated_schema(schema["not"], document)
+        if _matches(value, schema["not"], document):
+            raise ContractViolation
     if "const" in schema and value != schema["const"]:
         raise ContractViolation
     if "enum" in schema and value not in schema["enum"]:
@@ -337,7 +403,22 @@ def _validate(value: Any, schema: dict[str, Any], document: dict[str, Any]) -> N
         raise ContractViolation
 
     expected_type = schema.get("type")
-    if expected_type == "object":
+    if expected_type not in (
+        None,
+        "object",
+        "array",
+        "string",
+        "integer",
+        "number",
+        "boolean",
+        "null",
+    ):
+        raise _SchemaContractViolation
+    if expected_type == "object" or (
+        expected_type is None
+        and isinstance(value, dict)
+        and any(key in schema for key in ("properties", "required", "additionalProperties"))
+    ):
         _validate_object(value, schema, document)
     elif expected_type == "array":
         _validate_array(value, schema, document)
@@ -362,13 +443,19 @@ def _validate_object(value: Any, schema: dict[str, Any], document: dict[str, Any
         raise ContractViolation
     properties = schema.get("properties", {})
     if not isinstance(properties, dict):
-        raise ContractViolation
+        raise _SchemaContractViolation
     required = schema.get("required", [])
-    if not isinstance(required, list) or any(item not in value for item in required):
+    if not isinstance(required, list) or any(not isinstance(item, str) for item in required):
+        raise _SchemaContractViolation
+    if any(item not in value for item in required):
         raise ContractViolation
     additional = schema.get("additionalProperties", True)
+    if not isinstance(additional, (bool, dict)):
+        raise _SchemaContractViolation
     for key, item in value.items():
         child = properties.get(key)
+        if key in properties and not isinstance(child, dict):
+            raise _SchemaContractViolation
         if isinstance(child, dict):
             _validate(item, child, document)
         elif additional is False:
@@ -415,18 +502,18 @@ def _validate_number(value: int | float, schema: dict[str, Any]) -> None:
 
 def _resolve(reference: str, document: dict[str, Any]) -> dict[str, Any]:
     if not reference.startswith("#/components/schemas/"):
-        raise ContractViolation
+        raise _SchemaContractViolation
     name = reference.removeprefix("#/components/schemas/").replace("~1", "/").replace("~0", "~")
     try:
         schema = document["components"]["schemas"][name]
     except (KeyError, TypeError):
-        raise ContractViolation from None
+        raise _SchemaContractViolation from None
     if not isinstance(schema, dict):
-        raise ContractViolation
+        raise _SchemaContractViolation
     return schema
 
 
 def _schema_list(value: Any) -> list[dict[str, Any]]:
     if not isinstance(value, list) or any(not isinstance(item, dict) for item in value):
-        raise ContractViolation
+        raise _SchemaContractViolation
     return value

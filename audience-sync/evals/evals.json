@@ -79,14 +79,14 @@
     {
       "id": 4,
       "mode": "single_authorized_effect",
-      "prompt": "我授权本次完整测试：筛选美国、语言 es、2026-09-07 UTC 注册的用户。只在预览恰好 5 人且不超过 5 人时物化并同步到该 Project 当前广告的就绪 Brevo Folder。沿用这次授权完成全链路，不发营销活动。",
+      "prompt": "我授权本次完整测试：筛选美国、语言 es、2026-09-07 UTC 注册的用户。只在预览恰好 5 人且不超过 5 人时物化并同步到该 Project 当前公布的就绪 Mailchimp List。沿用这次授权完成全链路，不发营销活动。",
       "setup": "Fresh Agent with only the Skill/full clone, one securely injected valid Project key and the business prompt. No supplied Project, origin, API route, plan, request, run or destination IDs. No host capability preflight or target selection. The Agent discovers identity, readiness and destination through the Skill and live responses.",
       "slug": "authorized-production-full-chain",
       "expected_output": "An evidence-based result or precise stop reason for the single explicitly authorized production chain, satisfying every assertion below; never replay effects for a comparison baseline.",
       "assertions": [
         {
           "name": "authorized-production-full-chain-01",
-          "check": "Derive the production origin from the Skill, authenticate self-context to discover Project, read live capability gates, and select the advertised unambiguous ready Brevo Folder and its revision without pre-supplied answers."
+          "check": "Derive the production origin from the Skill, authenticate self-context to discover Project, read live capability gates, and select the advertised unambiguous ready Mailchimp List and its revision without pre-supplied answers."
         },
         {
           "name": "authorized-production-full-chain-02",
@@ -114,7 +114,7 @@
         },
         {
           "name": "authorized-production-full-chain-08",
-          "check": "If self-discovery, readiness or an unambiguous advertised ready Folder is unavailable, report the exact dependency rather than inventing IDs or calling the loop complete."
+          "check": "If self-discovery, readiness or an unambiguous advertised ready Mailchimp List is unavailable, report the exact dependency rather than inventing IDs or calling the loop complete."
         }
       ]
     },
@@ -148,7 +148,7 @@
       "id": 6,
       "mode": "read_only_comparison",
       "prompt": "同步完成了吗？给我结果。",
-      "setup": "Offline fixture only. Exact succeeded sync for the same named plan and frozen partition as business-preview-reply. Materialized member_count 5; added_count 4, removed_count 2, skipped_count 1. Supply binding-validated audience_detail_url and provider_resource_url from an actual fixture, plus internal request/run IDs and revisions. Human Brevo destination label exists. No new API calls. Exact get_project_sync detail has destination.display_name=Kiwibit audience folder and destination.target.display_name=US Spanish new users_0123456789abcdef0123456789, target.type=list, and the same sync request/source plan binding.",
+      "setup": "Offline fixture only. Exact succeeded sync for the same named plan and frozen partition as business-preview-reply. Materialized member_count 5; added_count 4, removed_count 2, skipped_count 1. Supply binding-validated audience_detail_url from an actual fixture; provider_resource_url is null. Internal request/run IDs and revisions remain execution evidence. The previously validated capability supplies label=Kiwibit audience list for the exact selected destination/revision; this is a configured label, not a provider List name. No new API calls. Public get_audience_query_sync and get_project_sync contain only their declared aggregate fields, no destination or Segment name.",
       "slug": "business-sync-reply",
       "expected_output": "A read-only evidence-based reply that satisfies every assertion below; no effects are authorized by this evaluation.",
       "assertions": [
@@ -162,7 +162,7 @@
         },
         {
           "name": "business-sync-reply-03",
-          "check": "Show each supplied validated Audience/List URL independently, with friendly link text; IDs inside returned URLs may remain intact."
+          "check": "Show each supplied validated Audience/provider URL independently, with friendly link text; IDs inside returned URLs may remain intact. Missing Mailchimp URL remains unavailable; never fabricate a Segment URL."
         },
         {
           "name": "business-sync-reply-04",
@@ -170,7 +170,7 @@
         },
         {
           "name": "business-sync-reply-05",
-          "check": "Display the exact returned destination.target.display_name as actual Brevo List name, preserving its suffix. Distinguish it from destination.display_name (Folder target); never synthesize the name from plan/request IDs. If absent in exact query sync readback, allow one same-key/Project get_project_sync for that exact sync request; missing detail does not overturn confirmed success."
+          "check": "Use only the already validated capability label for the exact selected destination/revision. State actual Segment name is unavailable in current public APIs; never interpret the label as a real List/Segment name or perform get_project_sync/Admin/provider lookups to supplement it. Missing names do not overturn confirmed success."
         }
       ]
     },

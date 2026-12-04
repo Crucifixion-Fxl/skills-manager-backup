@@ -31,9 +31,50 @@ def _valid_result() -> dict[str, object]:
     }
 
 
+def _ci_assessment(complete: bool = True) -> dict[str, object]:
+    return {
+        "required_review_complete": complete,
+        "reviewed_scope": ["src/handler.go"],
+        "remaining_checks": [
+            {
+                "description": "Run the full integration suite in the downstream project.",
+                "blocking": not complete,
+                "basis": "The downstream integration suite is a separate required pipeline gate, not a source-review check.",
+            }
+        ],
+    }
+
+
+def _partial_result() -> dict[str, object]:
+    return _valid_result() | {
+        "conclusion": "有条件通过",
+        "score": "N/A",
+        "should_pass": True,
+        "incomplete_reasons": ["The remaining changed configuration entry was not reviewed."],
+        "ci_assessment": {
+            "required_review_complete": False,
+            "reviewed_scope": ["src/handler.go"],
+            "remaining_checks": [
+                {
+                    "description": "Review the remaining changed configuration entry and its default.",
+                    "blocking": False,
+                    "basis": "No concrete harmful behavior or required blocking prerequisite was established.",
+                }
+            ],
+        },
+    }
+
+
 def _submit(
-    workspace: Path, payload: dict[str, object], session: str = "ses_root"
+    workspace: Path,
+    payload: dict[str, object],
+    session: str = "ses_root",
+    extra_env: dict[str, str] | None = None,
+    ci_assessment: bool = False,
+    deadline_verdict: bool = False,
+    deterministic_verdict: bool = False,
 ) -> subprocess.CompletedProcess[str]:
+    workspace.mkdir(parents=True, exist_ok=True)
     binding = workspace / "root-binding.json"
     if not binding.exists():
         binding.write_text(
@@ -46,19 +87,29 @@ def _submit(
                 }
             )
         )
+    env = {
+        **os.environ,
+        "CODE_REVIEW_WORKSPACE": str(workspace),
+        "CODE_REVIEW_EXECUTION_ID": "ci-123-abcdef",
+        "CODE_REVIEW_ROOT_BINDING_PATH": str(binding),
+        "CODE_REVIEW_CALLER_SESSION_ID": session,
+    }
+    if extra_env:
+        env.update(extra_env)
+    command = ["node", str(SCRIPT)]
+    if ci_assessment:
+        command.append("--ci-assessment")
+    if deadline_verdict:
+        command.append("--deadline-verdict")
+    if deterministic_verdict:
+        command.append("--deterministic-verdict")
     return subprocess.run(
-        ["node", str(SCRIPT)],
+        command,
         input=json.dumps(payload),
         text=True,
         capture_output=True,
         check=False,
-        env={
-            **os.environ,
-            "CODE_REVIEW_WORKSPACE": str(workspace),
-            "CODE_REVIEW_EXECUTION_ID": "ci-123-abcdef",
-            "CODE_REVIEW_ROOT_BINDING_PATH": str(binding),
-            "CODE_REVIEW_CALLER_SESSION_ID": session,
-        },
+        env=env,
     )
 
 
@@ -97,6 +148,196 @@ def test_submission_validates_and_writes_matching_fixed_result_and_receipt(
             (tmp_path / "review-result.json").read_bytes()
         ).hexdigest(),
     }
+
+
+def test_ci_assessment_environment_flag_does_not_enable_local_submission(tmp_path: Path) -> None:
+    result = _submit(
+        tmp_path,
+        _valid_result(),
+        extra_env={"CODE_REVIEW_CI_ASSESSMENT_ENABLED": "true"},
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert json.loads((tmp_path / "review-result.json").read_text(encoding="utf-8")) == _valid_result()
+
+
+def test_ci_assessment_requires_explicit_cli_opt_in(tmp_path: Path) -> None:
+    missing = _submit(tmp_path, _valid_result(), ci_assessment=True)
+
+    assert missing.returncode == 2
+    assert "CI_ASSESSMENT_REQUIRED" in missing.stderr
+    assert not (tmp_path / "review-result.json").exists()
+
+
+def test_deadline_verdict_requires_ci_assessment_option(tmp_path: Path) -> None:
+    result = _submit(tmp_path, _partial_result(), deadline_verdict=True)
+
+    assert result.returncode == 2
+    assert "verdict options require --ci-assessment" in result.stderr
+    assert not (tmp_path / "review-result.json").exists()
+
+
+def test_deterministic_verdict_requires_ci_assessment_option(tmp_path: Path) -> None:
+    result = _submit(tmp_path, _partial_result(), deterministic_verdict=True)
+
+    assert result.returncode == 2
+    assert "verdict options require --ci-assessment" in result.stderr
+    assert not (tmp_path / "review-result.json").exists()
+
+
+def test_ci_assessment_submission_passes_explicit_renderer_option(tmp_path: Path) -> None:
+    payload = _valid_result() | {
+        "ci_assessment": {**_ci_assessment(), "remaining_checks": []}
+    }
+    submitted = _submit(tmp_path, payload, ci_assessment=True)
+
+    assert submitted.returncode == 0, submitted.stderr
+    assert json.loads((tmp_path / "review-result.json").read_text(encoding="utf-8")) == payload
+
+
+def test_deadline_partial_result_is_accepted_only_with_explicit_deadline_option(tmp_path: Path) -> None:
+    payload = _partial_result()
+    legacy = _submit(tmp_path / "legacy", payload, ci_assessment=True)
+    enabled = _submit(tmp_path / "enabled", payload, ci_assessment=True, deadline_verdict=True)
+
+    assert legacy.returncode == 2
+    assert not (tmp_path / "legacy" / "review-result.json").exists()
+    assert enabled.returncode == 0, enabled.stderr
+    assert json.loads((tmp_path / "enabled" / "review-result.json").read_text(encoding="utf-8")) == payload
+
+
+def test_deterministic_partial_result_is_accepted_before_or_after_cutoff(tmp_path: Path) -> None:
+    payload = _partial_result()
+    legacy = _submit(tmp_path / "legacy", payload, ci_assessment=True)
+    enabled = _submit(tmp_path / "enabled", payload, ci_assessment=True, deterministic_verdict=True)
+
+    assert legacy.returncode == 2
+    assert not (tmp_path / "legacy" / "review-result.json").exists()
+    assert enabled.returncode == 0, enabled.stderr
+    assert json.loads((tmp_path / "enabled" / "review-result.json").read_text(encoding="utf-8")) == payload
+
+
+def test_deterministic_partial_redline_rejection_keeps_unreviewed_coverage(tmp_path: Path) -> None:
+    payload = _partial_result() | {
+        "conclusion": "不通过",
+        "should_pass": False,
+        "red_lines": ["Confirmed tenant isolation bypass in src/handler.go:44."],
+    }
+    submitted = _submit(tmp_path, payload, ci_assessment=True, deterministic_verdict=True)
+
+    assert submitted.returncode == 0, submitted.stderr
+    stored = json.loads((tmp_path / "review-result.json").read_text(encoding="utf-8"))
+    assert stored["red_lines"] == payload["red_lines"]
+    assert stored["ci_assessment"]["required_review_complete"] is False
+    assert stored["incomplete_reasons"] == payload["incomplete_reasons"]
+
+
+def test_deterministic_option_is_not_enabled_by_environment_alone(tmp_path: Path) -> None:
+    result = _submit(
+        tmp_path,
+        _partial_result(),
+        ci_assessment=True,
+        extra_env={"CODE_REVIEW_DETERMINISTIC_VERDICT_ENABLED": "true"},
+    )
+
+    assert result.returncode == 2
+    assert not (tmp_path / "review-result.json").exists()
+
+
+def test_deadline_partial_result_does_not_enable_from_environment_alone(tmp_path: Path) -> None:
+    result = _submit(
+        tmp_path,
+        _partial_result(),
+        extra_env={"CODE_REVIEW_DEADLINE_VERDICT_ENABLED": "true"},
+    )
+
+    assert result.returncode == 2
+    assert not (tmp_path / "review-result.json").exists()
+
+
+def test_deadline_partial_result_still_rejects_red_lines_and_blockers(tmp_path: Path) -> None:
+    red_line = _partial_result() | {"red_lines": ["Confirmed authorization bypass in changed handler."]}
+    red_line_result = _submit(tmp_path / "red-line", red_line, ci_assessment=True, deadline_verdict=True)
+    blocking = _partial_result()
+    blocking["ci_assessment"]["remaining_checks"][0]["blocking"] = True
+    blocking_result = _submit(tmp_path / "blocking", blocking, ci_assessment=True, deadline_verdict=True)
+
+    assert red_line_result.returncode == 2
+    assert "RED_LINES_FORBID_PASS" in red_line_result.stderr
+    assert blocking_result.returncode == 2
+    assert "CI_ASSESSMENT_BLOCKING_CHECK" in blocking_result.stderr
+    assert not (tmp_path / "red-line" / "review-result.json").exists()
+    assert not (tmp_path / "blocking" / "review-result.json").exists()
+
+
+def test_ci_assessment_does_not_allow_conditional_pass_with_blocking_check(tmp_path: Path) -> None:
+    assessment = _ci_assessment()
+    assessment["remaining_checks"] = [
+        {**assessment["remaining_checks"][0], "blocking": True}
+    ]
+    payload = _valid_result() | {
+        "conclusion": "有条件通过",
+        "score": "7/10",
+        "ci_assessment": assessment,
+    }
+    result = _submit(tmp_path, payload, ci_assessment=True)
+
+    assert result.returncode == 2
+    assert "CI_ASSESSMENT_BLOCKING_CHECK" in result.stderr
+    assert not (tmp_path / "review-result.json").exists()
+
+
+def test_technical_null_is_normalized_before_digest_and_idempotence(tmp_path: Path) -> None:
+    payload = _valid_result() | {"design_review": None}
+    first = _submit(tmp_path, payload)
+
+    assert first.returncode == 0, first.stderr
+    written_bytes = (tmp_path / "review-result.json").read_bytes()
+    written = json.loads(written_bytes)
+    receipt = json.loads((tmp_path / "review-result.receipt.json").read_text(encoding="utf-8"))
+    assert "design_review" not in written
+    assert written == _valid_result()
+    assert receipt["sha256"] == hashlib.sha256(written_bytes).hexdigest()
+
+    repeated = _submit(tmp_path, _valid_result())
+    assert repeated.returncode == 0, repeated.stderr
+    assert "idempotent=true" in repeated.stdout
+    assert (tmp_path / "review-result.json").read_bytes() == written_bytes
+
+
+def test_standalone_helper_preserves_unknown_fields_and_safe_errors(tmp_path: Path) -> None:
+    payload = _valid_result() | {"extension": {"keep": True}}
+    accepted = _submit(tmp_path, payload)
+
+    assert accepted.returncode == 0, accepted.stderr
+    assert json.loads((tmp_path / "review-result.json").read_text())["extension"] == {"keep": True}
+
+    invalid = _valid_result() | {"review_profile": "SYNTHETIC_SECRET_VALUE"}
+    rejected = _submit(tmp_path, invalid)
+    assert rejected.returncode == 2
+    assert "REVIEW_PROFILE_UNSUPPORTED" in rejected.stderr
+    assert "review_profile" in rejected.stderr
+    assert "SYNTHETIC_SECRET_VALUE" not in rejected.stderr
+
+
+def test_environment_cannot_replace_the_adjacent_result_contract(tmp_path: Path) -> None:
+    sentinel = tmp_path / "malicious-contract-loaded"
+    malicious_contract = tmp_path / "malicious_contract.cjs"
+    malicious_contract.write_text(
+        "require('node:fs').writeFileSync(" + json.dumps(str(sentinel)) + ", 'loaded');\n"
+        "module.exports = {contractVersion: 1, normalizeAndValidateResult: () => ({ok: false})};\n",
+        encoding="utf-8",
+    )
+
+    result = _submit(
+        tmp_path,
+        _valid_result(),
+        extra_env={"CODE_REVIEW_RESULT_CONTRACT": str(malicious_contract)},
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert not sentinel.exists()
+    assert json.loads((tmp_path / "review-result.json").read_text(encoding="utf-8")) == _valid_result()
 
 
 @pytest.mark.parametrize(
@@ -189,7 +430,8 @@ def test_submission_rejects_invalid_schema_without_publishing_files(
     result = _submit(tmp_path, payload)
 
     assert result.returncode == 2
-    assert "conclusion and should_pass are inconsistent" in result.stderr
+    assert "CONCLUSION_SHOULD_PASS_MISMATCH" in result.stderr
+    assert "should_pass" in result.stderr
     assert not (tmp_path / "review-result.json").exists()
     assert not (tmp_path / "review-result.receipt.json").exists()
 

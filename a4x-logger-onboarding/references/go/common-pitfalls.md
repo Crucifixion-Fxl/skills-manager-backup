@@ -75,7 +75,7 @@ log.Info("user %v", user)   // SDK 看到原始 struct → 反射 tag → 包装
 log.Info("user_id=%v", sensitive.FormatIDType(sensitive.UserID, uid))
 ```
 
-详见 [fields-and-idtype.md](fields-and-idtype.md)。
+详见 [fields-and-idtype.md](../fields-and-idtype.md)。
 
 ---
 
@@ -250,7 +250,7 @@ diff /tmp/b.json /tmp/a.json
 # 有输出 = STOP,排查这一批手滑了什么
 ```
 
-模板见 [regression-smoke-template.md](regression-smoke-template.md),流程见 [verification-checklist.md Step 5](verification-checklist.md)。
+模板见 [regression-smoke-template.md](../regression-smoke-template.md),流程见 [verification-checklist.md Step 5](../verification-checklist.md)。
 
 **识别信号**:如果你发现自己"就改几个 log 调用,肯定不会坏业务,跳过 smoke 吧"—— 这就是典型的技术债思路,**改日志的 MR 能破坏业务是反直觉但高频的事**。
 

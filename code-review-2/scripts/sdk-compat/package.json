@@ -1,0 +1,7 @@
+{
+  "name": "@addx/code-review-sdk-compat-test",
+  "private": true,
+  "devDependencies": {
+    "@opencode-ai/plugin": "1.2.20"
+  }
+}

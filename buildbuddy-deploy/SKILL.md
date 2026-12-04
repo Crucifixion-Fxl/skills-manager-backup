@@ -54,10 +54,12 @@ description: 部署和运维 BuildBuddy onprem（Bazel 远程缓存服务端）�
 ```
 1. crossplane-infra: WAF 资源（MR 合入）
 2. DEV/buildbuddy: 推送 main + 手动触发镜像同步
-3. argocd-apps: 注册 Application（MR 合入）+ 运维注册仓库权限
-4. 运维创建 DNS CNAME（从 Ingress status 获取 ALB 地址）
+3. argocd-apps: 注册 Application（MR 合入）+ `DEV/buildbuddy` 加 `Argocd-deploy` 为 Reporter
+4. DNS CNAME（从 Ingress status 获取 ALB 地址）：经 cicd-developer 的 Ops escalation 建 Ops Todo 由运维创建
 5. 验证：UI 可访问、CI 可写缓存、Dev 可读缓存
 ```
+
+Ops escalation：[cicd-developer/references/ops-escalation.md](../cicd-developer/references/ops-escalation.md)。
 
 ## 话题索引
 

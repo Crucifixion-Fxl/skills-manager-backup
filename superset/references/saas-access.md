@@ -31,3 +31,9 @@ Deployment image/About/version from owner plus /swagger/v1 instance spec; histor
 ## 证据边界
 
 2026-10-07：source-verified = 已读取 owner 契约并研究官方入口；fixture 未运行（仅 reference 变更）；runtime pending = 未登录、未创建线上 Token、未做线上业务调用。当前部署版本、实际 subject、目标资源权限和撤销效果尚未验收。
+
+## 员工 CLI 原 SSO（开发分支）
+
+新增 [原 SSO 与业务入口](saas-access-sso.md)、[认证契约](auth-contract.json) 与两个脚本：`saas_access_auth.py` 只通过 CLI 私有管道处理原登录/身份验证；`saas_access_request.py` 是默认业务消费者，内部获取原 Cookie 后调用原后端，不向模型输出凭据；`saas_access_read.py`保留GET命令兼容，不限定业务路径。两者不维护实例清单，使用本次选定目录目标；现有 JWT/login2 为显式独立路径。
+
+2026-11-23：固定官方 Authentik 2026.8.4、官方 ak/Agent 0.73.0 和原 Superset 登录模块的隔离 Linux 旅程通过：普通员工授权、目录、原 Cookie、原用户、允许/拒绝看板、缓存及本业务脚本。原后端未改；真人飞书/公司策略、生产与区域双实例尚未验收，具体证据以身份项目 E2 记录为准。

@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "auth_contract": "../../development/micro-app/references/auth-contract.json",
+  "generated_consumer": true,
+  "verification": {
+    "fixture": "private-protocol-and-consumer-tests-passed",
+    "runtime": "passed-scoped-employee-2026-12-03",
+    "scope_note": "仅 staging-us 已验；其他三区目标分别待验。使用平台原JWT，目标用户映射独立核验。"
+  },
+  "identity": {
+    "path": "/api/auth/me",
+    "id_path": [
+      "feishuUserId"
+    ],
+    "id_type": "string",
+    "require": {
+      "status": "ENABLED"
+    }
+  },
+  "auth_origins": [
+    "https://micro-app-platform-us.addx.live"
+  ],
+  "targets": {
+    "us": "https://troubleshooting-us.addx.live",
+    "eu": "https://troubleshooting-eu.addx.live",
+    "staging-us": "https://troubleshooting-staging-us.addx.live",
+    "staging-eu": "https://troubleshooting-staging-eu.addx.live"
+  },
+  "target_identity": {
+    "path": "/api/current",
+    "envelope": "a4x",
+    "id_path": [
+      "result",
+      "data",
+      "userid"
+    ],
+    "email_path": [
+      "result",
+      "data",
+      "email"
+    ],
+    "match_fields": [
+      {
+        "source_path": [
+          "email"
+        ],
+        "target_path": [
+          "result",
+          "data",
+          "email"
+        ],
+        "transform": "identity"
+      },
+      {
+        "source_path": [
+          "email"
+        ],
+        "target_path": [
+          "result",
+          "data",
+          "userid"
+        ],
+        "transform": "email_local_part"
+      }
+    ]
+  },
+  "response_envelope": "a4x"
+}

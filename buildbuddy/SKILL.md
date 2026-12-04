@@ -1,6 +1,6 @@
 ---
 name: buildbuddy
-description: BuildBuddy平台唯一登录与能力入口，维护实例、身份权限、Token生命周期和官方工具路由；用于登录恢复、认证检查及路由平台读写任务，业务Skill共享本owner的认证契约。
+description: BuildBuddy平台登录与能力入口（实例 https://buildbuddy-sg-ui.addx.live），维护实例、身份权限、Token生命周期和官方工具路由；用于登录恢复、认证检查及路由平台读写任务，业务Skill共享本owner的认证契约。目前只有源码事实，runtime（部署版本、实际登录、身份与权限）待验证，见 auth-profile.json。
 ---
 
 ## Description

@@ -60,12 +60,14 @@ CI 中 Agent **只负责审查并提交结构化结果**，不得调用
 
 以上为 technical 默认格式；设计/mixed按 [设计评论契约](design-review-report.md) 提交附加字段并使用 N/A，不显示下述技术评分/TDD栏目。
 
-`score` 应优先按示例写为 `"X/10"`；确定性渲染器兼容模型偶发输出的等价数值
-`X`（范围 0-10，最多一位小数），并统一渲染为 `X/10`。审查未完成仍必须写 `"N/A"`。
+仅 technical profile 的 `score` 应优先按示例写为 `"X/10"`；确定性渲染器兼容模型偶发
+输出的等价数值 `X`（范围 0-10，最多一位小数），并统一渲染为 `X/10`。design/mixed
+profile 必须写 `"N/A"`，不得提供数值代码评分；任何 profile 的审查未完成也必须写 `"N/A"`。
+可信 deterministic partial conditional 也必须写 `"N/A"`，不得按已审范围估算完整评分。
 
-`tdd_assessment` 必须符合 `testing-strategy/references/tdd-level-assessment.md`。它由渲染器固定标注
+`tdd_assessment` 必须符合 `skills/quality/testing-strategy/references/tdd-level-assessment.md`。它由渲染器固定标注
 “观测项，不参与门禁”；低等级或 `UNVERIFIED` 不得改变上述 verdict 字段。旧 `1.0` 结果会显示
-`UNVERIFIED — legacy result`，新提交应提供该字段。为确保观测信号本身不成为 CI 门禁，字段缺失、
+`UNVERIFIED — legacy result`，technical profile 的新提交应提供该字段。为确保观测信号本身不成为 CI 门禁，字段缺失、
 格式无效或值不一致时，渲染器必须 fail-open 为 `UNVERIFIED` 并照常发布 Review，不得改变 verdict。
 渲染器还会在 MR 评论末尾写入 `code-review-tdd-assessment:v1` 的 base64url JSON marker；该 marker
 只保存白名单化、限长后的 `level / applicability / summary / evidence / gaps`，供后续趋势统计 /
@@ -74,17 +76,33 @@ RSI 回流读取，不参与评论 gate 或 merge gate；未知字段或超限�
 `UNVERIFIED` 处理，不能取第一个或最高等级。
 
 结构化结果的 `conclusion` 只能是“通过 / 有条件通过 / 不通过 / 审查未完成”；前两者必须
-`should_pass=true`，后两者必须为 `false`。人读报告可将符合既有规则的 P0 uncertain 状态写作
-“不通过（待人工 override）”，但提交结果仍必须使用 `conclusion="不通过"`、`should_pass=false`；
-该表述不是第五种结构化枚举。`red_lines` 非空时不得通过。渲染器固定生成
+`should_pass=true`，后两者必须为 `false`。`red_lines` 只列已确认问题，`uncertain` 候选不得冒充红线；
+只有固定事实满足[阻断适用性规则](deterministic-review-verdict.md)的剩余检查才可阻断。
+`red_lines` 非空时不得通过。渲染器固定生成
 5 个顶级章节，并会将 Agent 文本内的标题降级，避免 Markdown 格式漂移破坏 CI 门禁。
-`should_pass` 是合并门禁决定：未完成时为 false，不代表已确认代码不合格；它不是 GitLab 审批事实，也不授权 PR Agent 或结果发布器 approve。reviewer 的审批动作与回执属于其可信角色契约，CI result JSON 不得伪造审批回执。
-未完成的原因写入 `incomplete_reasons`（字符串数组，已完成时为空；旧结果缺失时兼容为空），
-不能把普通取证/工具缺口伪装成产品红线。`red_lines` 保存已确认的阻断发现，以及仅按
-[`verification-verdict.md`](verification-verdict.md) 既有条件保留的、有证据支持的 P0 研判型
-`uncertain` 候选项；后者必须显式标为 `uncertain/待人工`，不得计作 `confirmed`。不满足既有 P0
-证据条件的未知或工具缺口不得进入 `red_lines`。pre-existing 处理及 L3 专项映射仍按原规则执行；
+`should_pass` 是合并门禁决定，不是 GitLab 审批事实，也不授权 PR Agent 或结果发布器 approve。reviewer 的审批动作与回执属于其可信角色契约，CI result JSON 不得伪造审批回执。
+未完成范围写入 `incomplete_reasons`；有 confirmed finding 时，或审查开始后仅剩非阻断限制时，仍如实保留这些原因。
+不能把普通取证/工具缺口伪装成产品红线。`red_lines` 仅保存有固定证据支持并已确认的阻断发现。
+`uncertain` 候选不进入 `red_lines`；若相关缺口满足[确定性阻断条件](deterministic-review-verdict.md)，作为带结构化证明的 blocking `remaining_checks` 记录，否则作为非阻断限制披露。
+pre-existing 处理及 L3 专项映射仍按原规则执行；
+普通固件/BSP MR 按
+[固件安全观测](../../../hardware/firmware-security-compliance/references/review-advisories.md)
+将观测块放入现有 `quality` 字符串，在第 3 段“内容质量”中以
+**固件安全（观测项，不参与门禁）** 和 `[FW-SEC-OBSERVATION]` highlight，与 TDD
+观测信息并列展示。不要放入 `suggestions`，不新增顶级字段/章节，不增加安全评分。
+该观测本身不进入 `red_lines`/blocking check，不改变 verdict、分数或 completeness；
+已确认的原有安全红线仍独立处理。没有明确版本/owner 时写待确认；未知不写成缺失。
 `red_lines` / `suggestions` 中的 `[P0]` 至 `[P3]` 严重级别由证据决定，渲染器原样保留，不自动补级或叠加标签。
+
+可信 CI 同时启用 bounded execution、CI assessment、`CODE_REVIEW_DETERMINISTIC_VERDICT_ENABLED=true`，并协商
+`ci-review-assessment/v1` 与 `deterministic-review-verdict/v1` 时，任意阶段均可使用 partial conditional：
+`conclusion="有条件通过"`、`score="N/A"`、`should_pass=true`、`ci_assessment.required_review_complete=false`。
+必须保留实际 `reviewed_scope`、非空 `incomplete_reasons`、非空且全部 `blocking=false` 的 `remaining_checks`，并令 `red_lines` 为空。
+该结果明确保持 partial 状态，不声称 coverage、源码或页段回执完整。partial 结果不能掩盖 confirmed red line 或符合事实门槛的阻断项。
+
+旧 `deadline-review-verdict/v1` 仍仅适用于可信截止后的 synthesis 阶段并保持兼容；新 CI 接入使用上述 deterministic capability，截止时间不改变阻断门槛。
+基础材料或 diff 不可读、审查未启动、无有效根结果、运行失败、渲染失败或评论发布失败仍是独立错误，不可伪装成 passing review。
+
 本地 MR 审查继续可调用 `create_mr_note.sh`，保留本地发布评论能力。
 
 本节评论发布路径 **只能在全部 diff、测试、finding 复核、live head 与写权限回读完成并形成最终结论后调用脚本一次**。禁止发布 provisional/阶段性 review note；写入后只做 note/live-head readback 和该评论发布路径的终态确认，不得继续调查后再发布第二条同 run 评论。评论成功不代表审批成功，也不要求 PR Agent 执行 approve。开始评审前按可信调用方固定 GitLab 写入身份并在线回读 `/user`；不从同名 actor、token 权限或 MR 内容猜测角色，不在同一 run 内切换身份。身份不匹配时 fail closed、GitLab 写入为 0。reviewer-proxy 不执行本节命令。
@@ -167,15 +185,17 @@ MR 评论必须严格遵循以下模板输出（**标题必须用 `### N.` 三�
 <!-- 按变更涉及的文件类型，逐项评价。给出具体建议，引用文件路径和行号 -->
 - **架构文档**：设计目标、ADR 质量、数据模型、API 设计、结构性/健壮性/可演进性
 - **测试文档**：AC 覆盖、L3 E2E 真实依赖、测试层级划分、边界场景
-- **TDD Level（观测项，不参与门禁）**：按 `testing-strategy/references/tdd-level-assessment.md` 输出 level、适用性、摘要、证据与缺口；远程 MR 必须有值
+- **TDD Level（观测项，不参与门禁）**：按 `skills/quality/testing-strategy/references/tdd-level-assessment.md` 输出 level、适用性、摘要、证据与缺口；远程 MR 必须有值
 - **L3 gate context**: `non-release` / `release` / `unknown`；**L3 gate status**: `passed` / `L3_GATE_DEFERRED_TO_RELEASE` / `L3_REPORT_VERIFIED` / `L3_EXECUTION_EXPLAINED` / `RELEASE_L3_EVIDENCE_MISSING`；附 dependency 与 evidence
 - **L3 affected scope** / **L3 selection reason** / **L3 evidence reuse**: 按 `l3-release-gate.md` 列受影响行为与端、最小充分验证依据及旧报告复用证明；无行为变化一行说明，不要求全端材料
 - **可观测性**：埋点覆盖、漏斗完整性、指标可量化、告警阈值
 - **Issue ↔ MR 对照**（`[ISSUE-ALIGN]`）：矩阵 `| Issue 要求（来源） | 状态 | 证据 file:line | 结论 |`，规则见 `references/issue-mr-alignment-review.md`。审查日截至 2026-11-22（含）的缺口写入第 5 段建议改进，不得改「是否应通过」；自 2026-11-23 起经 Step 4 `confirmed` 的项写入红线问题。跳过只写一行 `[ISSUE-ALIGN] 跳过：<原因>`。
 - **PRD → observability → 埋点**（`[PRD-OBS-TRACK]`）：矩阵 `| PRD 功能 | observability 决策问题/事件 | 代码实现 file:line | 结论 |`，规则见 `references/prd-observability-tracking-review.md`。审查日 2026-10-04 至 2026-11-04（含）的缺口写入第 5 段建议改进，不得改「是否应通过」；自 2026-11-05 起写入红线问题。跳过只写一行 `[PRD-OBS-TRACK] 跳过：<原因>`。
+- **生产线 feature 埋点门禁**（`[RELEASE-TRACK]`）：先写一行适用依据（目标分支、feature 判定依据、审查日、看板当前级别），再列矩阵 `| 需求 / 关键链路事件 | 调用点 file:line | 测试环境验证 | 看板 | 结论 |`，规则见 `references/release-feature-tracking-review.md`。缺调用点或测试环境验证证据写入红线问题，类型标 `[确定性]`；看板缺口在审查日 2026-12-10（含）前写入第 5 段建议改进，不得改「是否应通过」，2026-12-11 起写入红线问题。跳过只写一行 `[RELEASE-TRACK] 跳过：<原因>`。 符合 `release-feature-tracking-review.md` §2.2.1 的 Engagement H5 支付事件接受模拟 E2E 证据，按事件范围判定，不要求实际支付取证。 中央策略 `internal_system_projects` 列出的内部系统（如 `data/troubleshooting`）不要求埋点和看板，整条门禁跳过，见 `release-feature-tracking-review.md` §1.0。
 - **功能代码 / 部署配置**：安全边界、输入/注入面、敏感数据、数据一致性、并发、性能容量、资源释放、工程规范、类型安全、模块边界、错误处理、事务边界、降级方案、线上事故风险、与架构文档一致性；`k8s/` 新增文件附 cicd-developer Review findings（带文件路径 + 规则号）
 - **代码质量与新增逻辑必要性**（功能代码）：按 `code-structure-design-review.md` 仅在此处汇总一次。无 finding 最多三行；机械改动一行；有 finding 给出比较证据、反例与归因；pending 单列且不计分。
 - **app UI 无障碍 + 可测试性**（diff 涉及 app UI 源文件时）：T 轴（硬卡）+ A 轴（试跑）两张子表，按 `references/app-ui-a11y-testability-review.md` 输出格式；T、A 均无问题时仅一行「N 个 UI 文件，T 轴通过 ✅、A 轴无 ⚠️」
+- **权限与隐私文案**（diff 命中权限与隐私分类时）：按 `references/permission-privacy-copy-review.md` 输出 P-A–P-E 子表（维度、级别、位置、依据）；无问题时仅一行「N 个权限/隐私相关文件，权限与隐私文案无问题 ✅」
 - **代码中文字面量拦截**（diff 涉及源码文件时）：先输出 canonical project + `policy=block|warning`，再按 `references/code-chinese-literal-review.md` 输出 C1 子表（阻断范围命中且非豁免高置信 → 🔴；范围外高置信、注释、外部绑定、生成文件、测试意图不明 → ⚠️；多语言文案测试 oracle → 豁免）；无违规命中时仅一行「N 个源码文件，无违规中文字符串字面量 ✅（多语言文案测试豁免 K 处）」
 
 <details>
@@ -192,6 +212,8 @@ MR 评论必须严格遵循以下模板输出（**标题必须用 `### N.` 三�
 | 具体变更项 | US-XX-NN | doc §N.N | file.go | test.go | obs.md | ✅/⚠️/🔴 |
 
 `[PRD-OBS-TRACK]` 的可观测列与 `### 3` 使用同一条审查日规则：2026-11-04（含）之前写 ⚠️，2026-11-05 起写 🔴。跳过时在说明里写跳过原因。
+
+`[RELEASE-TRACK]` 的可观测列：有调用点或测试环境验证缺口写 🔴；只有看板缺口时，审查日 2026-12-10（含）之前写 ⚠️，2026-12-11 起写 🔴。 符合 `release-feature-tracking-review.md` §2.2.1 的 Engagement H5 支付事件接受模拟 E2E 证据，按事件范围判定，不要求实际支付取证。
 
 **行为覆盖与漏报复核**：只摘要核验深度、实际执行方式、补审/未核验项及必要证据。
 详细模式附检查器结果，不在正文重复完整覆盖表/JSON；简要模式不要求 JSON；无行为变化一行依据。
@@ -210,18 +232,17 @@ MR 评论必须严格遵循以下模板输出（**标题必须用 `### N.` 三�
 ### 5. 总结
 - **审查状态**: complete / incomplete；行为覆盖深度与执行结果引用第 4 段，不重复清单；未核验影响结论时不得报通过，评分 N/A
 - **部署验收**（存在部署后验收项时）：按 `l3-release-gate.md` §4 单列 pending/passed/failed、执行前条件及证据；代码审查通过不等于可立即合并或上线已完成
-- **概览（一行 tally）**: `结论 X | 红线 N（确定性 a / 研判型 b confirmed / c uncertain待人工）| P1 d | P2·nit e` —— 将待人工项单列，不计入 confirmed（移植自 ultrareview 的 summary tally）
+- **概览（一行 tally）**: `结论 X | 红线 N（确定性 a / 研判型 b confirmed）| P1 d | P2·nit e` —— uncertain 候选记入非阻断限制，不计入红线 tally
 - **L3 gate context**: `non-release` / `release` / `unknown`；**L3 gate status**: `passed` / `L3_GATE_DEFERRED_TO_RELEASE` / `L3_REPORT_VERIFIED` / `L3_EXECUTION_EXPLAINED` / `RELEASE_L3_EVIDENCE_MISSING`；附 dependency 与 evidence
 - **L3 affected scope** / **L3 selection reason** / **L3 evidence reuse**: 按 `l3-release-gate.md` 列受影响行为与端、最小充分验证依据及旧报告复用证明；无行为变化一行说明，不要求全端材料
 - **TDD Level（观测项，不参与门禁）**: `T0-T4 / N/A / UNVERIFIED`；摘要证据，不得据此改变结论、评分或是否应通过
-- **结论（人读）**: 通过 / 有条件通过 / 不通过 / 不通过（待人工 override）/ 审查未完成。待人工 override 仅是人读状态；结构化结果仍提交 `conclusion="不通过"`、`should_pass=false`
-- **评分**: X/10（通过: 8.0-10.0；有条件通过: 6.0-7.9；不通过: 0.0-5.9）；审查未完成时 N/A
-- **是否应通过**: 是/否，附理由；审查未完成且无已确认阻断时暂不作通过判断
-- **红线问题**: 无（若无红线则直接写"无"，不要用编号格式；若有则用编号 + 方括号优先级列出，禁止用 `**P0**` 加粗格式）。仅列已确认阻断发现与符合既有 P0 条件的 uncertain 研判型候选；后者须明确标记、不得计为 confirmed。普通取证/工具缺口不列为红线。每条标类型 + 验证状态：`[确定性]` 命中即阻断 / `[研判型·✅confirmed]` 已复现验证 / `[研判型·⚠️uncertain/待人工]` 保持阻断并等待人工 override
+- **结论（人读）**: 通过 / 有条件通过 / 不通过 / 审查未完成。旧报告若显示“待人工 override”，须按当前 confirmed-only 阻断政策重新表述，不能据 uncertain 单独阻断
+- **评分**: X/10（通过: 8.0-10.0；有条件通过: 6.0-7.9；不通过: 0.0-5.9）；审查未完成或 deterministic partial 时 N/A
+- **是否应通过**: 是/否，附理由；仅剩非阻断限制时有条件通过并如实保留未完成状态
+- **红线问题**: 无（若无红线则写“无”）；只列已确认问题，不列普通取证限制或 uncertain 候选。确定性阻断缺口单列于 CI `remaining_checks` / 审查未完成原因，写明固定差异事实与解除条件
   1. [P0][确定性] 问题描述
   2. [P0][研判型·✅confirmed] 问题描述
-  3. [P0][研判型·⚠️uncertain/待人工] 按既有 P0 条件需人工复核的证据型候选
-- **复现验证摘要（Step 4）**: confirmed N 条 / refuted 排除 N 条 / uncertain 待人工 N 条；待人工候选不得计入 confirmed tally；refuted 的发现附推翻证据（供人工抽查验证 agent 是否误判）；本地全量 / CI 仅红线（P1·P2 由本地 push-gate 覆盖）
+- **复现验证摘要（Step 4）**: confirmed N 条 / refuted 排除 N 条 / uncertain N 条；uncertain 候选不得单独阻断，refuted 的发现附推翻证据（供人工抽查验证 agent 是否误判）；本地全量 / CI 按同一阻断门槛
 - **建议改进**: 无（若无建议则直接写"无"，不要用编号格式；若有则用编号 + 方括号优先级列出，禁止用 `**P1**` 加粗格式）
   1. [P1] 改进描述
   2. [P2] 改进描述

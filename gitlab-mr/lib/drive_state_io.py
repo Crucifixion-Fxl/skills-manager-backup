@@ -2,9 +2,10 @@
 
 Every legitimate writer (initializer, Issue receipt/binding producer, Driver-return and cleanup
 events, Supervisor liveness snapshot, waivers, rejections, completion) goes through ``update`` or
-``create``: one exclusive ``flock`` on the sidecar ``<state>.lock``, a re-read under that lock, a
+``create``: one exclusive OS file lock on the sidecar ``<state>.lock``, a re-read under that lock, a
 binding check (MR IID / project / HEAD where applicable), the mutation, then an fsynced temp file
-and ``os.replace`` with mode 0600. Unrelated history entries and snapshot fields are preserved.
+and ``os.replace`` (POSIX mode 0600; Windows private DACL).
+POSIX also fsyncs the parent directory; Windows does not promise directory-fsync durability. Unrelated history entries and snapshot fields are preserved.
 HEAD-bound writers (receipt and binding admit/retire producers, ``complete``) require a ``last_snapshot``
 object whose ``head_sha`` matches; ``snapshot`` initializes a missing/null one and rejects any other
 non-object; event, postmerge, waiver and rejection writers neither read nor change it.
@@ -21,16 +22,23 @@ business acceptance and never counts as a submitted/revised review receipt.
 from __future__ import annotations
 
 import errno
-import fcntl
 import json
 import os
 import re
+import secrets
 import tempfile
 import time
 from contextlib import contextmanager
-from datetime import UTC, datetime
+from datetime import timezone, datetime
 from pathlib import Path
 from typing import Any, Callable, Iterator
+
+if os.name == "nt":
+    import msvcrt
+    from drive_state_windows import private_file
+else:
+    import fcntl
+
 
 PROTECTED_KINDS = ("issue_sync", "issue_binding")
 POSTMERGE_KIND = "issue_sync_postmerge"
@@ -54,24 +62,44 @@ def lock_path(path: Path) -> Path:
     return path.with_name(path.name + ".lock")
 
 
+def _check_windows_file(path: Path, *, action: str = "check") -> None:
+    try:
+        private_file(path, action=action)
+    except ValueError:
+        raise StateError("state_acl_failed") from None
+
+
 @contextmanager
 def locked(path: Path, timeout: float = LOCK_TIMEOUT_SECONDS) -> Iterator[None]:
     """Hold the exclusive sidecar lock shared by all state writers; always released on exit."""
-    fd = os.open(lock_path(path), os.O_RDWR | os.O_CREAT, 0o600)
+    if os.name == "nt":
+        _check_windows_file(lock_path(path), action="create")
+    flags = os.O_RDWR if os.name == "nt" else os.O_RDWR | os.O_CREAT
+    fd = os.open(lock_path(path), flags, 0o600)
     try:
         deadline = time.monotonic() + timeout
         while True:
             try:
-                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                if os.name == "nt":
+                    os.lseek(fd, 0, os.SEEK_SET)
+                    msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+                else:
+                    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
                 break
             except OSError as exc:
                 if exc.errno not in (errno.EAGAIN, errno.EACCES) or time.monotonic() >= deadline:
                     raise StateError("state_lock_timeout") from None
                 time.sleep(0.02)
         try:
+            if os.name == "nt" and path.exists():
+                _check_windows_file(path)
             yield
         finally:
-            fcntl.flock(fd, fcntl.LOCK_UN)
+            if os.name == "nt":
+                os.lseek(fd, 0, os.SEEK_SET)
+                msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+            else:
+                fcntl.flock(fd, fcntl.LOCK_UN)
     finally:
         os.close(fd)
 
@@ -94,10 +122,20 @@ def read_state(path: Path) -> dict[str, Any]:
 
 def _write_atomic(path: Path, state: dict[str, Any]) -> None:
     data = (json.dumps(state, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
-    fd, temp = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
+    if os.name == "nt":
+        temp = path.parent / f".{path.name}.{secrets.token_hex(16)}.tmp"
+        _check_windows_file(temp, action="new")
+        try:
+            fd = os.open(temp, os.O_RDWR | os.O_BINARY)
+        except BaseException:
+            os.unlink(temp)
+            raise
+    else:
+        fd, temp = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
     try:
         with os.fdopen(fd, "wb") as handle:
-            os.fchmod(handle.fileno(), 0o600)
+            if os.name != "nt":
+                os.fchmod(handle.fileno(), 0o600)
             handle.write(data)
             handle.flush()
             os.fsync(handle.fileno())
@@ -108,11 +146,12 @@ def _write_atomic(path: Path, state: dict[str, Any]) -> None:
         except FileNotFoundError:
             pass
         raise
-    directory = os.open(path.parent, os.O_RDONLY)
-    try:
-        os.fsync(directory)
-    finally:
-        os.close(directory)
+    if os.name != "nt":
+        directory = os.open(path.parent, os.O_RDONLY)
+        try:
+            os.fsync(directory)
+        finally:
+            os.close(directory)
 
 
 def require_binding(state: dict[str, Any], mr_iid: Any, project_path: Any, head_sha: Any = None) -> None:
@@ -211,7 +250,7 @@ def postmerge_record(payload: Any, *, mr_iid: Any, project_path: Any, host: str 
         raise StateError("invalid_postmerge_next_action")
     return {**payload, "kind": POSTMERGE_KIND, "schema": POSTMERGE_SCHEMA, "mr_iid": mr_iid,
             "mr_project": project_path, "source": "parent-readback", "native_verified_by_writer": False,
-            "recorded_at_utc": datetime.now(UTC).isoformat()}
+            "recorded_at_utc": datetime.now(timezone.utc).isoformat()}
 
 
 def append_postmerge(path: Path, payload: Any, *, mr_iid: Any, project_path: Any, host: str | None) -> dict[str, Any]:
@@ -241,7 +280,7 @@ def record_snapshot(path: Path, *, mr_iid: Any, project_path: Any, head_sha: str
         streak = state.get("no_change_streak")
         state["no_change_streak"] = (streak + 1 if type(streak) is int and streak >= 0 else 1) if unchanged else 0
         state["last_snapshot"] = {**previous, **observed,
-                                  "checked_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")}
+                                  "checked_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
         return state["no_change_streak"]
     return update(path, mutate, mr_iid=mr_iid, project_path=project_path)
 

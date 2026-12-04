@@ -17,17 +17,28 @@ AddX SG Nexus Repository Manager 使用指南。只记录公司内部地址、�
 | 产品版本 | Sonatype Nexus Repository Manager 3 社区版 |
 | 登录方式 | 不支持飞书 SSO；上传账号由负责人发放 |
 | 下载权限 | 内网白名单内支持匿名下载 |
-| 上传权限 | 找负责人 `华佗（邓力恺）` 申请；CI Job 使用团队账号 |
+| 维护人 | [周旭兆（@xzhou1）](https://gitlab.addx.ai/xzhou1) |
+| 上传权限 | 向维护人申请；CI Job 使用团队账号 |
 | 服务仓库 | `https://gitlab.addx.ai/DEV/nexus-sg.git` |
 | ArgoCD 仓库 | `https://gitlab.addx.ai/DEV/argocd-apps.git` |
+
+## 按任务选择入口
+
+| 使用角色 | 操作与入口 |
+| --- | --- |
+| 普通使用者 | 查找、下载或安装指定版本。先确认项目提供的消费地址、包坐标或文件路径，再按格式使用客户端。[下载制品](#匿名下载制品) · [PyPI 安装](references/ci-publish.md#从-pypi-安装) |
+| GitLab 项目维护者 | 确认制品格式、目标仓和发布分支或标签，申请或确认已有发布账号，配置项目 CI 变量和发布规则，并验证实际上传与同版本安装。[确认发布和消费入口](references/ci-publish.md#确认发布和消费入口) · [配置 GitLab 项目](references/ci-publish.md#配置-gitlab-项目) · [验收发布](references/ci-publish.md#验收发布) |
+| Nexus 管理员 | 分配 hosted 仓，核对 CI 账号能否复用，按需创建账号和角色，治理已有账号的授权。[管理员 API 鉴权](references/saas-access.md#本机管理员-api-鉴权) · [选择和授权发布账号](references/ci-publish.md#选择和授权发布账号) · [已有账号撤权与验收](references/ci-publish.md#已有账号撤权与验收) · [制品清理](references/ci-publish.md#制品清理) |
+
+按当前任务选择入口，并核对操作者在目标系统对目标项目或仓库的实际权限。同一个人可以承担多个角色，每项管理操作分别核对 GitLab 或 Nexus 权限。
 
 ## Rules
 
 ### 访问和认证
 
 - Nexus 社区版无法接入飞书 SSO。用户说"无法飞书登录"时，不要按 SSO 问题排查。
-- 下载制品默认不需要登录鉴权；如果匿名下载失败，优先检查内网白名单、VPN、CI Runner 网络出口、repository URL 是否正确。
-- 上传制品需要账号。个人上传找 `华佗（邓力恺）` 申请；CI Job 必须单独申请团队账号，不要把个人账号用于 CI。
+- 允许访问 Nexus 的内网客户端可匿名下载已开放的制品。下载失败时，先核对消费地址、目标包版本、网络和仓库读取权限。
+- 上传制品需要目标仓的发布权限。个人上传向维护人申请。CI Job 使用获准为该项目发布的团队账号；已有账号满足授权范围时可复用。
 - 凭证只能放在本地环境变量、GitLab CI Variables、Vault 或其他受控密钥系统中；禁止写入代码、Dockerfile、README、脚本或日志。
 
 建议环境变量。新 CI 统一使用 `NEXUS_USER` / `NEXUS_PASSWD`；历史 Java 模板可能使用 `NEXUS_PASS`，遇到旧项目时按现有变量名兼容，不要盲目改动已运行的 CI。
@@ -44,29 +55,29 @@ export NEXUS_PASSWD="<upload-password>"
 
 1. 必须使用自己创建或团队分配的 repository。
 2. 不要把不同团队、不同项目的制品混到不相关 repository。
-3. 上传目标必须是 hosted repository；proxy/group repository 通常不是上传入口。
+3. AddX 发布目标使用分配的 hosted repository；proxy 和 group 用于消费。
 4. 新建 repository 时，blob store 必须选择 `s3-*`，禁止选择 `default`。
 
-普通上传账号不一定有 repository 创建权限。没有创建权限时找 `华佗（邓力恺）` 创建或分配 repository，不要为了绕过权限复用公共 repository。
+普通上传账号不一定有 repository 创建权限。没有创建权限时向维护人申请创建或分配 repository，不要为了绕过权限复用公共 repository。
 
 `default` 是 Nexus 本地 PVC 存储，容量受 Kubernetes PVC 限制；`s3-*` 使用 S3 bucket，更适合制品长期存储、容量增长和后续扩展。发现用户准备向 `default` 对应的 repository 上传新制品时，先停下来提醒其改用 `s3-*` blob store 的 repository。
 
 ### 匿名下载制品
 
-内网白名单内下载不需要登录鉴权：
+允许访问 Nexus 的内网客户端可匿名下载已开放的制品。在 Nexus 页面浏览或搜索时可选 `Continue without login`，安装依赖时使用项目指定的索引。原始文件可按版本路径下载：
 
 ```bash
 curl -fL -o artifact.tar.gz \
   "${NEXUS_URL}/repository/<repo>/<path>/artifact.tar.gz"
 ```
 
-### curl 上传制品
+### Raw 和 Maven 上传制品
 
-Raw hosted repository 的通用上传示例：
+Raw hosted repository 支持直接上传文件。使用 curl 时，由受控密钥系统提供 netrc 文件，或在 Job 中用 `NEXUS_USER` 和 `NEXUS_PASSWD` 生成只供当前用户读取的临时 netrc 文件，并在 Job 结束时清理。文件只配置目标 Nexus 主机，将路径通过 `NEXUS_NETRC_FILE` 传给 curl。
 
 ```bash
-curl -fL \
-  -u "${NEXUS_USER}:${NEXUS_PASSWD}" \
+curl --fail --netrc-file "${NEXUS_NETRC_FILE:?NEXUS_NETRC_FILE is required}" \
+  --header 'Content-Type: application/gzip' \
   --upload-file ./artifact.tar.gz \
   "${NEXUS_URL}/repository/<your-raw-hosted-repo>/<team>/<project>/<version>/artifact.tar.gz"
 ```
@@ -95,16 +106,18 @@ mvn deploy:deploy-file \
 - `<team>/<project>/<version>`：团队、项目和版本路径。
 - 文件名和版本号：必须与实际制品一致。
 
-CI Job 中使用团队账号示例：
+CI Job 中使用团队账号发布 `.tar.gz` 的示例：
 
 ```bash
 test -n "${CI_COMMIT_TAG}" || { echo "CI_COMMIT_TAG is required; use this job only in tag pipelines"; exit 1; }
 
-curl -fL \
-  -u "${NEXUS_USER}:${NEXUS_PASSWD}" \
+curl --fail --netrc-file "${NEXUS_NETRC_FILE:?NEXUS_NETRC_FILE is required}" \
+  --header 'Content-Type: application/gzip' \
   --upload-file "${ARTIFACT_PATH}" \
   "${NEXUS_URL}/repository/${NEXUS_REPOSITORY}/${CI_PROJECT_PATH}/${CI_COMMIT_TAG}/${ARTIFACT_NAME}"
 ```
+
+其他制品按实际格式设置 `Content-Type`。自定义上传客户端的请求头核验见 [Raw 上传与排查](references/ci-publish.md#raw-上传与排查)。
 
 非 tag pipeline 不要直接复用这个路径模板；需要 snapshot 或 branch 版本时，先明确版本命名规则。
 
@@ -124,7 +137,7 @@ Nexus SG 服务由 GitOps 管理：
 | 匿名下载 401/403 | 是否在内网白名单/VPN/Runner 允许网络内；URL 是否指向正确 repository |
 | 上传 401/403 | 账号是否有目标 repository 上传权限；是否误传 proxy/group repository |
 | 上传成功但不符合规范 | repository 是否属于自己或团队；blob store 是否为 `s3-*` |
-| CI 上传失败 | 是否使用团队账号；CI 变量是否注入；Runner 是否能访问 `nexus-sg.addx.live` |
+| CI 上传失败 | 核对实际发布 Job、HTTP 状态、团队账号和变量注入。Raw PUT 错误见 [Raw 上传与排查](references/ci-publish.md#raw-上传与排查) |
 | 存储容量问题 | 先确认 repository 使用的 blob store；`default` 走 PVC，`s3-*` 走 S3 |
 
 ## Examples
@@ -149,11 +162,9 @@ curl -u "alice:plain-password" --upload-file app.tar.gz \
 
 ```bash
 export NEXUS_URL="https://nexus-sg.addx.live"
-export NEXUS_USER="<team-upload-user>"
-export NEXUS_PASSWD="<from-secret-store>"
 
-curl -fL \
-  -u "${NEXUS_USER}:${NEXUS_PASSWD}" \
+curl --fail --netrc-file "${NEXUS_NETRC_FILE:?NEXUS_NETRC_FILE is required}" \
+  --header 'Content-Type: application/gzip' \
   --upload-file ./release.tar.gz \
   "${NEXUS_URL}/repository/team-example-raw/team-example/service-a/1.2.3/release.tar.gz"
 ```
@@ -169,3 +180,9 @@ curl -fL \
 网页的 Continue without login 匿名模式与账号密码登录并存，按实际实例分别核验权限。匿名模式只证明公开可见仓库/组件范围，不能证明个人身份或私有仓库授权；缺少本人凭据不阻断已允许的公开读取，将认证范围单独记为未覆盖。网页输入账号密码不代替原生 Basic/CI 凭据，也不单凭输入框推断已部署 LDAP realm；保留平台原生认证契约，不猜上传、删除或管理权限。
 
 组件元数据可用官方 GET /service/rest/v1/components?repository=<已确认仓库>，并用实际返回组件 ID 读取 /components/{id}，只投影仓库、格式、分组、名称、版本和资产数，不访问 downloadUrl 或文件内容。单页有 continuationToken 时不把该页数量当仓库总数；游标不写日志。网页搜索须加仓库范围，关键词精确短语仍可能跨多个版本且展示有上限，选择与原生结果相同的实际版本再对照详情。仓库列表、单页组件、单个详情分别记录范围；anonymous 元数据不证明个人身份或私有授权。当前 UI 可能并存旧 ExtJS 隐藏 DOM 与新界面，优先目标可见可访问树，避免旧隐藏表格冒充当前结果；只提取所需元数据，不保存完整列表快照或下载链接。
+
+## 平台服务协作
+
+- Buzz **devops** · `@运维需求处理`。先用相关 skill 自查、自助，做不了的运维、SRE 需求和问题带着证据来：仓库和权限、构建和流水线、镜像、ArgoCD、Vault 权限和密钥、Apollo，以及云资源、网络、DNS、证书、集群和节点、日志和监控平台、线上故障；Agent 自行处理或分发，做不了时转负责人季润丰、吕强、丁哲炜。
+
+按[平台服务转交流程](../../agent-harness/service-channel-setup/references/service-handoff.md)核对成员并由 AI 在已绑定的 Buzz Channel 提问或提需求。需要平台方动手时，交给已登记的本机 Buzz Agent，结果回原话题。

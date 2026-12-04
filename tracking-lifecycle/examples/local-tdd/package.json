@@ -1,0 +1,17 @@
+{
+  "name": "tracking-local-tdd-example",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Executable local business-model and real Snowplow SDK/Micro tracking TDD example",
+  "scripts": {
+    "test": "node --test --test-reporter=tap test/*.test.js",
+    "check": "node ../../cli/bin/events-tdd.js run-local --config=local.yaml",
+    "experiment": "node scripts/experiment.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@snowplow/node-tracker": "4.6.8"
+  }
+}

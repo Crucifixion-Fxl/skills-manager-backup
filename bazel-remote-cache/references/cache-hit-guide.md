@@ -46,11 +46,11 @@ bazel build --config=dev //...
 - 对目标分支（main）定期手动触发 CI 预热缓存
 - 在 CI rules 中加 `$CI_PIPELINE_SOURCE == "web"` 支持手动触发
 
-## 3. 缓存被清空（Pod 重启）
+## 3. 缓存被清空（PVC 重建或容量淘汰）
 
 **现象：** 之前能命中，突然全部不命中。
 
-**原因：** 当前 BuildBuddy 使用 emptyDir 作为磁盘缓存，Pod 重启（包括 ArgoCD 重新部署、节点迁移）后缓存丢失。
+**原因：** BuildBuddy 磁盘缓存在 PVC（`buildbuddy-data`）上，Pod 重启不会清空；PVC 被删除重建，或缓存写满后淘汰旧条目，才会出现整体不命中。先在 ArgoCD 资源树确认 PVC 是否重建（创建时间），再按下面验证。
 
 **验证：** 在 CI 上连续触发两次构建，第一次全部本地编译，第二次看是否命中。
 

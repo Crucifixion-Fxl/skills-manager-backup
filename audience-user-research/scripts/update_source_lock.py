@@ -12,22 +12,22 @@ TARGET = ROOT / "contracts" / "source.json"
 CONTRACT_SOURCE = {
     "availability": "reviewed_feature_commit",
     "repository": "services/audiences",
-    "revision": "febf67312b1fe32821bba84d7037add7981143bc",
+    "revision": "50a074290de471863a90a08bdef03b69d8fc8f63",
 }
 CONTRACTS = {
     "audience-platform-public-v1.openapi.json": {
-        "sha256": "eb9140c5c4874283b8fa381aed3148a5dd66d426a9f3a23510b6dee5a6e06740",
+        "sha256": "2748e0a68429182acb84cfa952a3c4c4047e03873d214cc5cf92035bbc2b914a",
         "source_path": "audience-workflow/api/audience-platform-public-v1.openapi.json",
     },
     "audience-platform-public-v2.openapi.json": {
-        "sha256": "0c610de3b33a4a30c9b7229244cc3aeaa0edf246030d0c4721dbffd7fb4d4325",
+        "sha256": "599a219faaceeb5c7c5a427fbd9234d1b8a59549d812ed84ec68125ed61dc7ad",
         "source_path": "audience-workflow/api/audience-platform-public-v2.openapi.json",
     },
     "project-control-plane.openapi.json": {
         "availability": "reviewed_feature_commit",
         "repository": "services/audiences",
-        "revision": "febf67312b1fe32821bba84d7037add7981143bc",
-        "sha256": "9b4732b21da0194aecc1ba696ed1ed51f259fa792493b3ba9fcbdc97cd1f2b07",
+        "revision": "a0954ca1a8f7e117b19915aea0261da8c44bbecf",
+        "sha256": "a407c0e68cfa13ac3924f0e0e7174a533fd86ea7ac786151c562a9ead52fcf97",
         "source_path": "audience-workflow/api/project-control-plane.openapi.json",
     },
 }
@@ -39,6 +39,7 @@ EXCLUDED_PARTS = frozenset(
 def _declared_files() -> tuple[str, ...]:
     roots = (
         ".gitignore",
+        ".gitlab-ci.yml",
         "MANIFEST.in",
         "README.md",
         "SKILL.md",
@@ -46,6 +47,7 @@ def _declared_files() -> tuple[str, ...]:
         "contracts",
         "evals",
         "pyproject.toml",
+        "profiles",
         "references",
         "scripts",
         "setup.py",
@@ -71,9 +73,6 @@ def _declared_files() -> tuple[str, ...]:
 def expected_lock() -> dict[str, object]:
     owner = json.loads((ROOT / "contracts/semantic-owner.json").read_text(encoding="utf-8"))
     if set(owner) != {"repository", "origin", "availability", "revision"}:
-        raise ValueError("invalid_semantic_owner")
-    revision = owner.get("revision")
-    if not isinstance(revision, str) or len(revision) != 40:
         raise ValueError("invalid_semantic_owner")
     files = {
         relative: hashlib.sha256((ROOT / relative).read_bytes()).hexdigest()

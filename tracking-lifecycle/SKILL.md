@@ -5,6 +5,18 @@ description: 当用户需要埋点审计、设计、代码注入、点位管理�
 
 # tracking-lifecycle
 
+## 本地 TDD：新增事件与历史回归
+
+项目可直接用已有测试核对新增事件和历史参数。需要通用场景驱动时，可在 macOS 或 Linux 使用 `events-tdd run-local --config=<场景配置>` 生成可读 HTML。命令和配置见 [本地 TDD 工具](references/local-tdd.md)，可运行示例见 `examples/local-tdd/README.html`。
+
+代码注入前列出用户操作和已发布的历史预期，先执行一条会在预期断言上失败的场景。已有实现可记录旧基线重放或定向变异。场景验证事件次数、精确字段值、预期不发送，按指标需要验证访问 ID 与顺序。新增字段落在旧点位时，历史口径仍走回归场景。
+
+`gitlab-mr` 与 `code-submit` 共用[本地证据入口](references/local-tdd.md#本地-mr-证据)。开发者用项目已有测试生成一份 Markdown，提 MR 时写入描述。中央模板读取这段记录，缺证据只提醒。发行继续使用 `verify-local` 和独立的受保护发布门禁。
+
+## 统一 CLI 原凭据入口
+
+需要复用本人/Agent公司 CLI 访问本产品时，先读 [CLI 原登录及凭据合同](references/cli-sso.md)。AI 处理目录选择、原 Cookie/JWT 获取、本人和资源核验；保留原认证、命令和业务门禁。适用实例及不支持的认证方式见该引用，失败不换身份绕过。
+
 ## Description
 
 首次接入/变更扫描与日常认证入口见 [SaaS 接入](references/saas-access.md)；已有平台业务契约与授权门禁仍在本 Skill 维护。
@@ -143,3 +155,9 @@ node "$TRACKING_SKILL_DIR/cli/bin/events-tdd.js" pull-published-baseline \
 有多个生产 resolver 时可重复传入 `--prod-schema-base=https://...`；命令读取并比对每个地址，任一不一致即阻断，且保留旧基线文件。
 新命令不创建工单、不发布、不改变活跃工单校验；原 `pull-baseline` 的清洁最新发布边界语义保持不变。
 迁移旧包前必须先核验历史快照，不能将当前树摘要写回旧发布版本。历史缺少旧契约包含的字段时保持阻断并调查。
+
+## 平台服务协作
+
+- 规划入口 `data` / `@data-desk`，专业分流 `collect`。待正式绑定及验收。
+
+按[平台服务转交流程](../../agent-harness/service-channel-setup/references/service-handoff.md)核对成员并由 AI 在已绑定的 Buzz Channel 提问或提需求。需要平台方动手时，交给已登记的本机 Buzz Agent，结果回原话题。

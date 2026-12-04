@@ -21,13 +21,13 @@ credential.
 | `personal_research_journey_form_replace` | `PUT /api/platform/v3/projects/{project_id}/research/{research_id}/journey/form/{form_id}` | Full Typeform-native replacement, guarded by exact revision/scope and explicit published-risk acknowledgement; requires `forms.create` |
 | `personal_research_journey_form_patch` | `PATCH /api/platform/v3/projects/{project_id}/research/{research_id}/journey/form/{form_id}` | Typeform-native patch array on official supported paths, with the same revision/scope/risk guard; requires `forms.create` |
 | `personal_research_prepare_selection` | `POST /api/platform/v3/projects/{project_id}/research/{research_id}/selections` | Compile, preview and persist an immutable selection |
-| `personal_research_journey_operation` | `POST /api/platform/v3/projects/{project_id}/research/{research_id}/journey/operations` | Request `materialize` or `sync_brevo` |
+| `personal_research_journey_operation` | `POST /api/platform/v3/projects/{project_id}/research/{research_id}/journey/operations` | Request `materialize` or `sync_mailchimp` |
 | `personal_research_journey_links` | `GET /api/platform/v3/projects/{project_id}/research/{research_id}/journey/links` | Bounded authenticated links for exact form/batch |
-| `personal_research_journey_campaign_draft` | `POST /api/platform/v3/projects/{project_id}/research/{research_id}/journey/campaign-draft` | Create/reconcile an unsent Brevo Draft, optionally reusing another Research's copy |
+| `personal_research_journey_campaign_draft` | `POST /api/platform/v3/projects/{project_id}/research/{research_id}/journey/campaign-draft` | Create/reconcile an unsent Mailchimp Draft, optionally reusing another Research's copy |
 | `personal_research_journey_aggregate` | `GET /api/platform/v3/projects/{project_id}/research/{research_id}/journey/aggregate` | Response/match counts for exact form |
 | `personal_research_journey_idea_summary` | `GET /api/platform/v3/projects/{project_id}/ideas/{idea_id}/research-summary` | Idea rollup: per-round audience (missing counts are 0), coverage sums, merged distributions, and recovery |
 | `personal_research_journey_idea_summary_csv` | `GET /api/platform/v3/projects/{project_id}/ideas/{idea_id}/research-summary/responses.csv` | Host attachment: union CSV with `source_research_id` (answers + invitation profiles) |
-| `personal_research_journey_response_rate` | `GET /api/platform/v3/projects/{project_id}/research/{research_id}/journey/response-rate` | Exact form's distinct answer count, actual send count (live Brevo sent, else `operator_sent_count`) and nullable rate |
+| `personal_research_journey_response_rate` | `GET /api/platform/v3/projects/{project_id}/research/{research_id}/journey/response-rate` | Exact form's distinct answer count, actual send count (live Mailchimp sent, else `operator_sent_count`) and nullable rate |
 | `personal_research_journey_responses` | `GET /api/platform/v3/projects/{project_id}/research/{research_id}/journey/responses` | Paged response and historical profile facts |
 | `personal_research_journey_responses_csv` | `GET /api/platform/v3/projects/{project_id}/research/{research_id}/journey/responses.csv` | Host attachment with response-primary wide export |
 
@@ -45,7 +45,7 @@ The bundled OpenAPI is the field authority. Common write bodies are:
   Attach copies the source Typeform id. A pasted URL is
   proven with the platform Typeform account and must not be resolved by the
   Agent calling Typeform. On `questionnaire_only`, account ownership is not Project ownership: use a new form
-  `body` or same-Project `source_research_id`, not a bare URL or materialization batch. Campaign Draft still sends exactly one of `body` or
+  `body` or same-Project `source_research_id`, not a bare URL or materialization batch. Campaign Draft sends the Platform logical `body` (`name`, `subject`, `htmlContent`, optional `textContent`) or
   `source_research_id` and rejects `form_url`; campaign reuse recovers source
   copy then substitutes the current Research invitation
   URL (`form_url#uid=...&research_id=current&batch=current`). Never copy `campaign_id`,
@@ -62,7 +62,7 @@ The bundled OpenAPI is the field authority. Common write bodies are:
   not permission for an Agent to bypass that confirmation. Both writes return a fresh
   `NativeFormRevision` for exact readback. They are not idempotent create replays; on timeout
   or stale revision, read again and reconcile, never blindly resubmit.
-- Draft body omits `sender`; Platform injects its deployment-owned Brevo identity and fails closed when that
+- Draft body omits `sender`; Platform injects its deployment-owned Mailchimp identity and fails closed when that
   configuration is absent or a supplied sender does not exactly match it.
 - Selection: exactly one of capability-valid `criteria` or the published source-table mapping, plus a stable key.
   For field criteria, the `SelectionPrepare` body has this shape; replace the registry version, field, operator and value
@@ -75,11 +75,30 @@ The bundled OpenAPI is the field authority. Common write bodies are:
   and use the approved selection `expected_count` for the full cohort. For a smaller deterministic sample, send
   `sample_size` as a JSON integer from 1 through the approved count and set request `expected_count` to that sample
   size. A different sample requires another Research; do not replay one idempotency key with a changed body.
-- Brevo: `operation=sync_brevo`, exact successful `source_materialization_run_id`, `expected_count`, `revision`,
-  stable key. Omit `destination_id`; Platform selects the Research-owned Brevo target.
+- Mailchimp: `operation=sync_mailchimp`, exact successful `source_materialization_run_id`, `expected_count`, `revision`,
+  stable key. Omit `destination_id`; Platform selects the Research-owned Mailchimp target.
 
 Do not call legacy link-preparation merely because it appears in an older enum. Current materialization produces the
 personalized `survey_url`; the exact status and deployed schema decide whether a compatibility step is present.
+
+## Historical Research Audience exclusion
+
+Read the exact previous `personal_research_journey_status` with optional query
+`include_exclusion_references=true`; omit it for the legacy status shape. A successful materialize receipt may return
+`exclusion_reference` with the existing `audience_id`, `materialization_request_id`, `materialization_run_id` keys.
+Copy the returned `rsel_`/`rrq_`/run triple into `criteria.exclude_materializations` (or a supported source mapping);
+ordinary Audience discovery still returns `aqp_`/`amrq_`/run triples. Prefix pairs cannot be mixed. Missing fields on an
+older server are unavailable capability, not permission to construct references. The complete selection supports at
+most20 pinned successful same-Project snapshots. The server and DATA independently validate proof and exclude their
+union before materialize-time sampling. Read [recurring Research](recurring-research.md) for the full ordering and gates.
+The full profile registers `personal_research_configure_holdout` (POST) and `personal_research_get_holdout` (GET)
+at `/api/platform/v3/projects/{project_id}/research/{research_id}/holdout`, both requiring `research.prepare`.
+The write accepts an object: use `body: {}` without an agreed expiry, or an approved `last_batch_expires_on`
+YYYY-MM-DD date. Explicit `null` is equivalent to omission. The typed readback includes that date or `null`;
+omission/null preserves an existing date. An undated root may receive one later confirmed date on the same
+study; a different date after assignment conflicts (409). The read on a joined Research returns its root as
+`study_research_id`. Use [the recurring Research preflight](recurring-research.md) before this write.
+The Mailchimp invitation profile does not expose either operation. No profile exposes holdout close.
 
 ## VOC and Idea
 
@@ -181,7 +200,7 @@ read; never invent channel names.
 - Paginate responses with the first page's watermark and answer snapshot token when the schema exposes them. On `409`,
   restart from page one. CSV uses one consistent snapshot and includes readable question text in answer headers.
 - Completion counts describe selection/materialization/sync actions. They do not prove email delivery or form completion.
-- Response rate uses distinct persisted response IDs as its numerator and Brevo's actual sent count as its denominator;
+- Response rate uses distinct persisted response IDs as its numerator and Mailchimp's actual sent count as its denominator;
   `null` means the campaign has no authoritative sent count yet. Never substitute synced contacts or target List size.
 
 
@@ -325,3 +344,135 @@ prove that new responses arrived. Keep the stored Markdown and download and do
 not automatically regenerate the report. `recovery_complete` on the Idea
 summary means each form-bound Research member has a response-rate data object;
 it is not a report freshness signal and does not guarantee a known sent count.
+
+Mailchimp lifecycle counts are separate: `removed_count` is Segment removal, `archived_count` is recoverable contact archival, and `restored_count` is restoration. Report only returned counts; missing historical counters are unknown. A failed/ambiguous successor retains the previous cohort until reconciliation. No direct provider/NocoDB writes or campaign sending are permitted by this Skill.
+
+
+## Historical Audience exclusions
+
+The reviewed producer contract is a feature-commit snapshot (see `contracts/source.json`),
+not proof of deployment. Before preparing an exclusion selection, verify the actual host
+inventory includes `personal_list_audience_materializations` and the deployed contract
+supports the nested field. Missing tool, unsupported schema or HTTP 404 means unavailable:
+stop and report the gap; never omit exclusions, guess IDs or bypass the registered profile.
+
+`personal_list_audience_materializations`: `GET /api/platform/v3/projects/{project_id}/audience-materializations`.
+Pass `limit` (1–50, default 20) and an opaque returned `cursor`. Continue while `next_cursor`
+is non-null, including empty `items` pages. Candidates are successful same-Project ordinary Audience
+materializations, not Research history; show name, requested_at and member_count for selection, not contact rows.
+For prior Research, use the successful materialize receipt returned `exclusion_reference` as described above.
+Select at most 20 exact immutable triples from these rows:
+
+```json
+{"audience_id":"aqp_aaaaaaaaaaaaaaaaaaaaaaaaaa","materialization_request_id":"amrq_bbbbbbbbbbbbbbbbbbbbbbbbbb","materialization_run_id":"<exact returned run>"}
+```
+
+For `personal_research_prepare_selection`, attach this array as
+`criteria.exclude_materializations` for field criteria, OR `source.exclude_materializations`
+for the capability-approved source-table mapping. Keep all other required source/criteria
+fields and the stable `idempotency_key`. Do not put the array at the top level, send both
+source and criteria, infer a table from a candidate ID, or substitute a newer run.
+Omission preserves the original selection behavior. The backend subtracts the union of
+snapshot members by tenant/user before counting and sampling. Recheck the approved count
+before materialization; requested sample_size cannot exceed the remaining eligible count.
+The journey materialize operation uses that approved_selection_id, not a new exclusion
+payload. Snapshot read failure is fail-closed; do not retry without exclusions. A deliberate
+change of selected batches is a new selection with a new key; ambiguous retries retain the
+identical key/body. Mailchimp synchronization and the unsent campaign Draft remain separate
+steps bound to this exact successful Research materialization; no send permission is added.
+
+### Research Mailchimp naming
+
+`personal_research_query_capabilities.resource.mailchimp_business_name_available`
+advertises the independent Research naming gate. `personal_research_journey_operation`
+accepts optional `segment_name` for `sync_mailchimp` only; enabled omission uses
+the Research title. Do not infer this gate from Audience Sync capabilities or
+the separate top-level `mailchimp_draft_available`/`mailchimp_unavailable_reason`
+draft-configuration fields. Keep an unrequested name absent, and stop an explicitly
+requested named sync when the Research naming flag is missing/false rather than
+silently dropping the name. Exact successful journey receipts can return nullable
+`segment_name` and `provider_resource_url`. See [Typeform research](typeform-research.md#mailchimp-business-names-and-result-links)
+for immutable retry, collision and no-send behavior. New fields do not expand the
+operation allowlist or replace destination/form/run authority.
+
+## Shared design library (read only)
+
+Use only the caller's authenticated Project/key. `personal_research_designs_list`
+GET `/research-designs` accepts `limit`/`offset`; continue until `has_more=false`.
+`personal_research_designs_detail` GET `/research-designs/{source_project_id}/{source_research_id}`
+returns safe purpose/title/questions/options/logic and `design_version`. Both require
+`forms.read`. All Projects share reusable design by default; ordinary source Research,
+answers, emails, audiences, results, Campaign and provider access remain isolated.
+Source IDs never replace target `project_id`; never combine keys or read provider APIs.
+Unsupported constructs fail explicitly; never describe a partial questionnaire as complete.
+
+The paired KBTV compatibility contract allows question
+`properties.none_of_the_above` and ending-screen `properties.share_icons` boolean
+flags. Keep their values when returned, including explicit `false`, all questions, choices,
+welcome/end screens and jump rules when adapting the returned design. The
+`share_icons` field belongs to screens, not questions. Provider type markers and
+execution settings are not part of this safe DTO; never reconstruct them from
+the source brand or questionnaire title. This bundled contract is a reviewed
+producer-feature snapshot, not proof that its API or host client is deployed.
+
+Read the complete design -> adapt for the target brand/language -> show revised wording
+and preserved logic -> obtain user confirmation -> use existing target Project
+`personal_research_journey_create`, then `personal_research_journey_form` with native
+`body` to create an independent private questionnaire. Keep stable question/choice refs
+and branching, follow existing grants/idempotency rules and read back exact target IDs.
+Do not pass cross-Project `source_research_id`, source form URL/ID, Campaign or responses.
+Never attach the same source form. Existing creation does not automatically persist
+source provenance or enforce its version; report source IDs/design_version as reference
+only. Source changes do not update the newly created form.
+
+The library itself is read-only. Creation is a separate user-confirmed action through
+existing tools, never an automatic consequence of browsing. No automatic publication,
+materialization, synchronization, Campaign creation or sending. Missing registered
+tools or unsupported deployed routes mean unavailable, with no raw HTTP/provider
+fallback or source Project key substitution. The paired [Audience app MR !498](https://gitlab.addx.ai/services/audiences/-/merge_requests/498) is merged.
+Use still requires a deployed matching API and the actual host-registered tools;
+a merged MR alone does not prove deployment or native tool registration.
+
+
+## On-demand Mailchimp engagement (candidate API)
+
+The full inventory adds five exact Project-scoped GET operations below
+`/api/platform/v3/projects/{project_id}/providers/mailchimp`:
+
+| Operation | Suffix | Purpose |
+| --- | --- | --- |
+| `project_mailchimp_engagement_capabilities` | `/engagement-capabilities` | Read availability and independent contact-activity permission |
+| `project_mailchimp_engagement_campaigns` | `/campaigns` | Page campaigns within the server-configured uniquely owned List |
+| `project_mailchimp_engagement_report` | `/campaigns/{campaign_id}/report` | Overall opens/clicks and tracking state |
+| `project_mailchimp_engagement_links` | `/campaigns/{campaign_id}/links` | One bounded page of per-link click statistics |
+| `project_mailchimp_engagement_contact_activity` | `/campaigns/{campaign_id}/contacts/{subscriber_hash}/activity` | One known contact's safe bounded events, only under separate platform permission |
+
+These operations require `research.results.read` in the same authenticated key
+context. Contact activity additionally requires the independent, default-off
+platform grant shown by `contact_activity_available`; ordinary results access
+alone does not permit it. No contact permission is inferred from the existence
+of a command. Read capabilities before choosing a campaign/detail operation.
+The narrow `mailchimp-invitation` profile does not expose these new operations.
+
+Use only the advertised bounded paging arguments. A page is not the full
+campaign history; preserve partial/truncated state. `destination_id` selects
+an existing server-owned destination, never a raw provider List or credential.
+Shared List ownership that cannot be proven is unavailable rather than an
+account-wide fallback. Provider, capability or route errors are unavailable
+observations, not zero opens/clicks or invalid-key proof. A missing new route
+can mean this candidate API has not deployed.
+
+Report total clicks, unique link clicks and unique clicking contacts using the
+returned field meanings. Do not sum per-link uniques as people. Unknown metrics
+stay unknown and unsent campaigns have no sent engagement evidence. Opens may
+include privacy proxy activity and clicks may include security scanners. Bot
+filtering applies only where the endpoint advertises it; it does not change the
+unfiltered aggregate report. Never describe opens as confirmed human reads.
+
+Contact identifiers are identifying even when hashed. Accept only a known
+identifier for a specifically requested lookup; do not discover/export contacts
+or print hashes, emails, IPs or raw events in ordinary replies. Use returned safe
+host labels and opaque link IDs without reconstructing or opening destination
+URLs. These queries do not enable send, schedule, background monitoring or
+provider mutation. The bundled contract records a reviewed companion Audience
+candidate; source compatibility does not establish a deployed capability.

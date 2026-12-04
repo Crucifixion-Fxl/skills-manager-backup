@@ -30,3 +30,11 @@ description: PagerDuty平台唯一接入owner，维护真实入口、身份权�
 - 固定官方区域/API origin、HTTPS、拒绝重定向，限制时间与响应大小，不自动重试。公开文档或静态 source-only 合同不计真实登录/两端验收；网页登录退出不证明原生 OAuth/API Token 已撤销，按实际临时资源清理记录。
 
 官方合同：[OAuth](https://docs.pagerduty.com/developer/oauth-functionality)、[当前托管 MCP](https://support.pagerduty.com/main/docs/pagerduty-mcp-server)、[Current user](https://docs.pagerduty.com/developer/api/reference/rest/users/get-current-user)、[API Changelog](https://docs.pagerduty.com/developer/api-changelog)。
+
+## 平台服务协作
+
+- Buzz **devops** · `@运维需求处理`。先用相关 skill 自查、自助，做不了的运维、SRE 需求和问题带着证据来：仓库和权限、构建和流水线、镜像、ArgoCD、Vault 权限和密钥、Apollo，以及云资源、网络、DNS、证书、集群和节点、日志和监控平台、线上故障；Agent 自行处理或分发，做不了时转负责人季润丰、吕强、丁哲炜。
+- Buzz **运维值班告警群** · `@ops-oncall-desk`。运维告警、既有事故的协作分诊；紧急事故仍走既定值班和事故流程。
+- 规划入口 `data` / `@data-desk`，专业分流 `metrics`。待正式绑定及验收。
+
+按[平台服务转交流程](../../agent-harness/service-channel-setup/references/service-handoff.md)核对成员并由 AI 在已绑定的 Buzz Channel 提问或提需求。需要平台方动手时，交给已登记的本机 Buzz Agent，结果回原话题。

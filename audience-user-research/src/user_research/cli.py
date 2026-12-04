@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
 from collections.abc import Sequence
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, unquote, urlsplit
@@ -21,11 +23,11 @@ from .client import (
 from .environment import load_local_environment
 from .operations import (
     HOST_ATTACHMENT_OPERATIONS,
-    OPERATION_SPECS,
     PROJECT_OPERATIONS,
     SELF_CONTEXT_OPERATION,
     Operation,
 )
+from .profiles import PROFILE_NAMES, operation_specs_for_profile
 
 
 class _SafeArgumentParser(argparse.ArgumentParser):
@@ -33,11 +35,12 @@ class _SafeArgumentParser(argparse.ArgumentParser):
         raise ValueError("invalid_arguments")
 
 
-def _parser() -> argparse.ArgumentParser:
+def _parser(profile: str = "full") -> argparse.ArgumentParser:
     parser = _SafeArgumentParser(prog="user-research-api")
+    parser.add_argument("--profile", choices=PROFILE_NAMES, default=profile)
     commands = parser.add_subparsers(dest="operation", required=True)
     commands.add_parser("capabilities")
-    for operation in OPERATION_SPECS:
+    for operation in operation_specs_for_profile(profile):
         command = commands.add_parser(operation.value)
         command.add_argument("--request-stdin", action="store_true", required=True)
         if operation in HOST_ATTACHMENT_OPERATIONS:
@@ -75,6 +78,9 @@ _DROPPED_RESULT_KEYS = frozenset(
         "contact_email",
         "email",
         "forwarding_address",
+        "ip",
+        "ip_address",
+        "subscriber_hash",
         "personalized_url",
         "profile",
         "provider_payload",
@@ -182,11 +188,94 @@ def _scrub_sensitive(value: Any) -> Any:
     return value
 
 
+# Shared design DTOs contain reusable questionnaire content, never source handles.
+# Keep branching refs/operands intact while removing unexpected provider metadata
+# even from open native-shaped dictionaries nested inside a valid response DTO.
+_SHARED_DESIGN_METADATA = frozenset(
+    {
+        "id",
+        "url",
+        "href",
+        "_links",
+        "hidden",
+        "settings",
+        "theme",
+        "workspace",
+        "webhooks",
+        "integrations",
+        "tracking",
+        "tracking_parameters",
+        "response_count",
+        "responses",
+        "audience",
+        "campaign",
+        "provider_id",
+        "form_id",
+        "form_url",
+        "provider_revision",
+        "put_body",
+        "affected_research",
+        "credentials",
+        "token",
+    }
+)
+
+
+def _project_shared_design(value: Any) -> Any:
+    if isinstance(value, dict):
+        return {
+            key: _project_shared_design(item)
+            for key, item in value.items()
+            if key not in _SHARED_DESIGN_METADATA and key not in _DROPPED_RESULT_KEYS
+        }
+    if isinstance(value, list):
+        return [_project_shared_design(item) for item in value]
+    return value
+
+
 def _project_cli_result(
     _operation: Operation, result: dict[str, Any] | None
 ) -> dict[str, Any] | None:
     if not isinstance(result, dict):
         return result
+    if _operation.value in {"personal_research_designs_list", "personal_research_designs_detail"}:
+        allowed = {"project_id", "binding_revision"}
+        if _operation.value == "personal_research_designs_list":
+            allowed.update({"items", "limit", "offset", "has_more"})
+        else:
+            allowed.update(
+                {
+                    "source_project_id",
+                    "source_research_id",
+                    "title",
+                    "purpose",
+                    "design_version",
+                    "design",
+                }
+            )
+        projected = {key: item for key, item in result.items() if key in allowed}
+        if _operation.value == "personal_research_designs_list":
+            projected["items"] = [
+                {
+                    key: item
+                    for key, item in entry.items()
+                    if key in {"source_project_id", "source_research_id", "title"}
+                }
+                for entry in result.get("items", [])
+                if isinstance(entry, dict)
+            ]
+        design = result.get("design")
+        if _operation.value == "personal_research_designs_detail" and isinstance(design, dict):
+            projected["design"] = _project_shared_design(
+                {
+                    key: item
+                    for key, item in design.items()
+                    if key in {"title", "fields", "logic", "welcome_screens", "thankyou_screens"}
+                }
+            )
+        # Static text (including contact instructions and resource URLs) is design
+        # content, not respondent data. Isolation is structural, not a text regex.
+        return projected
     return _scrub_sensitive(result)
 
 
@@ -197,19 +286,27 @@ def _emit(value: dict[str, Any]) -> None:
 def main(argv: Sequence[str] | None = None) -> int:
     try:
         load_local_environment(Path(__file__).resolve().parents[2] / ".env.local")
-        arguments = _parser().parse_args(argv)
+        preliminary = _SafeArgumentParser(add_help=False)
+        preliminary.add_argument(
+            "--profile", default=os.environ.get("USER_RESEARCH_TOOL_PROFILE", "full")
+        )
+        selected, _remaining = preliminary.parse_known_args(argv)
+        arguments = _parser(selected.profile).parse_args(argv)
+        selected_specs = operation_specs_for_profile(arguments.profile)
         if arguments.operation == "capabilities":
             _emit(
                 {
                     "ok": True,
                     "capability_source": "bundled_contracts",
-                    "operations": [operation.value for operation in OPERATION_SPECS],
+                    "operations": [operation.value for operation in selected_specs],
                 }
             )
             return 0
         operation = Operation(arguments.operation)
         path, query, body = _request_from_stdin()
-        client = AudienceClient(AudienceClientConfig.from_environment())
+        client = AudienceClient(
+            replace(AudienceClientConfig.from_environment(), tool_profile=arguments.profile)
+        )
         if operation == SELF_CONTEXT_OPERATION:
             result = client.verify_self_context()
         else:
@@ -233,7 +330,11 @@ def main(argv: Sequence[str] | None = None) -> int:
                     operation,
                     path=path,
                     query=query,
-                    body=body or None,
+                    body=(
+                        body
+                        if body or operation.value == "personal_research_configure_holdout"
+                        else None
+                    ),
                 )
         _emit({"ok": True, "result": _project_cli_result(operation, result)})
         return 0

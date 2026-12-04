@@ -8,7 +8,7 @@ ADR (Architecture Decision Record) = 决策的**推理链**，不是面向人的
 
 `NNNN-<kebab-slug>.md`：
 
-- `NNNN` = 4 位零填充序号，**所属 ADR 目录内单调递增**。
+- `NNNN` = 4 位零填充序号，**所属 ADR 目录内单调递增**。多个 session / 分支并行写 ADR 时，编号由协调者统一发号，见 [§ 并行 session 写 ADR](#并行-session-写-adr发号与跨分支索引)。
 - `<kebab-slug>` = 一句话决策的 kebab-case，如 `0001-use-shard-raft-groups-and-etcd-control-plane.md`。
 - 一文件只记录一条决策；不要创建 `adrs.md`、`architecture-decisions.md` 等 aggregator。
 - `README.md` 只做索引，不承载任何 ADR 正文。
@@ -44,6 +44,13 @@ repo-wide ADR 由仓根的“主”Component 注解指 `docs/architecture/adrs`�
 | `superseded-by` | string array | 取代本决策的 ADR ID；无则 `[]` |
 
 ADR ID 默认是同目录文件名去掉扩展名，例如 `0001-use-old-routing`。引用其它 ADR 目录时使用从当前 ADR 出发的相对路径并去掉扩展名。链接正文仍使用带扩展名的可点击相对链接。
+
+可选的局部修订字段（不计入五个必填字段）：
+
+| 字段 | 类型 | 规则 |
+|---|---|---|
+| `amends` | string array | 本决策**只改动**其中一部分的旧 ADR ID（完整 ID，规则同上）；改动的是哪一点写在正文，不写进 ID；无则省略 |
+| `amended-by` | string array | 对本决策做局部修订的新 ADR ID；无则省略 |
 
 机器检查至少验证：五字段存在、类型正确、status 合法、日期格式正确；`status: Superseded` 时 `superseded-by` 必须非空；其它状态不得同时存在相互矛盾的生命周期字段。
 
@@ -152,6 +159,32 @@ Accepted -> Deprecated
 4. **空 ADR 不写**：信息不足时用 `Pending`，并在 `Decision Outcome` 列出待回答问题。
 5. **不把 ADR 全文复制进架构页**：HTML 架构页只摘要决策并链接 Markdown ADR。
 
+### 局部修订：amends vs supersedes
+
+新决策只改旧 ADR 的**一部分**、旧 ADR 其余内容仍然生效时，用 `amends`，不用 `supersedes`：
+
+- 新 ADR 的 `amends` 写旧 ADR 的完整 ID，例如 `amends: ["0022-node-parts"]`；正文 `Context and Problem Statement` 说清旧规则原文与改动点（例如「节点由 work → AI review → gate 组成」这一条）。
+- 旧 ADR **保持 `status: Accepted`**，在 front matter 补 `amended-by` 指向新 ADR；并在正文顶部加一行提示（例如 `> 部分条款已被 ADR-0027 修订`），在被改动的条款后加行内标记 `[Amended by ADR-0027]`。这些都属于铁律 3 允许的生命周期 metadata，不改写旧条款本身。
+- 读者读到旧 ADR 时必须顺着 `amended-by` 读完所有修订，才算拿到当前规则；同一条 ADR 被多次 amend 时按日期顺序叠加。
+- 判断标准：旧 ADR 的 `Decision Outcome` 整体被替换 → `supersedes`；只改其中一条规则、一个边界或一个默认值 → `amends`。被 amend 到只剩极少原内容时，改写一条新 ADR 把它 supersede 掉，避免读者拼凑。
+
+参考实现：Trellis（内部内容运营平台）的交付物模型多次变化时，ADR 0027（步骤可免人审）、0028、0029 都局部修改 ADR 0022，0022 仍为 Accepted。这几条写于本规则之前：`amends` 用了短号加括注，0022 的 `amended-by` 也没列全，按本页格式写，不要照抄它们。
+
+## 并行 session 写 ADR（发号与跨分支索引）
+
+多个 AI session 各在自己的 git worktree / 分支上并行开发、各自写 ADR 时，“看目录取下一个号”一定撞号：每个 session 只看得到自己分支上的目录。规则：
+
+1. **协调者统一发号**：由一个协调 session（或负责人）维护一张发号表，session 写 ADR 前先申请编号，拿到号再建文件；不得自行取“目录里最大号 + 1”。发号表放在仓库里、集成分支上（例如 `adrs/NUMBERING.md`），让 reviewer 和后来的 session 都看得到，不只放在协调者的笔记里；至少包含以下列：
+
+   | 编号 | 标题 | 所属 session | 分支 | 状态 |
+   |---|---|---|---|---|
+   | 0017 | <一句话决策> | <session 名> | <分支名> | 已发号 / 写作中 / 已合并 / 作废 |
+
+2. **号一经发出不回收**：分支被放弃时，该号在发号表标“作废”，不再发给别人，避免同号指向两个不同决策的历史。
+3. **集成分支上有空号不算错误**：ADR 合并前住在各自分支上，集成分支目录会出现空号（例如 Trellis 的 `preview/latest` 上有 0015、0016、0018、0020、0022–0029，0017 / 0019 / 0021 还在其它分支）。只要发号表能解释每个空号，就不补占位文件、不重新编号；发号表解释不了的空号才是要查的问题。
+4. **索引标注所在分支**：集成分支上的 `adrs/README.md` 可以提前列出还没合并的 ADR，加一列 `Branch` 写它当前所在的分支。这类行的标题写纯文本或指向该分支的 blob URL，不写相对链接（集成分支上还没有这个文件）；合并后改成相对链接，`Branch` 改为 `—`。跨分支 ADR 之间的引用照常写 ADR ID，读者按 `Branch` 列去对应分支读原文。
+5. **合并前复核**：把分支合入集成分支前，核对分支上的 ADR 编号与发号表一致，并同步 `supersedes` / `amends` 对端的 lifecycle 字段（对端 ADR 可能在另一条分支上，就在发号表记下待补的反向链接）。
+
 ## 既有 HTML ADR 兼容
 
 既有 `.html` ADR 是历史决策资产，**不要求批量迁移或重写**：
@@ -174,6 +207,8 @@ Accepted -> Deprecated
 | 0001 | [Use GrowthBook as feature flag SSOT](0001-use-growthbook-as-ssot.md) | Accepted | 2026-01-15 | — | — |
 ```
 
+使用 `amends` 时可再加 `Amends` / `Amended By` 两列；多分支并行时加 `Branch` 列，见 [§ 并行 session 写 ADR](#并行-session-写-adr发号与跨分支索引)。
+
 每新增 ADR 或改变状态都同步索引。HTML 架构页中的人读 ADR 表也必须指向同一文件，不能复制正文。
 
 ## Review checklist
@@ -183,6 +218,8 @@ Accepted -> Deprecated
 - [ ] 五个固定 H2 章节齐全，`Considered Options` 至少两个候选。
 - [ ] trade-off 同时说明收益和代价；Decision 与 Consequences 可追溯。
 - [ ] `Pending` 列出待回答问题；`Superseded` 双向链完整。
+- [ ] 局部修订用 `amends`，旧 ADR 仍 Accepted，补了 `amended-by`、顶部提示和被改条款的行内标记。
+- [ ] 并行分支写的 ADR 编号来自发号表；集成分支的空号都能由发号表解释，未合并 ADR 在索引里标了 `Branch`。
 - [ ] 同目录 `README.md` 与 HTML 架构页中的 ADR 链接已同步。
 - [ ] 没有新增 HTML ADR，也没有删除或无批准迁移既有 HTML ADR。
 

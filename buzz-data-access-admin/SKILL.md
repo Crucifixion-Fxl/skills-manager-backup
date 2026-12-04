@@ -47,3 +47,10 @@ python3 scripts/data_access.py handoff --state /private/request-journal.json \
 以上从本 Skill 目录执行。`prepare` 可由陈敬敏预审，实际执行 owner 为李文斑。运行时每次读取真实审批；文件名和 Terraform 地址稳定，同范围续期不新增 grant。已有输出不同则拒绝覆盖，旧批准/已失效授权不能复用。
 
 接着按 [执行手册](references/provisioning.md) 建执行记录、创建/核对专用账号及 IAM Role，提交 Terraform MR、apply、用 Agent 身份验收，再安全交付和回填。必须将实际平台证据与申请 revision 绑定后才能说“已开通”。
+
+## 平台服务协作
+
+- Buzz **audience** · `@audience-allowlist-agent`。Audience SQL 白名单申请与 schema 核对。
+- 规划入口 `data` / `@data-desk`，专业分流 `bi`。待正式绑定及验收。
+
+按[平台服务转交流程](../../agent-harness/service-channel-setup/references/service-handoff.md)核对成员并由 AI 在已绑定的 Buzz Channel 提问或提需求。需要平台方动手时，交给已登记的本机 Buzz Agent，结果回原话题。

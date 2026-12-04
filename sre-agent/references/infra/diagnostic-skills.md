@@ -4,7 +4,7 @@
 
 | Skill | 能力 | 网络访问 | 典型用途 |
 |-------|------|----------|----------|
-| `/prometheus` | PromQL 即时/范围查询 | 可访问内网 Thanos 端点 | 指标趋势、告警规则查询 |
+| `/prometheus` | PromQL 即时/范围查询 | 可访问 VictoriaMetrics 查询入口（办公网 / VPN） | 指标趋势、告警规则查询 |
 | `/pagerduty` | PagerDuty REST API | 公网 | 告警查询、关联分析 |
 | `/k8s-ops` | kubectl 只读操作 | 集群内网 | Pod/Node 状态、日志 |
 | `/grafana` | Dashboard 查询 | 内网 | 可视化指标 |

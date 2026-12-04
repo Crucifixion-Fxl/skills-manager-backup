@@ -1,6 +1,6 @@
 ---
 name: cs-workspace
-description: 客服工作台 (CS Workspace) API 操作助手。通过 REST API 完成客服工单管理、用户问题排查、FAQ 知识库维护、邮件营销、设备查询、AI 智能代理等任务。当用户提到客服工单、support ticket、CS 工作台、cs.addx.live、工单搜索、FAQ 管理、邮件模板、设备排查、AI 客服代理，或任何与客户服务运营相关的查询时使用此 Skill。
+description: 客服工作台 (CS Workspace) API 操作助手。使用个人 CS 账号管理客服工单、FAQ、设备查询及邮件运营。当用户交办批量邮件、立即或定时发送、收件人组、模板、翻译、发送进度，或提到 CS 工作台、cs.addx.live 时使用。
 ---
 
 # cs-workspace
@@ -35,8 +35,9 @@ CS Workspace 是公司内部的客服运营平台，整合了多个核心功能�
 
 | 变量 | 说明 | 必需 |
 |------|------|------|
-| `CS_WORKSPACE_URL` | 服务地址，默认 `https://cs.addx.live` | 是 |
-| `CS_WORKSPACE_TOKEN` | Bearer Token (JWT) | 是 |
+| `CS_WORKSPACE_URL` | HTTPS 服务地址，默认 `https://cs.addx.live` | 否 |
+| `CS_WORKSPACE_TOKEN` | 个人 Bearer Token (JWT) | 有效 Bearer 或个人账号凭据二选一 |
+| `CS_WORKSPACE_USERNAME` / `CS_WORKSPACE_PASSWORD` | 宿主已注入的个人 CS 登录凭据 | 没有 Bearer 时使用 |
 
 ### 认证方式
 
@@ -108,11 +109,10 @@ curl -H "Authorization: Bearer $CS_WORKSPACE_TOKEN" "$CS_WORKSPACE_URL/api/v1/au
 
 #### 邮件管理
 
-1. 查看邮件账户：`GET /api/v1/email/accounts`
-2. 管理模板（含多语言翻译和版本控制）：`GET/POST /api/v1/email/templates`
-3. 管理收件人组：`GET/POST /api/v1/email/recipient-groups`
-4. 创建发送任务：`POST /api/v1/email/tasks`
-5. 查看发送进度：`GET /api/v1/email/tasks/{task_id}/progress`
+执行邮件交办前读取 [邮件操作](references/bulk-email.md)，使用 `scripts/cs_email.py`。入口复用个人 CS Bearer，或使用宿主注入的个人 `CS_WORKSPACE_USERNAME` / `CS_WORKSPACE_PASSWORD` 登录，再以 `/auth/me` 核验身份。
+
+- 按交办内容通过 `operation` 管理模板、翻译、版本、附件、收件人组及发送任务。先列出当前账号可见的资源并确认匹配，按需回读写入结果。
+- 批量邮件用 `plan` 预览发件账号、品牌、模板语言、收件组人数和发送模式。在用户已授权具体对象和内容的同一次交办中，用 `submit --expect` 提交当前预览，再用 `progress` 查逐封结果。发现 OAuth 过期时报告需要重新授权，发现不确定的提交结果时按任务列表和进度对账。
 
 ### 公司规则
 

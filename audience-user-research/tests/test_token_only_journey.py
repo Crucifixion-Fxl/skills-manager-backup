@@ -80,7 +80,7 @@ class _Platform:
         if campaign:
             result.update(
                 campaign_id="campaign-001",
-                campaign_url="https://app.brevo.com/campaign/001",
+                campaign_url="https://us7.admin.mailchimp.com/campaigns/show?id=101",
                 list_id="20",
             )
         return result
@@ -93,7 +93,7 @@ class _Platform:
             self.materialize_reads += 1
             succeeded = self.materialize_reads > 1
             request_id = MATERIALIZE_REQUEST
-        elif self.request_kind == "sync_brevo":
+        elif self.request_kind == "sync_mailchimp":
             self.sync_reads += 1
             succeeded = self.sync_reads > 1
             request_id = SYNC_REQUEST
@@ -107,7 +107,7 @@ class _Platform:
             "state": state,
             "expected_count": 1,
             "source_materialization_run_id": (
-                RUN_ID if self.request_kind == "sync_brevo" else None
+                RUN_ID if self.request_kind == "sync_mailchimp" else None
             ),
             "error_code": None,
         }
@@ -126,14 +126,14 @@ class _Platform:
                 "selected_count": 1,
                 "skipped_count": 0,
                 "form_id": FORM,
-                "list_id": "20" if self.request_kind == "sync_brevo" else None,
+                "list_id": "20" if self.request_kind == "sync_mailchimp" else None,
             }
             if (
                 self.scenario == "materialize_binding_mismatch"
                 and self.request_kind == "materialize"
             ):
                 receipt["selected_count"] = 2
-            if self.scenario == "sync_binding_mismatch" and self.request_kind == "sync_brevo":
+            if self.scenario == "sync_binding_mismatch" and self.request_kind == "sync_mailchimp":
                 receipt["source_materialization_run_id"] = "wrong_run"
             receipts.append(receipt)
         return self._status(bindings, [request], receipts)
@@ -299,7 +299,8 @@ class _Handler(BaseHTTPRequestHandler):
                         "structured_criteria_available": True,
                         "preview_available": True,
                         "materialization_available": True,
-                        "brevo_sync_available": True,
+                        "brevo_sync_available": False,
+                        "mailchimp_sync_available": True,
                         "relations": [
                             {
                                 "relation_id": "profile_snapshot",
@@ -628,7 +629,7 @@ class TokenOnlyJourneyTests(unittest.TestCase):
         try:
             with tempfile.TemporaryDirectory() as directory:
                 temporary = Path(directory)
-                installed = temporary / "skills" / "product" / "user-research"
+                installed = temporary / "skills" / "user-research"
                 shutil.copytree(
                     ROOT,
                     installed,
@@ -664,7 +665,7 @@ class TokenOnlyJourneyTests(unittest.TestCase):
         try:
             with tempfile.TemporaryDirectory() as directory:
                 temporary = Path(directory)
-                installed = temporary / "skills" / "product" / "user-research"
+                installed = temporary / "skills" / "user-research"
                 shutil.copytree(
                     ROOT,
                     installed,
@@ -703,6 +704,11 @@ class TokenOnlyJourneyTests(unittest.TestCase):
         self.assertNotIn("sample_size", operations[0])
         self.assertEqual(operations[1]["source_materialization_run_id"], RUN_ID)
         self.assertEqual(operations[1]["expected_count"], 1)
+        self.assertEqual(operations[1]["operation"], "sync_mailchimp")
+        self.assertNotIn("sync_brevo", platform.operations)
+        self.assertEqual(
+            json.loads(completed.stdout)["result"]["mailchimp_sync_status"], "succeeded"
+        )
         selection = next(body for body in platform.bodies if "criteria" in body)
         self.assertEqual(selection["criteria"]["where"]["relation_id"], "profile_snapshot")
         campaign = next(body for body in platform.bodies if "htmlContent" in body.get("body", {}))
@@ -726,6 +732,11 @@ class TokenOnlyJourneyTests(unittest.TestCase):
         self.assertEqual(operations[0]["sample_size"], 1)
         self.assertEqual(operations[0]["expected_count"], 1)
         self.assertEqual(operations[1]["expected_count"], 1)
+        self.assertEqual(operations[1]["operation"], "sync_mailchimp")
+        self.assertNotIn("sync_brevo", platform.operations)
+        self.assertEqual(
+            json.loads(completed.stdout)["result"]["mailchimp_sync_status"], "succeeded"
+        )
         self.assertTrue(platform.campaign_created)
 
     def test_sample_larger_than_approved_count_stops_before_materialization(self) -> None:
@@ -827,7 +838,7 @@ class TokenOnlyJourneyTests(unittest.TestCase):
         self.assertEqual(platform.operations.count("put_voc_configuration"), 1)
         self.assertNotIn("start_voc_execution", platform.operations)
 
-    def test_questionnaire_only_stops_before_warehouse_and_brevo(self) -> None:
+    def test_questionnaire_only_stops_before_warehouse_and_mailchimp(self) -> None:
         completed, platform = self._run("happy", "questionnaire-only")
         self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
         self.assertEqual(
@@ -874,9 +885,31 @@ class TokenOnlyJourneyTests(unittest.TestCase):
                 if scenario == "selection_count_mismatch":
                     self.assertNotIn("materialize", platform.operations)
                 if scenario == "materialize_binding_mismatch":
-                    self.assertNotIn("sync_brevo", platform.operations)
+                    self.assertNotIn("sync_mailchimp", platform.operations)
                 if scenario == "sync_binding_mismatch":
                     self.assertNotIn("campaign_draft", platform.operations)
+
+    def test_mailchimp_campaign_url_rejects_untrusted_identity_and_route(self) -> None:
+        spec = importlib.util.spec_from_file_location(
+            "mailchimp_tdd_url_guard", ROOT / "scripts/tdd_user_research_journey.py"
+        )
+        assert spec is not None and spec.loader is not None
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        trusted = "https://us7.admin.mailchimp.com/campaigns/show?id=101"
+        self.assertTrue(module._trusted_mailchimp_campaign_url(trusted))
+        for value in (
+            "https://us7.admin.mailchimp.com.evil.test/campaigns/show?id=101",
+            "https://user@us7.admin.mailchimp.com/campaigns/show?id=101",
+            "https://us7.admin.mailchimp.com:443/campaigns/show?id=101",
+            "https://us7.admin.mailchimp.com/campaigns/show?id=101#extra",
+            "https://us7.admin.mailchimp.com/campaigns/show?id=101&next=evil",
+            "https://us7.admin.mailchimp.com/campaigns/send?id=101",
+            "https://app.brevo.com/campaign/001",
+            None,
+        ):
+            with self.subTest(value=value):
+                self.assertFalse(module._trusted_mailchimp_campaign_url(value))
 
     def test_capabilities_timeout_is_code_only(self) -> None:
         spec = importlib.util.spec_from_file_location(

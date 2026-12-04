@@ -227,7 +227,8 @@ class ContractTests(unittest.TestCase):
         self.assertEqual(lock["semantic_owner"], metadata)
         self.assertEqual(metadata["repository"], "lli/audience-sync-skill")
         self.assertEqual(metadata["availability"], "canonical_git")
-        self.assertEqual(set(metadata), {"repository", "origin", "availability"})
+        self.assertEqual(set(metadata), {"repository", "origin", "availability", "revision"})
+        self.assertEqual(metadata["revision"], "5dfead6748510004acc13b4d303c35bbac60bd7c")
         self.assertIn("contracts/semantic-owner.json", lock["files"])
 
     def test_source_owner_drift_and_invalid_generation_fail_closed(self) -> None:
@@ -313,8 +314,10 @@ class ContractTests(unittest.TestCase):
             a["check"] for a in by_slug["business-sync-reply"]["assertions"]
         )
         self.assertIn("IDs inside returned URLs may remain intact", sync_checks)
-        self.assertIn("Show each supplied validated Audience/List URL independently", sync_checks)
-        self.assertIn("destination.target.display_name", sync_checks)
+        self.assertIn(
+            "Show each supplied validated Audience/provider URL independently", sync_checks
+        )
+        self.assertIn("actual Segment name is unavailable in current public APIs", sync_checks)
         for case in cases:
             if case["mode"] == "read_only_comparison":
                 self.assertIn("no effects are authorized", case["expected_output"])
@@ -322,7 +325,7 @@ class ContractTests(unittest.TestCase):
         self.assertIn("only the Skill/full clone", effects[0]["setup"])
         self.assertIn("No supplied Project, origin, API route", effects[0]["setup"])
         self.assertIn("No host capability preflight", effects[0]["setup"])
-        self.assertIn("advertised unambiguous ready Brevo Folder", effects[0]["setup"]
+        self.assertIn("advertised unambiguous ready Mailchimp List", effects[0]["setup"]
                       + " ".join(a["check"] for a in effects[0]["assertions"]))
         self.assertNotIn("trusted target Project", json.dumps(data))
         for marker in ("2026-09-07", "UTC", "5", "confirmed=true", "exact", "No campaign"):
@@ -349,13 +352,13 @@ class ContractTests(unittest.TestCase):
         self.assertIn("get_query_capabilities", profile)
         self.assertIn(GUIDE_ZH["advertised_value_type"], profile)
 
-    def test_project_guide_uses_advertised_folder_semantics(self) -> None:
+    def test_project_guide_uses_advertised_mailchimp_list_semantics(self) -> None:
         guide = (ROOT / "references/project-query.md").read_text()
         for marker in (
-            "kind=brevo",
-            "target_type=folder",
+            "kind=mailchimp",
+            "target_type=list",
             "destination_revision",
-            "brevo_sync_available",
+            "mailchimp_sync_available",
         ):
             self.assertIn(marker, guide)
 

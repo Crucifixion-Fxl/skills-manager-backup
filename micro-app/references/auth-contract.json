@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "contract_id": "micro-app-web-session",
+  "contract_version": "1.1.0",
+  "logout_scope": "unknown",
+  "session_api_version": 1,
+  "required_capabilities": [
+    "http.request",
+    "cookie.select",
+    "credential.propose",
+    "candidate.validate"
+  ],
+  "runtime": {
+    "name": "python3",
+    "minimum_version": "3.10"
+  },
+  "entrypoint": "scripts/saas_access_auth.py",
+  "files": [
+    "scripts/saas_access_auth.py"
+  ],
+  "application_match": {
+    "slug_patterns": [
+      "^micro-app-platform([-_].+)?$"
+    ]
+  },
+  "options": {
+    "mode": "callback_json",
+    "config_path": "/api/auth/oidc/authentik/config",
+    "login_path": "/api/auth/oidc/authentik/login",
+    "callback_paths": [
+      "/api/auth/oidc/authentik/callback",
+      "/auth/oidc/authentik/callback"
+    ],
+    "ticket_path": "/auth/oidc/authentik/callback",
+    "exchange_path": "/api/auth/oidc/authentik/exchange",
+    "identity_path": "/api/auth/me",
+    "identity_id_path": [
+      "feishuUserId"
+    ],
+    "identity_id_type": "string",
+    "identity_require": {
+      "status": "ENABLED"
+    },
+    "maximum_ttl_seconds": 900
+  },
+  "actions": [
+    "Acquire",
+    "Validate"
+  ]
+}

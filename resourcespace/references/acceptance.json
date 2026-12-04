@@ -4,12 +4,14 @@
   "commands": [
     "add-to-collection",
     "collection",
+    "collection-link",
     "create",
     "create-collection",
     "download",
     "fields",
     "metadata",
     "resource",
+    "resource-link",
     "search",
     "status",
     "types",
@@ -22,11 +24,11 @@
   "download_sha256": true,
   "scope": "authorized local PoC synthetic assets only",
   "production_verified": false,
-  "date": "2026-10-09",
+  "date": "2026-11-10",
   "deployment": "ResourceSpace11.0 SVN r29860, local PoC",
-  "fixture_tests": 10,
+  "fixture_tests": 12,
   "opencli_validate": {
-    "commands": 13,
+    "commands": 15,
     "errors": 0,
     "warnings": 0
   },
@@ -34,11 +36,12 @@
     "production roles",
     "large file throughput",
     "external NAS/CDN downloads",
-    "API versions other than 11.0"
+    "API versions other than 11.0",
+    "live authenticated UI-link access and user publication"
   ],
   "source_sha256": {
     "cli.mjs": "943cbc45d195c298306232064a567c6570c71cde5bd79912f27c8a3a9d678f39",
-    "client.mjs": "b152929c949589a2b081c7aaac19a170ebc7e27bd48f771e7e0237999c37e35f",
+    "client.mjs": "4e1530b7182de335cf95c42b36bd1bcbb7027d28a138185668a125dea8f4de33",
     "install.mjs": "8fdce18a81dbcb8f2374d5c342949809d55c7a6ddd49e9c1f1582b258e1de1cf"
   },
   "company_structure_scan_tests": 19

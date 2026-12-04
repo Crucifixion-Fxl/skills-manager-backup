@@ -33,6 +33,18 @@ argument-hint: "--target=<目标分支> [--from=stage1-6] [--type=android|ios|ba
 
 自动检测当前项目类型，决定后续阶段使用的具体命令。
 
+### 电子项目条件入口
+
+当前仓库存在 `.electronics-layout.json` 时，读取 [electronics-directory](../../hardware/electronics-directory/SKILL.md)，由其公共工具解析目录与适用规则。电子文件变更进入下述电子检查；同时涉及软件时，继续按原规则执行对应软件 lint、测试与 review。仅仓库中存在电子目录或配置，不足以把普通软件改动判为电子变更。
+
+明确为旧电子项目但缺少配置时，先按该 skill 盘点并登记实际布局。不要凭 `HW_Design` 或 `Electronics_Design` 字符串推导已接入状态。纯软件项目沿用下方检测规则。
+
+- Stage 1 对电子变更执行 `electronics-directory` 的当前阶段检查；纯电子变更的软件 lint 标记不适用，并保留电子检查结果。
+- Stage 2 的电子资料通过 `code-review` 电子调度进行专项审查，覆盖本次完整电子变更；下方软件扩展名筛选仅用于软件部分。目录检查结果随准确源版本交给审查入口。
+- Stage 3 审查文档记录电子变更、目录规则、设计基线、检查证据与未完成项。
+- Stage 4 暂存后、Stage 5 rebase 后及 Stage 6 推送前，按公共工作流复核准确候选树或提交。只复用相同内容、相同规则的检查结果。
+- Stage 6 继续委托 `gitlab-mr`。Issue、文件存储、审批和合并完整性要求仍按原流程执行。
+
 ### 检测规则（按优先级）
 
 1. **Android**：存在 `build.gradle` 或 `build.gradle.kts` 且存在 `**/AndroidManifest.xml`
@@ -86,6 +98,12 @@ Lint 命令：./gradlew :<module>:lint --no-daemon
 
 ---
 
+## 本地埋点 TDD
+
+提交准备时按 [gitlab-mr 的埋点检查步骤](../gitlab-mr/SKILL.md#本地埋点-tdd提交前自动执行)判断 diff 是否改变上报。有现成测试时用 tracking-lifecycle 从本地执行并生成一份 Markdown，由 gitlab-mr 写入 MR 描述。有埋点变更但缺少结果时，说明实际行为待确认并继续提交。
+
+---
+
 ## Stage 1：Lint 检查
 
 > 目标：在 code review 之前先过 lint，避免 CI 因 lint 反复失败
@@ -95,10 +113,14 @@ Lint 命令：./gradlew :<module>:lint --no-daemon
 ```bash
 TARGET_BRANCH="<从参数解析>"
 git fetch origin "$TARGET_BRANCH" 2>/dev/null
-CHANGED_FILES=$(git diff --name-only "origin/$TARGET_BRANCH"...HEAD)
+BASE=$(git merge-base "origin/$TARGET_BRANCH" HEAD)
+# 对比工作区：已提交、已暂存、未暂存的改动，加上 untracked 新文件
+CHANGED_FILES=$( { git diff --name-only "$BASE"; git ls-files --others --exclude-standard; } | sort -u)
 ```
 
-如果 `CHANGED_FILES` 为空，提示用户 "相对于目标分支没有变更文件" 并结束。
+用户说“提交代码”时通常还有未提交改动，所以这里比较 merge-base 与**工作区**，不能只比较
+`...HEAD`。如果 `CHANGED_FILES` 为空，提示用户 "相对于目标分支没有已提交或未提交的变更文件" 并结束。
+后续 Stage 2 审查、Stage 4 暂存都基于同一份 `CHANGED_FILES`，确保暂存进提交的内容都经过 lint 和 review。
 
 ### 1b. 执行 Lint（按项目类型）
 
@@ -153,10 +175,11 @@ Lint 检查结果：0 errors, N warnings
 ### 2a. 收集变更
 
 ```bash
-git diff "origin/$TARGET_BRANCH"...HEAD -- '*.kt' '*.java' '*.swift' '*.py' '*.go' '*.ts' '*.js' ':!*Test*' ':!*test*' ':!*spec*' ':!*Mock*'
+git diff "$BASE" -- '*.kt' '*.java' '*.swift' '*.py' '*.go' '*.ts' '*.js' ':!*Test*' ':!*test*' ':!*spec*' ':!*Mock*'
 ```
 
-只 review 生产代码，排除测试文件。
+`$BASE` 来自 Stage 1a，`git diff "$BASE"` 包含未提交改动；`CHANGED_FILES` 中的 untracked 生产代码文件
+直接读取全文审查。只 review 生产代码，排除测试文件（测试文件仍在 Stage 4 正常暂存）。
 
 ### 2b. 执行 Review
 
@@ -393,72 +416,28 @@ git status --porcelain
 
 ## Stage 5：干净提交
 
-> 目标：基于目标分支最新代码 rebase，生成干净的 commit
+> 目标：先把 Stage 4 暂存的内容提交成干净的 commit，再基于目标分支最新代码 rebase
+
+顺序固定为 commit → rebase：index 里有暂存内容时 `git rebase` 会拒绝执行。
 
 实际提交或推送前必须通过上述大文件检查；即使使用 `--from=stage5` / `stage6`，
 或 rebase 改变了候选内容，也不能跳过。复用的通过证据必须对应未变化的候选内容。
 
-### 5a. Rebase 到最新目标分支
-
-```bash
-git fetch origin "$TARGET_BRANCH"
-git rebase "origin/$TARGET_BRANCH"
-```
-
-**如果有冲突**：
-1. 执行 `git diff --name-only --diff-filter=U` 列出冲突文件
-2. 对每个冲突文件展示双方差异，建议保留策略
-3. 辅助用户解决冲突
-4. 用户确认后 `git add <resolved-file>` 然后 `git rebase --continue`
-5. 如果用户希望放弃 rebase：`git rebase --abort`
-
-**注意**：rebase 后不自动 force push，后续 Stage 6 统一推送。
-
-rebase 完成后、Stage 6 推送前：目标为 `main` / `master` / `staging` / `release/*` / `hotfix/*`，或候选含合并提交
-（`git rev-list --merges origin/<target>..HEAD` 非空）时，对 rebase 后的 HEAD 执行
-[`gitlab-mr` Step 2.87 合并内容完整性检查](../gitlab-mr/reference/merge-integrity.md)；exit 非 0 停止推送并交给用户。
-
-### 5b. 生成 Changelog
-
-```bash
-git log "origin/$TARGET_BRANCH"..HEAD --oneline --no-merges
-```
-
-将 commit 按类型分组格式化：
-
-```
-## Changelog
-
-### Features
-- <commit message>
-
-### Bug Fixes
-- <commit message>
-
-### Refactoring
-- <commit message>
-
-### Other
-- <commit message>
-```
-
-如果只有一个 commit，changelog 就是该 commit 的描述。
-
-### 5c. 构造 Commit Message
+### 5a. 构造 Commit Message
 
 分析暂存的文件变更，生成 conventional commit message：
 
 ```
 <type>(<scope>): <简洁描述>
 
-<详细说明（可选，来自 changelog）>
+<详细说明（可选，概括暂存的变更）>
 ```
 
 - `type`：从变更内容推断（feat/fix/refactor/docs/test/chore/perf/ci/style）
 - `scope`：从变更文件路径推断模块名
 - 描述：一句话概括变更目的
 
-### 5d. 门控
+### 5b. 门控与提交
 
 ```
 ══ Commit 预览 ══
@@ -482,19 +461,70 @@ git log "origin/$TARGET_BRANCH"..HEAD --oneline --no-merges
 git commit -m "<message>"
 ```
 
+提交后 `git status --porcelain` 只应剩 Stage 4 明确排除的文件；仍有已暂存内容时停止，不进入 rebase。
+
+### 5c. Rebase 到最新目标分支
+
+```bash
+git fetch origin "$TARGET_BRANCH"
+git rebase --autostash "origin/$TARGET_BRANCH"
+```
+
+`--autostash` 只用于暂存 Stage 4 排除的本地文件（如审查文档、本地配置），rebase 后自动恢复，不进入提交。
+
+**如果有冲突**：
+1. 执行 `git diff --name-only --diff-filter=U` 列出冲突文件
+2. 对每个冲突文件展示双方差异，建议保留策略
+3. 辅助用户解决冲突
+4. 用户确认后 `git add <resolved-file>` 然后 `git rebase --continue`
+5. 如果用户希望放弃 rebase：`git rebase --abort`
+
+**注意**：rebase 后不自动 force push，后续 Stage 6 统一推送。
+
+rebase 完成后、Stage 6 推送前：目标为 `main` / `master` / `staging` / `release/*` / `hotfix/*`，或候选含合并提交
+（`git rev-list --merges origin/<target>..HEAD` 非空）时，对 rebase 后的 HEAD 执行
+[`gitlab-mr` Step 2.87 合并内容完整性检查](../gitlab-mr/reference/merge-integrity.md)；exit 非 0 停止推送并交给用户。
+
+### 5d. 生成 Changelog
+
+```bash
+git log "origin/$TARGET_BRANCH"..HEAD --oneline --no-merges
+```
+
+将 commit 按类型分组格式化：
+
+```
+## Changelog
+
+### Features
+- <commit message>
+
+### Bug Fixes
+- <commit message>
+
+### Refactoring
+- <commit message>
+
+### Other
+- <commit message>
+```
+
+如果只有一个 commit，changelog 就是该 commit 的描述。Changelog 交给 Stage 6 作为 MR 描述素材。
+
 ---
 
-## Stage 6：MR 创建
+## Stage 6：MR 创建（委托 gitlab-mr）
 
-> 目标：创建带完整文档的 MR，驱动到可合并
+> 目标：推送分支，把 MR 创建/更新和驱动到可合并全部交给 `gitlab-mr`
 
-目标为 `main`、`master` 或 `release/*` 时，本 Stage 不得使用下方独立创建路径，
-必须委托 `gitlab-mr`，由其先判定 `production-promotion` /
-`production-non-promotion` / `emergency-hotfix`。需要绑定真实 MR HEAD 的 parity
-check 在推送并创建或更新 MR 后、启动 Driver 前执行。禁止从 `code-submit` 绕过生产
-晋级门禁。
+**所有目标分支都必须委托 `gitlab-mr`**（[SKILL](../gitlab-mr/SKILL.md)），本 Stage 不保留独立的
+`glab mr create` 路径。`gitlab-mr` 负责 reviewer、`/code-review` 门禁、目标为 `main`、`master`
+或 `release/*` 时的 `production-promotion` / `production-non-promotion` / `emergency-hotfix`
+判定、绑定真实 MR HEAD 的 parity check、MR 文档路径和 CI 驱动。禁止从 `code-submit` 绕过这些门禁。
 
 ### 6a. 推送分支
+
+已有 MR 且本次有埋点改动时，先按 [gitlab-mr 的本地验证步骤](../gitlab-mr/SKILL.md#本地埋点-tdd提交前自动执行)更新描述中的验证段落，再 push。没有本次验证结果时清除之前的段落。新 MR 将本地 Markdown 一并交给下一步。
 
 ```bash
 git push -u origin "$(git branch --show-current)" --force-with-lease
@@ -502,69 +532,16 @@ git push -u origin "$(git branch --show-current)" --force-with-lease
 
 使用 `--force-with-lease`（因为 Stage 5 做了 rebase），比 `--force` 更安全。
 
-推送只证明远端分支存在，不证明生命周期回链完成。若本次 diff 含技术方案，必须先完成 6b 的方案提交，再用稳定 marker 向关联 Issue 追加 branch、HEAD SHA 与固定 blob URL，回读内容一致后才能创建/更新 MR；写入未知时先查询，禁止盲目重试。没有技术方案时记录 `design_link=NOT_APPLICABLE`，不得制造空文档过门禁。
+推送只证明远端分支存在，不证明生命周期回链完成。若本次 diff 含技术方案，必须先按 `gitlab-mr` 的文档路径规则提交方案，再用稳定 marker 向关联 Issue 追加 branch、HEAD SHA 与固定 blob URL，回读内容一致后才能创建/更新 MR；写入未知时先查询，禁止盲目重试。没有技术方案时记录 `design_link=NOT_APPLICABLE`，不得制造空文档过门禁。
 
-### 6b. 准备 MR 文档
+### 6b. 交给 gitlab-mr
 
-1. 检查 `docs/plans/` 或 `docs/04-user-stories/` 下是否有本次变更相关的文档
-2. 如果没有：
-   - 基于 Stage 3 审查文档的"变更概要"和"业务流程图"部分，创建精简版文档
-   - 路径：`docs/plans/YYYY-MM-DD-<feature-name>.md`
-   - 内容必须覆盖本次 MR 核心变更（CI 会检查相关性）
-3. 提交并推送文档：
-   ```bash
-   git add docs/plans/<doc>.md
-   git commit -m "docs: add <feature> design document"
-   git push
-   ```
+传给 `gitlab-mr`：目标分支、Stage 0.25 的完整 Issue URL、Stage 5 的 commit 标题与 changelog、
+Stage 3 审查文档里的“变更概要”和“业务流程图”（作为 MR 文档素材）、`design_link` 状态，以及本次本地埋点验证的 Markdown（如有）。
+MR 文档路径按 `gitlab-mr` 规则（如 `docs/requirements/<iid>/plan.md`），本 skill 不另建
+`docs/plans/` 文档。已有 MR 时同样由 `gitlab-mr` 更新描述；CI 失败、冲突与 discussion 也由它处理。
 
-### 6c. 创建 MR
-
-构造 blob 链接：从 `git remote get-url origin` 解析 group/project，拼接分支名和文件路径。
-
-```bash
-glab mr create \
-  --title "<Stage 5 的 commit 标题>" \
-  --description "$(cat <<'EOF'
-## Changelog
-
-<Stage 5 生成的 changelog>
-
-## 相关文档
-
-- 设计文档：<GitLab blob 链接指向 docs/plans/ 下的文档>
-
-## 关联 Issue
-
-Issue: <完整 Issue URL，可跨项目>
-
-## 变更类型
-
-- [x] <对应类型：Bug fix / New feature / Refactoring / ...>
-EOF
-)" \
-  --target-branch "$TARGET_BRANCH"
-```
-
-如果已有 MR，用 `glab mr update` 更新描述。
-
-### 6d. CI 轮询（复用 gitlab-mr skill 逻辑）
-
-```bash
-sleep 5
-glab ci status
-```
-
-轮询 pipeline 状态，处理常见失败：
-
-| 失败 Job | 修复方式 |
-|----------|---------|
-| Merge conflict | `git fetch && git rebase`，通过 Step 2.87 合并内容完整性检查后再 `git push --force-with-lease`（源分支为共享长期分支时不 rebase，交给用户） |
-| 其他 | 展示失败 job 日志，提供修复建议 |
-
-循环检查直到 CI 全绿 + 无冲突，或报告无法自动修复的问题。
-
-### 6e. 完成报告
+### 6c. 完成报告
 
 ```
 ══ 提交完成 ══
@@ -585,7 +562,7 @@ Changelog:
 - 暂存时逐个文件 `git add`，**绝不使用 `git add -A` 或 `git add .`**
 - Rebase 冲突和 force push 都需要用户确认
 - Stage 3 的 review 文档仅供本地阅读，不提交到远程
-- Stage 6 的 MR 文档是单独的精简版设计文档，会提交到远程
+- Stage 6 的 MR 文档由 `gitlab-mr` 按其路径规则创建并提交到远程
 - blob 链接中的分支名和文件路径必须指向已推送的文件
 - 使用 `--from=stageN` 跳过前面阶段时，跳过的阶段在最终报告中标注 "已跳过"
 - 每个阶段的门控都必须等待用户明确确认，不能自动跳过
@@ -631,9 +608,9 @@ HIGH（强烈建议）
 将暂存（5 个文件）：
   + app/src/main/.../PaymentRetry.kt
   + app/src/main/.../RetryPolicy.kt
+  + app/src/test/.../PaymentRetryTest.kt（测试代码，正常暂存）
   ...
-将排除（2 个文件）：
-  - app/src/test/.../PaymentRetryTest.kt（测试文件）
+将排除（1 个文件）：
   - docs/reviews/VH_2.92.0_20260310140519-review.md（审查文档）
 确认暂存？
 
@@ -645,7 +622,7 @@ HIGH（强烈建议）
 
 用户: Y
 
-══ Stage 6: MR 创建 ══
+══ Stage 6: MR 创建（委托 gitlab-mr） ══
 MR: https://gitlab.addx.ai/SWCLIEN/g0-android/-/merge_requests/456
 CI: 通过
 ```
@@ -670,8 +647,9 @@ AI: MEDIUM
 git add -A
 git commit -m "feat: add payment retry"
 
-# GOOD: 逐个文件暂存，排除测试和调试文件
+# GOOD: 逐个文件暂存，排除调试文件和构建产物；测试代码正常暂存
 git add app/src/main/.../PaymentRetry.kt
 git add app/src/main/.../RetryPolicy.kt
+git add app/src/test/.../PaymentRetryTest.kt
 git commit -m "feat(payment): add retry logic for failed payments"
 ```

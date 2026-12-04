@@ -7,7 +7,7 @@
 先按 `cicd-developer/references/data/{clusters,env-keywords}.yaml` 解析目标并运行
 `check_deployment_target.py`。当前 CN prod=100014919455；staging/tech-service=100052802231，
 AWS CN 不再接受 Build。cn-tke-tech-service 已于 2026-10-19 获得目录准入，见
-[准入回执](../../cicd-developer/references/cn-tech-service-admission-2026-10-19.md)；PASS 只允许进入逐应用核验，不代表应用已获上线许可。
+[准入说明](../../cicd-developer/references/cn-tencent-migration.md)；PASS 只允许进入逐应用核验，不代表应用已获上线许可。
 核验精确 Application/AppProject、Harbor 分发、Vault CSS 与云厂商 recipe；不可沿用旧 AWS ARN、
 ALB 或 builder Vault 配置。存量按 Application 追踪，不按新 keyword 静默迁移。
 
@@ -27,17 +27,19 @@ ALB 或 builder Vault 配置。存量按 Application 追踪，不按新 keyword 
 
 | 配置项 | 操作 |
 |--------|------|
-| **GitLab 仓库权限** | 配置仓库 Settings → Members → 添加 `Argocd-deploy` 为 **Reporter** |
+| **GitLab 仓库权限** | 配置仓库 Settings → Members → 添加 `Argocd-deploy` 为 **Reporter**（AI 有 Maintainer 权限时直接代办，权限不足才请用户操作） |
+| **Vault 业务密钥** | app 在 `DEV/gitlab-vault-sync` 的 `apps-registry.yaml` 注册、仓库 Maintainer 即可自助读写 `secret/{dev,staging,pre,prod}/app/<app>/*`（约 3 分钟生效），按 [vault-kv-manager](../../../security/vault-kv-manager/SKILL.md) 写入；平台资源凭据由 provisioner 写入 |
 | **ArgoCD 注册** | 在 `DEV/argocd-apps` 对应集群目录创建 Application YAML |
 
-### 联系运维配置
+### 需要运维执行
+
+经 cicd-developer 的 [Ops escalation](../../cicd-developer/references/ops-escalation.md) 建 Ops Todo（GitLab Task + 轮转通知），不要只说“联系运维”。
 
 | 配置项 | 运维操作 | 开发者需提供 |
 |--------|----------|-------------|
-| **Vault 密钥** | 创建路径并写入值 | 应用名、环境、密钥列表 |
-| **DNS 记录** | 添加域名解析 | 域名、目标集群 |
+| **DNS 记录** | 添加域名解析 | 域名、目标集群、Ingress/ALB 地址 |
 
-> **示例联系运维消息：** "请帮忙为 grafana 配置：1) Builder Vault 路径 `secret/staging/app/grafana/config` 写入 `admin_password`；2) DNS `grafana-staging.addx.live` → us-staging 集群的 ALB。"
+> **示例 Ops Todo：** "资源：DNS `grafana-staging.addx.live`；原因：grafana 部署到 us-staging；输入：us-staging Ingress 的 ALB 地址；验收：域名解析到该 ALB。"（Vault `secret/staging/app/grafana/config` 的 `admin_password` 由应用 owner 自助写入，不放进 Ops Todo。）
 
 ## Step 3: K8s 配置文件
 
@@ -93,8 +95,8 @@ ALB 或 builder Vault 配置。存量按 Application 追踪，不按新 keyword 
 ### 验证部署成功
 
 1. **ArgoCD UI**：确认应用 `Synced` + `Healthy`
-2. **Pod 状态**：`kubectl get pods -n <namespace> -l app=<app-name>` → `Running`
-3. **镜像版本**：`kubectl get rollout <app-name> -n <namespace> -o jsonpath='{.spec.template.spec.containers[0].image}'`
+2. **Pod 状态**：ArgoCD 资源树 → Rollout / StatefulSet → Pod 均为 Running、Ready（`staging-*` 内可选 `kubectl get pods -n <namespace> -l app=<app-name>` 只读；其他 namespace 的 kubectl 仅运维）
+3. **镜像版本**：ArgoCD 资源树 → Rollout → Live Manifest 的 `spec.template.spec.containers[0].image`，或 App Details → Summary Images
 4. **Ingress 访问**：`curl -I https://<domain>/health` → 200（或应用特定的健康检查路径）
 
 ## 版本升级流程

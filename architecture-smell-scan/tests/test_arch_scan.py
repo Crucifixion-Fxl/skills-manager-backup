@@ -381,8 +381,110 @@ def test_god_module_threshold_boundary(sizes, expected):
     assert (("M09", ("m0",)) in ids_of(A.analyze(raw, mk_map(*names)))) is expected
 
 
-def _commit(subject, files, sha=None):
-    return {"sha": sha or subject[:7], "date": "2026-09-01T00:00:00+00:00", "subject": subject, "files": files}
+def _commit(subject, files, sha=None, date="2026-09-01T00:00:00+00:00"):
+    return {"sha": sha or subject[:7], "date": date, "subject": subject, "files": files}
+
+
+def test_m11_shows_both_directions_and_caps_commit_evidence():
+    pair = ["hooks/f.go", "scripts/f.go"]
+    shared = [_commit(f"fix: shared {i}", pair, sha=f"{i:040x}") for i in range(6, 0, -1)]
+    raw = mk_raw({"hooks": 50, "scripts": 50}, [], shared
+                 + [_commit("feat: hooks", ["hooks/f.go"])] * 3
+                 + [_commit("feat: scripts", ["scripts/f.go"])] * 79
+                 + [_commit("chore: bulk", pair + [f"x/{i}.go" for i in range(60)])])
+    result = A.analyze(raw, mk_map("hooks", "scripts"))
+    candidate = next(c for c in result["candidates"] if c["id"] == "M11")
+    assert candidate["fingerprint"] == "M11|hooks+scripts|"
+    assert "hooks → scripts 6/9 (67%)" in candidate["detail"]
+    assert "scripts → hooks 6/85 (7%)" in candidate["detail"]
+    assert candidate["evidence"] == [f"{c['sha'][:10]} {c['subject']}" for c in shared[:5]]
+
+
+def test_file_activity_uses_distinct_iso_weeks_and_fix_days():
+    raw = mk_raw({"a": 1200}, [], [
+        _commit("fix: latest", ["a/f.go"], date="2026-01-05T00:30:00+08:00"),
+        _commit("fix: january", ["a/f.go"], date="2026-01-01T10:00:00+08:00"),
+        _commit("fix: same day", ["a/f.go"], date="2026-01-01T00:30:00+08:00"),
+        _commit("feat: december", ["a/f.go"], date="2025-12-29T10:00:00+08:00"),
+    ])
+    result = A.analyze(raw, mk_map("a"))
+    row = result["change_hotspots"][0]
+    assert (row["active_weeks"], row["fix_days"], row["last_change_date"]) == (2, 2, "2026-01-05")
+    assert result["hot_files"] == [row]
+    raw["commits"][-1].pop("date")
+    unknown = A.analyze(raw, mk_map("a"))["change_hotspots"][0]
+    assert (unknown["active_weeks"], unknown["fix_days"], unknown["last_change_date"]) == (None, 2, None)
+    raw["commits"] = []
+    no_history = A.analyze(raw, mk_map("a"))["hot_files"][0]
+    assert (no_history["active_weeks"], no_history["fix_days"], no_history["last_change_date"]) == (None, None, None)
+
+
+def test_python_hotspot_branch_evidence_has_function_location(tmp_path):
+    source = """def outer(x):
+    def inner(y):
+        if y and x:
+            return 1
+        return 0
+    if x:
+        return inner(x)
+    return 0
+"""
+    make_repo(tmp_path, {"pkg/f.py": source, "pkg/broken.py": "def incomplete("})
+    raw = A.collect(str(tmp_path), use_git=False, use_jscpd=False)
+    rows = A.analyze(raw, mk_map("pkg"), thresholds={"long_file_nloc": 1})["hot_files"]
+    by_path = {r["path"]: r for r in rows}
+    assert by_path["pkg/f.py"]["python_branch_evidence"] == {"function": "inner", "line": 2, "branch_points": 2}
+    assert "python_branch_evidence" not in by_path["pkg/broken.py"]
+
+
+def test_recency_view_and_verified_bug_links_are_independent_of_existing_rank(tmp_path, monkeypatch):
+    head, first, second, unavailable = ("a" * 40, "b" * 40, "c" * 40, "d" * 40)
+    bug_url = "https://gitlab.addx.ai/engineering/skills/-/issues/123"
+    other_url = "https://gitlab.addx.ai/engineering/skills/-/issues/456"
+    raw = mk_raw({"old": 20, "recent": 20}, [], [
+        _commit("fix: unavailable", ["recent/f.go"], unavailable, "2026-11-11T01:00:00Z"),
+        _commit("fix: backport", ["old/f.go"], second, "2026-08-11T00:00:00Z"),
+        _commit("fix: original", ["old/f.go"], first, "2026-08-10T00:00:00Z"),
+    ])
+    hostname = "gitlab.addx.ai"
+    raw.update(head=head, generated_at="2026-11-11T02:00:00Z", gitlab_hostname=hostname,
+               gitlab_project_path="engineering/skills")
+    bug = {"web_url": bug_url, "labels": ["type::bug"], "confidential": False}
+    mr = {"iid": 10, "state": "merged", "project_id": 1021, "description": f"Issue: {bug_url}"}
+    paths = {
+        "projects/1021": {"id": 1021, "path_with_namespace": "engineering/skills"},
+        f"projects/1021/repository/commits/{head}": {"id": head},
+        f"projects/1021/repository/commits/{first}/merge_requests?per_page=100": [mr],
+        f"projects/1021/repository/commits/{second}/merge_requests?per_page=100": [mr],
+        "projects/1021/merge_requests/10/closes_issues?per_page=100": [dict(bug, web_url=other_url, confidential=True)],
+        "projects/1021/merge_requests/10/related_issues?per_page=100": [bug, dict(bug, web_url=other_url)],
+    }
+    monkeypatch.setattr(A, "_gitlab_get", lambda host, path, timeout: paths.get(path) if host == hostname else pytest.fail(host))
+    raw_path = tmp_path / "raw.json"
+    evidence_path = tmp_path / "bugs.json"
+    findings_path = tmp_path / "findings.json"
+    modules_path = tmp_path / "modules.json"
+    A._dump(raw, raw_path)
+    A._dump(mk_map("old", "recent"), modules_path)
+    assert A.main(["gitlab-bugs", str(raw_path), "--hostname", hostname, "--project-id", "1021",
+                   "--out", str(evidence_path)]) == 0
+    assert A.main(["analyze", str(raw_path), "--modules", str(modules_path), "--recency-half-life", "30",
+                   "--bug-evidence", str(evidence_path), "--out", str(findings_path)]) == 0
+    result = A._load_json(findings_path)
+    old, recent = result["change_hotspots"]
+    assert (old["path"], old["bug_fix_commits_checked"], old["bug_issues"]) == ("old/f.go", 2, [bug_url])
+    assert recent["bug_fix_commits_checked"] == 0 and recent["bug_issues"] is None
+    assert result["recent_change_hotspots"][0]["path"] == "recent/f.go"
+    assert result["recent_change_hotspots"][0]["recency_weight"] == 1
+    with pytest.raises(ValueError, match="HEAD"):
+        A.analyze(dict(raw, head="0" * 40), mk_map("old", "recent"), bug_evidence=A._load_json(evidence_path))
+    with pytest.raises(ValueError, match="项目"):
+        A.analyze(dict(raw, gitlab_project_path="different/fork"), mk_map("old", "recent"),
+                  bug_evidence=A._load_json(evidence_path))
+    with pytest.raises(ValueError, match="origin"):
+        A.collect_gitlab_bug_evidence(dict(raw, gitlab_project_path="different/fork"), hostname, 1021, 30)
+    with pytest.raises(ValueError, match="主机"):
+        A.collect_gitlab_bug_evidence(raw, "different.example.org", 1021, 30)
 
 
 def test_git_signals_cochange_fix_baseline_and_bulk_exclusion(go_raw):
@@ -490,7 +592,8 @@ def test_long_file_and_file_fix_hotspot_candidates():
     assert m19["modules"] == ["c"] and "11 次提交中 10 次是 fix" in m19["detail"]
     assert m19["evidence"] == [f"s{i} fix: c {i}" for i in range(5)]          # 最近 5 次（git log 新的在前）
     assert res["hot_files"][1] == {"path": "c/f.go", "module": "c", "nloc": 50, "churn": 11, "fixes": 10,
-                                   "long": False, "fix_hot": True}
+                                   "long": False, "fix_hot": True, "active_weeks": 1, "fix_days": 1,
+                                   "last_change_date": "2026-09-01"}
 
 
 def test_long_file_boundary_uses_effective_lines_and_map_thresholds():
@@ -514,6 +617,38 @@ def test_hot_files_order_and_cap():
     names = [f"m{i:03d}" for i in range(101)]
     res = A.analyze(mk_raw(dict.fromkeys(names, 10), []), mk_map(*names), thresholds={"long_file_nloc": 1})
     assert len(res["hot_files"]) == 100 and res["hot_files_count"] == 101
+    raw = mk_raw(dict.fromkeys(names, 10), [])
+    raw["commits"] = [_commit(f"feat: {name}", [f"{name}/f.go"]) for name in reversed(names)]
+    res = A.analyze(raw, mk_map(*names))
+    assert res["change_hotspots_count"] == 101
+    assert [h["path"] for h in res["change_hotspots"]] == [f"{name}/f.go" for name in names[:100]]
+
+
+def test_change_hotspots_rank_activity_independently_of_smells():
+    raw = mk_raw({"active": 80, "long": 1400, "quiet": 2200, "unmapped": 200}, [])
+    raw["files"]["active/f_test.go"] = {**raw["files"]["active/f.go"], "test": True}
+    raw["files"]["active/f.pb.go"] = {**raw["files"]["active/f.go"], "generated": True}
+    raw["commits"] = [
+        _commit("feat: active", ["active/f.go", "active/f_test.go", "active/f.pb.go",
+                                 "active/gone.go", "unmapped/f.go"]),
+        _commit("feat: active again", ["active/f.go"]),
+        _commit("fix: long file", ["long/f.go"]),
+        _commit("chore: reformat", ["long/f.go", "quiet/f.go", *[f"x/{i}.go" for i in range(60)]]),
+    ]
+    modules = mk_map("active", "long", "quiet")
+    res = A.analyze(raw, modules, thresholds={"file_fix_min": 1})
+    assert res["change_hotspots_count"] == 2
+    assert res["change_hotspots"] == [
+        {"path": "active/f.go", "module": "active", "nloc": 80, "churn": 2, "fixes": 0,
+         "long": False, "fix_hot": False, "active_weeks": 1, "fix_days": 0, "last_change_date": "2026-09-01"},
+        {"path": "long/f.go", "module": "long", "nloc": 1400, "churn": 1, "fixes": 1,
+         "long": True, "fix_hot": True, "active_weeks": 1, "fix_days": 1, "last_change_date": "2026-09-01"},
+    ]
+    assert [h["path"] for h in res["hot_files"]] == ["long/f.go", "quiet/f.go"]
+    assert not any(c["id"] in A.FILE_IDS and c["key"] == "active/f.go" for c in res["candidates"])
+    raw["commits"] = []
+    res = A.analyze(raw, modules)
+    assert res["change_hotspots"] == [] and res["change_hotspots_count"] == 0
 
 
 def test_file_level_thresholds_no_git_and_ignore_by_path():
@@ -540,13 +675,17 @@ def test_ignore_by_file_path_is_precise_and_applies_to_hot_files():
     res = A.analyze(raw, mk_map("a"), ignore=ign)
     assert not any(c["id"] == "M18" for c in res["candidates"]) and "M19||a/f.go" in {c["fingerprint"] for c in res["candidates"]}
     assert res["hot_files"] == [{"path": "a/f.go", "module": "a", "nloc": 1500, "churn": 10, "fixes": 10,
-                                 "long": False, "fix_hot": True}]                  # 被忽略的不再进热点文件
+                                 "long": False, "fix_hot": True, "active_weeks": 1, "fix_days": 1,
+                                 "last_change_date": "2026-09-01"}]
     assert res["hot_files_count"] == 1
     res = A.analyze(raw, mk_map("a"), ignore=ign[:1])
     assert "M18||a/f.go" in {c["fingerprint"] for c in res["candidates"]}          # 只挡住写了路径的那个
     both = ign + [{"id": "M19", "modules": ["a"], "key": "a/f.go", "reason": "已排期重构"}]
     res = A.analyze(raw, mk_map("a"), ignore=both)
     assert res["hot_files"] == [] and res["hot_files_count"] == 0                   # 两项都被挡的文件整条不列
+    assert res["change_hotspots"] == [{"path": "a/f.go", "module": "a", "nloc": 1500, "churn": 10, "fixes": 10,
+                                      "long": False, "fix_hot": False, "active_weeks": 1, "fix_days": 1,
+                                      "last_change_date": "2026-09-01"}]
     res = A.analyze(raw, mk_map("a"), ignore=[{"id": "M18", "modules": ["a"], "key": "", "reason": "空路径"}])
     assert len(res["invalid_ignores"]) == 1                                         # 文件级空路径挡不住任何文件：判无效
 
@@ -765,6 +904,7 @@ def test_cli_end_to_end_with_git_ignore_previous_and_compare(tmp_path, capsys):
     require_git()
     repo = make_repo(tmp_path / "repo", GO_FILES)
     git(repo, "init", "-q")
+    git(repo, "remote", "add", "origin", "git@gitlab.addx.ai:engineering/skills.git")
     git(repo, "add", ".")
     git(repo, "commit", "-qm", "feat: init")
     (repo / "internal/shadow/service/s.go").write_text(GO_FILES["internal/shadow/service/s.go"] + "// fix\n",
@@ -780,10 +920,15 @@ def test_cli_end_to_end_with_git_ignore_previous_and_compare(tmp_path, capsys):
     assert A.main(["collect", str(repo), "--out", str(run / "raw.json"), "--no-jscpd"]) == 0
     raw = json.loads((run / "raw.json").read_text(encoding="utf-8"))
     assert len(raw["commits"]) == 2 and raw["head"]
+    assert raw["gitlab_project_path"] == "engineering/skills"
+    assert raw["gitlab_hostname"] == "gitlab.addx.ai"
     assert A.main(["analyze", str(run / "raw.json"), "--modules", str(mp), "--ignore", str(repo / ".arch-ignore.yaml"),
                    "--out", str(run / "f1.json")]) == 0
     f1 = json.loads((run / "f1.json").read_text(encoding="utf-8"))
     assert len(f1["invalid_ignores"]) == 1 and all(c["id"] != "M09" for c in f1["candidates"])
+    top = f1["change_hotspots"][0]
+    assert (top["path"], top["churn"], top["fixes"]) == ("internal/shadow/service/s.go", 2, 1)
+    assert f1["hot_files"] == []
     assert A.main(["analyze", str(run / "raw.json"), "--modules", str(mp), "--previous", str(run / "f1.json"),
                    "--out", str(run / "f2.json")]) == 0
     f2 = json.loads((run / "f2.json").read_text(encoding="utf-8"))
@@ -803,6 +948,95 @@ def test_cli_end_to_end_with_git_ignore_previous_and_compare(tmp_path, capsys):
     assert json.loads((run / "cmp.json").read_text(encoding="utf-8"))["still"] == ["环"]
     err = capsys.readouterr().err
     assert "invalid" in err or "ignore" in err
+
+
+def test_rename_history_recovers_file_activity_without_mixing_reused_paths(tmp_path):
+    require_git()
+    repo = make_repo(tmp_path, {"src/pkg/old.go": "package pkg\nvar Original = 1\n"})
+    git(repo, "init", "-q")
+    git(repo, "add", ".")
+    git(repo, "commit", "-qm", "feat: original file")
+    make_repo(repo, {"src/pkg/old.go": "package pkg\nvar Original = 2\n"})
+    git(repo, "commit", "-qam", "fix: original file")
+    git(repo, "mv", "src/pkg/old.go", "src/pkg/stage.go")
+    make_repo(repo, {f"src/notes/{i}.md": str(i) for i in range(4)})
+    git(repo, "add", ".")
+    git(repo, "commit", "-qm", "fix: bulk move")
+    git(repo, "mv", "src/pkg/stage.go", "src/pkg/current.go")
+    git(repo, "commit", "-qm", "chore: rename stage")
+    make_repo(repo, {"src/pkg/old.go": "package pkg\nvar NewFile = 3\n"})
+    git(repo, "add", ".")
+    git(repo, "commit", "-qm", "feat: reuse old path")
+    make_repo(repo, {"src/pkg/current.go": "package pkg\nvar Original = 4\n"})
+    git(repo, "commit", "-qam", "fix: current file")
+
+    raw_path = tmp_path / "raw.json"
+    assert A.main(["collect", str(repo / "src"), "--out", str(raw_path), "--no-jscpd"]) == 0
+    raw = json.loads(raw_path.read_text(encoding="utf-8"))
+    args = {"thresholds": {"bulk_commit_files": 3}}
+    result = A.analyze(raw, mk_map("pkg"), **args)
+    rows = {row["path"]: row for row in result["change_hotspots"]}
+    assert rows["pkg/current.go"]["previous_paths"] == ["pkg/stage.go", "pkg/old.go"]
+    assert (rows["pkg/current.go"]["churn"], rows["pkg/current.go"]["fixes"]) == (4, 2)
+    assert (rows["pkg/old.go"]["churn"], rows["pkg/old.go"]["fixes"]) == (1, 0)
+
+    assert A.main(["collect", str(repo / "src"), "--out", str(raw_path),
+                   "--no-jscpd", "--no-rename-history"]) == 0
+    legacy = A.analyze(json.loads(raw_path.read_text(encoding="utf-8")), mk_map("pkg"), **args)
+    assert result["summary"] == legacy["summary"]
+    assert result["modules"] == legacy["modules"]
+    legacy_rows = {row["path"]: row for row in legacy["change_hotspots"]}
+    assert legacy_rows["pkg/current.go"]["churn"] == 2
+
+
+def test_rename_trace_follows_scoped_file_through_an_outside_path(tmp_path):
+    require_git()
+    repo = make_repo(tmp_path, {"src/pkg/old.go": "package pkg\nvar Original = 1\n"})
+    git(repo, "init", "-q")
+    git(repo, "add", ".")
+    git(repo, "commit", "-qm", "feat: original file")
+    make_repo(repo, {"src/pkg/old.go": "package pkg\nvar Original = 2\n"})
+    git(repo, "commit", "-qam", "fix: in scope")
+    (repo / "outside").mkdir()
+    git(repo, "mv", "src/pkg/old.go", "outside/moved.go")
+    git(repo, "commit", "-qm", "chore: move outside")
+    make_repo(repo, {"outside/moved.go": "package pkg\nvar Original = 3\n"})
+    git(repo, "commit", "-qam", "fix: out of scope")
+    git(repo, "mv", "outside/moved.go", "src/pkg/current.go")
+    git(repo, "commit", "-qm", "chore: move back")
+    raw = A.collect(str(repo / "src"), use_jscpd=False)
+    row = A.analyze(raw, mk_map("pkg"))["change_hotspots"][0]
+    assert row["previous_paths"] == ["pkg/old.go"]
+    assert (row["churn"], row["fixes"]) == (4, 1)
+
+
+@pytest.mark.parametrize("recreate", [False, True])
+def test_rename_trace_falls_back_when_a_side_branch_creates_same_path(tmp_path, recreate):
+    require_git()
+    repo = make_repo(tmp_path, {"pkg/old.go": "package pkg\nvar Original = 1\n"})
+    git(repo, "init", "-q", "-b", "main")
+    git(repo, "add", ".")
+    git(repo, "commit", "-qm", "feat: original file", date="2026-10-01T10:00:00Z")
+    if not recreate:
+        git(repo, "branch", "side")
+    git(repo, "mv", "pkg/old.go", "pkg/current.go")
+    git(repo, "commit", "-qm", "chore: rename old", date="2026-10-02T10:00:00Z")
+    if recreate:
+        git(repo, "rm", "pkg/current.go")
+        git(repo, "commit", "-qm", "chore: remove original", date="2026-10-02T11:00:00Z")
+        git(repo, "branch", "side")
+        make_repo(repo, {"pkg/current.go": "package pkg\nvar Replacement = 1\n"})
+        git(repo, "add", ".")
+        git(repo, "commit", "-qm", "feat: recreate on main", date="2026-10-02T12:00:00Z")
+    git(repo, "switch", "side")
+    make_repo(repo, {"pkg/current.go": "package pkg\nvar Unrelated = 1\n"})
+    git(repo, "add", ".")
+    git(repo, "commit", "-qm", "fix: unrelated file", date="2026-10-03T10:00:00Z")
+    git(repo, "switch", "main")
+    git(repo, "merge", "-q", "-s", "ours", "-m", "merge side", "side", date="2026-10-04T10:00:00Z")
+    raw = A.collect(str(repo), since=None, use_jscpd=False)
+    assert "pkg/current.go" not in raw["file_rename_history"]
+    assert any("改名历史不可用" in note for note in raw["notes"])
 
 
 def test_cli_rejects_bad_arguments(go_raw, tmp_path):

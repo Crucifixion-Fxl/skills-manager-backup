@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # /// script
-# requires-python = ">=3.11"
+# requires-python = ">=3.10"
 # dependencies = ["pyyaml>=6.0"]
 # ///
 """比较 staging 已验证变更与生产晋级候选变更。"""

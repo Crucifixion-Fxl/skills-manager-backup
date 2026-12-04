@@ -2,18 +2,41 @@
   "schemaVersion": 1,
   "tool": "litellm",
   "owner": "litellm",
-  "repositories": [],
+  "repositories": [
+    {
+      "kind": "repository",
+      "repository": "https://gitlab.addx.ai/DEV/litellm",
+      "researchCommit": "3db5004c6c9c3f388e3f466045179459d8f10fd5",
+      "entries": [
+        "k8s/base/rollout.yaml",
+        "k8s/overlays/staging-us/kustomization.yaml",
+        "k8s/overlays/staging-us/ingress-shared.yaml",
+        "k8s/overlays/staging-eu/kustomization.yaml",
+        "k8s/overlays/staging-eu/ingress-shared.yaml",
+        "k8s/overlays/prod-us/kustomization.yaml",
+        "k8s/overlays/prod-us/ingress.yaml",
+        "k8s/overlays/prod-eu/kustomization.yaml",
+        "k8s/overlays/prod-eu/ingress.yaml"
+      ],
+      "status": "source-verified"
+    }
+  ],
   "contractEntrypoints": [
     "../../development/litellm-cend-integration/SKILL.md"
   ],
   "sourcePolicy": "../../../agent-harness/platform-onboarding/references/source-policy.md",
   "deployment": {
-    "instances": [],
+    "instances": [
+      "https://litellm-cend-staging-us.addx.live",
+      "https://litellm-cend-staging-eu.addx.live",
+      "https://litellm-cend-prod-us.addx.live",
+      "https://litellm-cend-prod-eu.addx.live"
+    ],
     "commit": null,
     "match": "unknown"
   },
   "verification": {
-    "source": "owner-contract-only",
+    "source": "source-verified",
     "fixture": "not-run",
     "runtime": "not-attempted"
   },

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # /// script
-# requires-python = ">=3.11"
+# requires-python = ">=3.10"
 # ///
 """合并内容完整性检查：发现 target <- source 合并中会被静默丢失的内容。
 

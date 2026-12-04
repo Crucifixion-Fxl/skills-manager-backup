@@ -1,5 +1,6 @@
 {
-  "repository": "lli/audience-sync-skill",
+  "availability": "canonical_git",
   "origin": "git@gitlab.addx.ai:lli/audience-sync-skill.git",
-  "availability": "canonical_git"
+  "repository": "lli/audience-sync-skill",
+  "revision": "5dfead6748510004acc13b4d303c35bbac60bd7c"
 }

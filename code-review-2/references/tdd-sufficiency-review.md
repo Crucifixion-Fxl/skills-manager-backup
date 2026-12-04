@@ -69,7 +69,7 @@ done | sort | uniq -c | sort -rn
 ```
 
 **诊断**：
-- **0 个 red commit 模式** → 全员 test-after（即便写测试也是事后补，不是 TDD）
+- **0 个 red commit 模式** → 该线索未能证明编写顺序。检查 squash 前的 CI、带时间和候选的执行记录或可检验的旧基线重放
 - 独立 test commit 集中在 1-2 人 → 只有少数人写测试，谈不上团队实践
 - 分散在 50%+ 作者 → 有团队实践
 
@@ -430,7 +430,7 @@ TDD 充分性审查一次性做不完，建议用 `/loop 20m` 节奏分轮推进
 ## 9. 反模式 / 避坑
 
 ### ❌ "我们有 80% 覆盖率所以我们 TDD 做得好"
-覆盖率 ≠ TDD。覆盖率高可能是 test-after 补出来的，没有 red → green 节律。**看 commit 历史才知道是不是 TDD**。
+覆盖率 ≠ TDD。覆盖率高可能是 test-after 补出来的，没有 red → green 节律。**同时查看可追溯的失败和通过记录。squash 仍可保留这类证据**。
 
 ### ❌ 只看 fix commit，不看 feat commit
 feat 类也应遵循 TDD（新功能先写 AC 测试）。只审 fix 漏掉 feat 的坏习惯。

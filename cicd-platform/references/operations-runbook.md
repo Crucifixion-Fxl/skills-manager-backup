@@ -57,7 +57,7 @@ WHERE d.is_rollback = 0 ORDER BY d.id DESC LIMIT 1;
 1. 优先已可用的管理员工作流回退入口，遵守角色、阶段冲突、在飞部署和原因门禁。
 2. 若页面因已知关闭态缺陷拒绝，只读收集指定task、全部build/project IDs、现状态、冲突单、部署记录及期望恢复目标；提供与用户授权对应的运维工单。
 3. 若组织已有受控恢复工具，只有其能力和权限已被核验、强制绑定工单和目标task/project白名单、一次性批准、执行前审计及失败回滚时，才可按该工具既有合同执行。该手册**没有核验到这样的可调用恢复入口**，不得猜测命令/API或宣称可以自动完成关闭态恢复。
-4. 缺少受控入口时停止状态写入，将只读快照和以下验收要求交给有权限的运维人员处理；其他只读诊断仍可继续。不得为了绕过此限制发布平台改动或另建生产恢复工具。
+4. 缺少受控入口时停止状态写入，将只读快照和以下验收要求经 cicd-developer 的 [Ops escalation](../../cicd-developer/references/ops-escalation.md) 建 Ops Task 交给有权限的运维人员处理；其他只读诊断仍可继续。不得为了绕过此限制发布平台改动或另建生产恢复工具。
 
 交接验收要求（参考已核验 [db/project.go](https://gitlab.addx.ai/DEV/cicd-server/-/blob/9eda25f1e5af8861cd2d8f1293d8dc899d45b8b1/db/project.go) 和 [ApplyAdminRollback](https://gitlab.addx.ai/DEV/cicd-server/-/blob/9eda25f1e5af8861cd2d8f1293d8dc899d45b8b1/db/task.go)，是验收合同，非AI直接数据库写入指令）：
 

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Mailchimp Research Invitations"
+  short_description: "Use a scoped Research cohort for an unsent Mailchimp invitation"
+  default_prompt: "Use $audience-user-research with the finite mailchimp-invitation tools and injected Project key. Discover exact Project grants and Research status. Follow approved selection, Typeform, precise materialization, anonymous Mailchimp sync and an unsent draft only when requested. Read single-Research answers and response rate with form_id. Do not use excluded VOC, Idea summary, rename, form editing/publishing, export or report commands. Stop on ambiguity and never send, schedule, access provider keys or substitute real emails."

@@ -251,3 +251,9 @@ git push -u origin feat/<asset-name>
 - [BackfillPolicy（一次性回填）](references/python-asset-backfill.md)
 - [数据幂等（primary_keys vs pre_sql）](references/python-asset-idempotency.md)
 - [多文件 asset 目录组织（`_common.py`）](references/python-asset-multi-file.md)
+
+## 平台服务协作
+
+- 规划入口 `data` / `@data-desk`，专业分流 `pipeline`。待正式绑定及验收。
+
+按[平台服务转交流程](../../agent-harness/service-channel-setup/references/service-handoff.md)核对成员并由 AI 在已绑定的 Buzz Channel 提问或提需求。需要平台方动手时，交给已登记的本机 Buzz Agent，结果回原话题。

@@ -1,8 +1,10 @@
 # troubleshooting：认证与源码入口
 
+新增统一 CLI 路径见 [cli-sso.md](cli-sso.md)，契约/原凭据消费与旧入口并存；本批生产状态单独记录。
+
 日常认证行为正本：[auth_flow.md](auth_flow.md)；机器发现摘要：[auth-discovery.json](auth-discovery.json)；执行配置：[auth-profile.json](auth-profile.json)；源码、候选版本与部署缺口：[source-discovery.json](source-discovery.json)。
 
-认证路由：宿主注入 TROUBLESHOOTING_TOKEN（PAT / JWT）→ 目标环境核验 → 业务 API；无凭据且选择交互 JWT 登录时才进入 get_token.mjs → business Feishu OAuth。
+认证路由：宿主注入 TROUBLESHOOTING_TOKEN（PAT / JWT）→ 目标环境核验 → 业务 API；无凭据的交互任务先走统一 CLI → 平台原 JWT → 目标身份核验；用户显式选择旧流程时才走 get_token.mjs → business Feishu OAuth。
 
 已有 PAT 不调用登录脚本；长期 PAT 从生产微应用个人 API Access Token 页面创建，经宿主安全注入。get_token.mjs 只获取 JWT，stdout 仅捕获到变量，不直接展示；参数按目标选 us/eu/staging-us/staging-eu。缓存和新 JWT 均检查目标 HTTP、业务成功及 userid，已确认 JWT 401 时用 --force-login 跳过旧缓存；403/503/网络或业务失败不自动登录。详见认证正本；普通 lark-cli 不提供业务 JWT。
 

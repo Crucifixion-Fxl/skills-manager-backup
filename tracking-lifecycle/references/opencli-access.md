@@ -2,7 +2,7 @@
 
 ## 日常入口
 
-认证与 scope 使用 [web-access](../../../web-access/SKILL.md)，本机 Companion 的 Cookie 不导出；开发机设置 `TRACKING_BRIDGE_CREDENTIALS_FILE` 后用 `--auth=bridge`。纯 REST 可继续用已批准的 PAT/Project Token。Project Token GET-only；某些读业务使用 POST，不能因为“查询”就绕过此限制。
+认证与 scope 使用 [web-access](../../../agent-harness/web-access/SKILL.md)，本机 Companion 的 Cookie 不导出；开发机设置 `TRACKING_BRIDGE_CREDENTIALS_FILE` 后用 `--auth=bridge`。纯 REST 可继续用已批准的 PAT/Project Token。Project Token GET-only；某些读业务使用 POST，不能因为“查询”就绕过此限制。
 
 ```bash
 # Skill 已有 npm ci；另在 web-access/runtime 安装 npm 依赖。
@@ -25,6 +25,6 @@ opencli tracking context-list --auth bridge --request context-query.json
 
 行为 TDD：`tests/browser-bridge.test.js`（身份、App、TTL、权限、业务门禁），`tests/opencli-adapter.test.js`（真实公开 registry 注册/调用、生产门禁、私有参数），`tests/browser-fixture.test.js`（真实隔离 Chrome+HTTPS+HttpOnly Session）。浏览器 fixture 用 `SAAS_BROWSER_FIXTURE=1 node --test tests/browser-fixture.test.js`，依赖本机 Chrome 与 openssl；普通单测显式跳过该环境用例。
 
-状态：源码覆盖 `source-verified`；公共适配器/认证/browser 机制为 `fixture-verified`；Mac→SSH→noVNC 人工登录与 device-cloud-host 的 7 项真实 OpenCLI 只读验收通过，见 [线上回执](live-device-host-acceptance.json)；本次一次性 profile、凭据及自有画面服务已清除。Companion 本机→开发机的跨机器反向认证转发、角色与所有功能/写入逐项验收仍为 `pending`。新增菜单、后台 SHA/接口、认证或角色权限变化时使用 [platform-onboarding](../../../platform-onboarding/SKILL.md)，重新验证受影响功能并更新本 reference 和覆盖回执。
+状态：源码覆盖 `source-verified`；公共适配器/认证/browser 机制为 `fixture-verified`；Mac→SSH→noVNC 人工登录与 device-cloud-host 的 7 项真实 OpenCLI 只读验收通过，见 [线上回执](live-device-host-acceptance.json)；本次一次性 profile、凭据及自有画面服务已清除。Companion 本机→开发机的跨机器反向认证转发、角色与所有功能/写入逐项验收仍为 `pending`。新增菜单、后台 SHA/接口、认证或角色权限变化时使用 [platform-onboarding](../../../agent-harness/platform-onboarding/SKILL.md)，重新验证受影响功能并更新本 reference 和覆盖回执。
 
 Bridge 认证/权限/范围/到期/撤销拒绝码原样保留为安全公开 code，未知错误仍脱敏；扩展连接必须显式 `--profile` 与 `--tab`。`bridge-serve --private-output` 使用绝对私有路径，到期或退出清理凭据文件。

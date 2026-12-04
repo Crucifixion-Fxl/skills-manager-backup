@@ -9,8 +9,8 @@
     hub_data.py export --dataset D --segment S --index TIMELINE [--contents '/trackman/**']
         [--start X] [--end Y] [--columns C ...] [--limit N] --out F.parquet
 
-$RERUN_HUB_URL is the gRPC address (rerun+http://...); $RERUN_HUB_TOKEN is never printed. Run probe
-first so entity paths, columns and timelines come from the Hub. export needs named segments (or an
+$RERUN_HUB_URL is the gRPC address (rerun+https:// for staging and production); $RERUN_HUB_TOKEN is never printed.
+Run probe first so entity paths, columns and timelines come from the Hub. export needs named segments (or an
 explicit --all-segments) and a timeline; --start/--end are integer ns for duration/integer
 timelines, ISO-8601 (UTC) or epoch ns for timestamps, half-open. It writes <out>.provenance.json.
 Exit code 2 = a condition the user must fix. rerun/numpy/datafusion are imported lazily.
@@ -25,10 +25,17 @@ import os
 import sys
 from collections import defaultdict
 from pathlib import Path
+from urllib.parse import urlsplit
 
 SDK_VERSION = "0.38.1"
 URL_ENV = "RERUN_HUB_URL"
 TOKEN_ENV = "RERUN_HUB_TOKEN"
+REGIONAL_HUB_HOSTS = {
+    "rerun-hub-us.addx.live",
+    "rerun-hub-eu.addx.live",
+    "rerun-hub-staging-us.addx.live",
+    "rerun-hub-staging-eu.addx.live",
+}
 # Catalog entries the SDK lists next to every dataset; they hold assets and blueprints, not data.
 SYSTEM_SUFFIXES = ("__assets", "__blueprint")
 
@@ -39,13 +46,17 @@ class HubError(Exception):
 
 def connection_settings(url: str | None) -> tuple[str, str]:
     url = url or os.environ.get(URL_ENV, "")
-    token = os.environ.get(TOKEN_ENV, "")
     if not url:
         raise HubError(f"set {URL_ENV} (the gRPC address from the Hub doc environments table) or pass --url")
     if not url.startswith(("rerun+http://", "rerun+https://")):
         raise HubError(f"{URL_ENV} must be the gRPC address (rerun+http:// or rerun+https://), got {url!r}")
+    address = urlsplit(url)
+    host = (address.hostname or "").rstrip(".")
+    if host in REGIONAL_HUB_HOSTS and address.scheme != "rerun+https":
+        raise HubError("Regional Hub requires rerun+https://")
+    token = os.environ.get(TOKEN_ENV, "")
     if not token:
-        raise HubError(f"set {TOKEN_ENV}; ask the Hub maintainer for a read token (never paste it into code or chat)")
+        raise HubError(f"set {TOKEN_ENV}; use the Hub access guide to prepare a personal read token (never paste it into code or chat)")
     return url, token
 
 

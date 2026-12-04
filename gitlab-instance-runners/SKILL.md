@@ -24,7 +24,7 @@ description: Guide for using company-managed GitLab CI Instance Runners. Use whe
 
 匹配规则：`Job tags ⊆ Runner tags`（AND 关系）——Job 写了哪些 tags，Runner 必须**全部具备**才能接单。
 
-> 不写 tags 的 Job 不会被调度，因为当前 Instance Runners 均未启用 "Run untagged jobs"。
+> 不写 tags 的 Job 只有在项目可用的 Runner 启用了 `run_untagged` 时才可能被调度；是否在线、受保护和有空闲容量仍会影响执行。各 Runner 的设置不同，以 GitLab 当前 API 或页面为准，不能假设全部开启或关闭。
 
 ### 启用步骤
 
@@ -83,7 +83,7 @@ rg --no-filename '^\s*tags:\s*"' \
 
 当前常见 tags 包括区域/架构 tags（`us-tech-amd64`、`eu-staging-amd64`、`tke-cn-staging-amd64`、`sg-amd64`）、能力 tags（`runner`、`sonar-scanner`、`runner-sg`、`runner-sg-nat`、`runner-sg-toolchain-cache`）和 GPU tags（`us-tech-gpu-l4`、`us-tech-gpu-t4`）。
 
-**CN 当前部署**：AWS CN 已弃用；prod 在腾讯云 `100014919455` / `cn-main`，staging 与 tech-service 在 `100052802231` 的独立集群，见 [CN 清单](../../infrastructure/k8s-ops/references/cn-tencent-inventory.md)。新 staging 只有 amd64 runner：instance runner 4542（`tke-staging-runner`）在 GitLab 服务端持有 `tke-cn-staging-amd64`、`tke-staging-amd64`、`tke-staging` 及兼容 tag `cn-staging-amd64`、`cn-staging`；原 AWS cn-eks-staging runner 4001 已暂停（tag 改为 `retired-cn-staging-amd64-4001`），旧腾讯 staging 集群的 runner 已缩到 0。该 runner 用 registration token 注册，**tag 以 `GET /runners/4542` 为准**，改 values 不会生效，变更需 GitLab 管理员在服务端修改。新 CI 显式写 `tke-cn-staging-amd64`；存量 `cn-staging-amd64` 已经落到 TKE，runner 注入 `HARBOR_REGISTRY=harbor-cn-staging.addx.live`，写死推送 `harbor-80144-cn-staging` 的 job 会失败。没有 `cn-staging-arm64` 接管者，arm64 job 会一直 pending，不能宣称新环境支持 ARM64。新 tech-service 尚不能仅凭 `gitlab-runner-rbac.yaml` 推断存在 Online runner。
+**CN 当前部署**：AWS CN 已弃用；prod 在腾讯云 `100014919455` / `cn-main` 与 `100052802231` / `cn-prod`（`cn-tke-prod`），staging 与 tech-service 在 `100052802231` 的独立集群，见 [CN 清单](../../infrastructure/k8s-ops/references/cn-tencent-inventory.md)。新 staging 只有 amd64 runner：instance runner 4542（`tke-staging-runner`）在 GitLab 服务端持有 `tke-cn-staging-amd64`、`tke-staging-amd64`、`tke-staging` 及兼容 tag `cn-staging-amd64`、`cn-staging`；原 AWS cn-eks-staging runner 4001 已暂停（tag 改为 `retired-cn-staging-amd64-4001`），旧腾讯 staging 集群的 runner 已缩到 0。该 runner 用 registration token 注册，**tag 以 `GET /runners/4542` 为准**，改 values 不会生效，变更需 GitLab 管理员在服务端修改。新 CI 显式写 `tke-cn-staging-amd64`；存量 `cn-staging-amd64` 已经落到 TKE，runner 注入 `HARBOR_REGISTRY=harbor-cn-staging.addx.live`，写死推送 `harbor-80144-cn-staging` 的 job 会失败。没有 `cn-staging-arm64` 接管者，arm64 job 会一直 pending，不能宣称新环境支持 ARM64。新 tech-service 的 instance Runner 4942（`cn-tech-amd64`，仅 amd64）已于 2026-10-19 核验，见 [准入说明](../cicd-developer/references/cn-tencent-migration.md)；各集群 runner tag 以 `cicd-developer` 的 [clusters.yaml](../cicd-developer/references/data/clusters.yaml) `runner_tags` 为准。
 
 ### Tag 选择速查
 
@@ -182,7 +182,7 @@ curl -sL 'https://victoria-metrics-sg-devops.addx.live/select/0/prometheus/api/v
 
 #### Q1：不写 tags 会怎样？
 
-Job 不会被调度执行。当前所有 Instance Runners 均未设置 "Run untagged jobs"。
+Job 可被项目可用且启用 `run_untagged` 的 Runner 接单，但仍需满足在线、保护和容量等条件。查询 Runner 的实时 `run_untagged` 字段，并核对它是否对项目可用；没有合适的 Runner 时 Job 会 Pending。需要特定执行环境时应明确配置能力 tags。
 
 #### Q2：Job 一直 Pending 怎么办？
 
@@ -198,7 +198,7 @@ K8s 集群正在动态扩缩容，等待即可。
 
 #### Q4：需要新增 Runner / tags？
 
-联系 GitLab 平台/DevOps 团队，提供：使用场景、资源需求、是否有区域/合规要求。
+按 cicd-developer 的 [Ops escalation](../cicd-developer/references/ops-escalation.md) 建 Ops Todo（GitLab Task + 运维轮转通知），提供：使用场景、资源需求、是否有区域/合规要求。
 
 ### 命名规范
 
@@ -216,7 +216,7 @@ Tags 设计原则：
 
 ### ❌ Bad
 
-#### 1. 不写 tags 导致 Job 永久 Pending
+#### 1. 不写 tags 却假定固定执行环境
 
 ```yaml
 build:
@@ -224,7 +224,7 @@ build:
     - echo "hello"
 ```
 
-**问题**：当前所有 Instance Runners 均未启用 "Run untagged jobs"，不写 tags 的 Job 不会被任何 Runner 接单，永远 Pending。
+**问题**：不写 tags 无法选择特定执行环境；若没有可用且启用 `run_untagged` 的 Runner，Job 会 Pending，否则可能由支持无 tags 作业的合适 Runner 接单。查询实时设置并按任务需要选择能力 tags。
 
 #### 2. 写多个不在同一 Runner 上的 tags
 
@@ -285,3 +285,10 @@ build_tensorrt:
 
 - [GitLab Runner 官方文档](https://docs.gitlab.com/ee/ci/runners/)
 - [飞书原文](https://a4x-paas.feishu.cn/wiki/DEo3w5AnCinWerkJSNrct0r3noD)
+
+## 平台服务协作
+
+- Buzz **gitsecops** · `@gitsecops-desk`。GitLab、共享 CI、Runner、缓存、CICD 接入与部署平台问题。
+- Buzz **devops** · `@运维需求处理`。先用相关 skill 自查、自助，做不了的运维、SRE 需求和问题带着证据来：仓库和权限、构建和流水线、镜像、ArgoCD、Vault 权限和密钥、Apollo，以及云资源、网络、DNS、证书、集群和节点、日志和监控平台、线上故障；Agent 自行处理或分发，做不了时转负责人季润丰、吕强、丁哲炜。
+
+按[平台服务转交流程](../../agent-harness/service-channel-setup/references/service-handoff.md)核对成员并由 AI 在已绑定的 Buzz Channel 提问或提需求。需要平台方动手时，交给已登记的本机 Buzz Agent，结果回原话题。

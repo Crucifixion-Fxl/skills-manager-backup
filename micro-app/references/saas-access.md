@@ -1,5 +1,7 @@
 # Micro App 接入与认证
 
+新增统一 CLI 路径见 [cli-sso.md](cli-sso.md)，契约/原凭据消费与旧入口并存；本批生产状态单独记录。
+
 平台 owner：`micro-app`。认证正本：[auth-discovery.json](auth-discovery.json)；执行配置：[auth-profile.json](auth-profile.json)。日常认证由 [web-access](../../../agent-harness/web-access/SKILL.md)协调，首次或变化由 [platform-onboarding](../../../agent-harness/platform-onboarding/SKILL.md)更新本 owner。
 
 业务命令和现有门禁仍由 [micro-app-auth-integration](../../micro-app-auth-integration/SKILL.md)承担。本平台 owner 保存实例、登录/Token、身份权限和官方能力路由；业务消费者不复制认证事实。已有 CLI/客户端属于原实现，调用前读取本 owner 的认证契约。

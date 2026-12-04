@@ -137,7 +137,7 @@ Prometheus 告警用 `for` 子句避免瞬时毛刺误报：
 
 ## 实例：SmartPopup 单用户 5min 弹窗次数 P99
 
-来自 [customer-care observability.md §1.7](../../customer-care/docs/architecture/smart_popup/observability.md) + [launch-checklist.md §6](../../customer-care/docs/deployment/launch-checklist.md)。
+来自 [customer-care SmartPopup 安全护栏](https://gitlab.addx.ai/services/customer-care/-/blob/master/docs/architecture/smart_popup/observability/guardrails.md) + [launch-checklist.md](https://gitlab.addx.ai/services/customer-care/-/blob/master/docs/deployment/launch-checklist.md)。
 
 **背景：** SmartPopup 有 fatigue 规则 OncePerSession（一次会话弹一次）。如果 fatigue 代码 bug 或配置错误，用户可能短时间被反复弹窗。
 

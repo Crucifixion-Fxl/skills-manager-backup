@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import math
 import re
+import unicodedata
 from datetime import datetime
 from typing import Any
 from urllib.parse import urlsplit
@@ -60,6 +61,11 @@ def validate_operation_request(
         raise ContractViolation from None
     if body is None or not isinstance(schema, dict):
         raise ContractViolation
+    if operation == ProjectOperation.SYNC_AUDIENCE_QUERY and body.get("segment_name") is not None:
+        value = body["segment_name"]
+        if not isinstance(value, str) or any(unicodedata.category(c) == "Cc" for c in value):
+            raise ContractViolation
+        body = {**body, "segment_name": unicodedata.normalize("NFC", value.strip())}
     if isinstance(operation, ProjectOperation) and "criteria" in body:
         from .project_query import validate_criteria_shape
 

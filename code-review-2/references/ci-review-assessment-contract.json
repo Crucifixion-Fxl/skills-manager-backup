@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "capability": "ci-review-assessment/v1",
+  "flag": "CODE_REVIEW_CI_ASSESSMENT_ENABLED",
+  "requires_bounded_execution": "CODE_REVIEW_BOUNDED_EXECUTION=true",
+  "validation_option": "ciAssessmentEnabled",
+  "result_field": {
+    "name": "ci_assessment",
+    "required_when_enabled": true,
+    "properties": {
+      "required_review_complete": "boolean",
+      "reviewed_scope": "non-empty array of concrete reviewed source, behavior, or review areas when complete",
+      "remaining_checks": "array of {description, blocking, basis}; blocking descriptions state the pending verification and concrete clearance condition, with basis explaining why it is required; non-blocking basis explains why it does not block or is out of scope"
+    }
+  },
+  "rules": {
+    "incomplete": "When required_review_complete=false, use conclusion=审查未完成, score=N/A, should_pass=false, and a non-empty incomplete_reasons array.",
+    "complete": "When required_review_complete=true, conclusion must not be 审查未完成 and reviewed_scope must identify at least one reviewed area.",
+    "blocking_check": "A blocking remaining check is incompatible with required_review_complete=true or should_pass=true; describe the pending verification and concrete clearance condition, and explain why it is required.",
+    "conditional": "有条件通过 requires required review complete, no red_lines, no incomplete_reasons, and only justified non-blocking remaining checks. A passing result with any remaining check must use this conclusion; 通过 requires an empty remaining_checks array.",
+    "evidence": "This assessment does not replace required source coverage, task/page receipts, finding verification, or the independent Step 4 coverage audit. A time limit or model assertion cannot turn incomplete work into a pass."
+  }
+}

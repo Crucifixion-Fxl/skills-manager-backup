@@ -1,0 +1,297 @@
+{
+  "default_profile": "full",
+  "profiles": {
+    "mailchimp-invitation": {
+      "bundle_files": {
+        "PROFILE.md": "e6d7a7f0fc4922b933999cc7f55f0709c35e3249fbc6efd761f256c778afd4b1",
+        "agents/openai.yaml": "4bca60bfdc6361bf4c5502c9d6ebea15cd2d56c25b85473f3ce4c57f69e4e757",
+        "references/platform-api.md": "500e42c4393ab9d8686536d2d35bbe05267576836113f37ae407fc847a5347f1",
+        "references/runtime-guidance.md": "ad0a7c1687d778eecbf7dfc13a19845681a5183b0aef480cd85b378e18a81cde"
+      },
+      "bundle_root": "profiles/mailchimp-invitation",
+      "contract_revision": "user-research-project-v3",
+      "operations": [
+        {
+          "contract_version": "v3",
+          "fixed_query": {},
+          "method": "GET",
+          "name": "get_project_personal_key_context",
+          "operation_id": "get_project_personal_key_context",
+          "path": "/api/platform/v3/personal-key",
+          "query": [],
+          "required_action": null,
+          "required_query": [],
+          "response_mode": "json"
+        },
+        {
+          "contract_version": "v3",
+          "fixed_query": {},
+          "method": "POST",
+          "name": "personal_idea_create",
+          "operation_id": "create_idea_api_platform_v3_projects__project_id__ideas_post",
+          "path": "/api/platform/v3/projects/{project_id}/ideas",
+          "query": [],
+          "required_action": "idea.write",
+          "required_query": [],
+          "response_mode": "json"
+        },
+        {
+          "contract_version": "v3",
+          "fixed_query": {},
+          "method": "GET",
+          "name": "personal_idea_get",
+          "operation_id": "get_idea_api_platform_v3_projects__project_id__ideas__idea_id__get",
+          "path": "/api/platform/v3/projects/{project_id}/ideas/{idea_id}",
+          "query": [],
+          "required_action": "idea.read",
+          "required_query": [],
+          "response_mode": "json"
+        },
+        {
+          "contract_version": "v3",
+          "fixed_query": {},
+          "method": "GET",
+          "name": "personal_idea_list",
+          "operation_id": "list_ideas_api_platform_v3_projects__project_id__ideas_get",
+          "path": "/api/platform/v3/projects/{project_id}/ideas",
+          "query": [
+            "limit",
+            "offset"
+          ],
+          "required_action": "idea.read",
+          "required_query": [],
+          "response_mode": "json"
+        },
+        {
+          "contract_version": "v3",
+          "fixed_query": {},
+          "method": "GET",
+          "name": "personal_list_audience_materializations",
+          "operation_id": "personal_list_audience_materializations",
+          "path": "/api/platform/v3/projects/{project_id}/audience-materializations",
+          "query": [
+            "cursor",
+            "limit"
+          ],
+          "required_action": "audience_sync.materialization.read",
+          "required_query": [],
+          "response_mode": "json"
+        },
+        {
+          "contract_version": "v3",
+          "fixed_query": {},
+          "method": "GET",
+          "name": "personal_research_designs_detail",
+          "operation_id": "personal_research_designs_detail",
+          "path": "/api/platform/v3/projects/{project_id}/research-designs/{source_project_id}/{source_research_id}",
+          "query": [],
+          "required_action": "forms.read",
+          "required_query": [],
+          "response_mode": "json"
+        },
+        {
+          "contract_version": "v3",
+          "fixed_query": {},
+          "method": "GET",
+          "name": "personal_research_designs_list",
+          "operation_id": "personal_research_designs_list",
+          "path": "/api/platform/v3/projects/{project_id}/research-designs",
+          "query": [
+            "limit",
+            "offset"
+          ],
+          "required_action": "forms.read",
+          "required_query": [],
+          "response_mode": "json"
+        },
+        {
+          "contract_version": "v3",
+          "fixed_query": {},
+          "method": "GET",
+          "name": "personal_research_journey_aggregate",
+          "operation_id": "personal_research_journey_aggregate",
+          "path": "/api/platform/v3/projects/{project_id}/research/{research_id}/journey/aggregate",
+          "query": [
+            "form_id"
+          ],
+          "required_action": "research.results.read",
+          "required_query": [
+            "form_id"
+          ],
+          "response_mode": "json"
+        },
+        {
+          "contract_version": "v3",
+          "fixed_query": {},
+          "method": "POST",
+          "name": "personal_research_journey_campaign_draft",
+          "operation_id": "personal_research_journey_campaign_draft",
+          "path": "/api/platform/v3/projects/{project_id}/research/{research_id}/journey/campaign-draft",
+          "query": [],
+          "required_action": "research.prepare",
+          "required_query": [],
+          "response_mode": "json"
+        },
+        {
+          "contract_version": "v3",
+          "fixed_query": {},
+          "method": "POST",
+          "name": "personal_research_journey_create",
+          "operation_id": "personal_research_journey_create",
+          "path": "/api/platform/v3/projects/{project_id}/research",
+          "query": [],
+          "required_action": "research.prepare",
+          "required_query": [],
+          "response_mode": "json"
+        },
+        {
+          "contract_version": "v3",
+          "fixed_query": {},
+          "method": "POST",
+          "name": "personal_research_journey_form",
+          "operation_id": "personal_research_journey_form",
+          "path": "/api/platform/v3/projects/{project_id}/research/{research_id}/journey/form",
+          "query": [],
+          "required_action": "forms.create",
+          "required_query": [],
+          "response_mode": "json"
+        },
+        {
+          "contract_version": "v3",
+          "fixed_query": {},
+          "method": "GET",
+          "name": "personal_research_journey_links",
+          "operation_id": "personal_research_journey_links",
+          "path": "/api/platform/v3/projects/{project_id}/research/{research_id}/journey/links",
+          "query": [
+            "batch",
+            "form_id",
+            "limit",
+            "offset"
+          ],
+          "required_action": "research.results.read",
+          "required_query": [
+            "batch",
+            "form_id"
+          ],
+          "response_mode": "json"
+        },
+        {
+          "contract_version": "v3",
+          "fixed_query": {},
+          "method": "GET",
+          "name": "personal_research_journey_list",
+          "operation_id": "personal_research_journey_list",
+          "path": "/api/platform/v3/projects/{project_id}/research",
+          "query": [
+            "idea_id",
+            "limit",
+            "offset"
+          ],
+          "required_action": "research.results.read",
+          "required_query": [],
+          "response_mode": "json"
+        },
+        {
+          "contract_version": "v3",
+          "fixed_query": {},
+          "method": "POST",
+          "name": "personal_research_journey_operation",
+          "operation_id": "personal_research_journey_operation",
+          "path": "/api/platform/v3/projects/{project_id}/research/{research_id}/journey/operations",
+          "query": [],
+          "required_action": "research.materialize",
+          "required_query": [],
+          "response_mode": "json"
+        },
+        {
+          "contract_version": "v3",
+          "fixed_query": {},
+          "method": "GET",
+          "name": "personal_research_journey_response_rate",
+          "operation_id": "personal_research_journey_response_rate",
+          "path": "/api/platform/v3/projects/{project_id}/research/{research_id}/journey/response-rate",
+          "query": [
+            "form_id"
+          ],
+          "required_action": "research.results.read",
+          "required_query": [
+            "form_id"
+          ],
+          "response_mode": "json"
+        },
+        {
+          "contract_version": "v3",
+          "fixed_query": {},
+          "method": "GET",
+          "name": "personal_research_journey_responses",
+          "operation_id": "personal_research_journey_responses",
+          "path": "/api/platform/v3/projects/{project_id}/research/{research_id}/journey/responses",
+          "query": [
+            "expected_answer_snapshot_id",
+            "expected_watermark",
+            "form_id",
+            "limit",
+            "offset"
+          ],
+          "required_action": "research.results.read",
+          "required_query": [
+            "form_id"
+          ],
+          "response_mode": "json"
+        },
+        {
+          "contract_version": "v3",
+          "fixed_query": {},
+          "method": "GET",
+          "name": "personal_research_journey_status",
+          "operation_id": "personal_research_journey_status",
+          "path": "/api/platform/v3/projects/{project_id}/research/{research_id}/journey",
+          "query": [
+            "include_exclusion_references"
+          ],
+          "required_action": "research.results.read",
+          "required_query": [],
+          "response_mode": "json"
+        },
+        {
+          "contract_version": "v3",
+          "fixed_query": {},
+          "method": "POST",
+          "name": "personal_research_prepare_selection",
+          "operation_id": "personal_research_prepare_selection",
+          "path": "/api/platform/v3/projects/{project_id}/research/{research_id}/selections",
+          "query": [],
+          "required_action": "research.prepare",
+          "required_query": [],
+          "response_mode": "json"
+        },
+        {
+          "contract_version": "v3",
+          "fixed_query": {},
+          "method": "GET",
+          "name": "personal_research_query_capabilities",
+          "operation_id": "personal_research_query_capabilities",
+          "path": "/api/platform/v3/projects/{project_id}/research/query-capabilities",
+          "query": [],
+          "required_action": "research.prepare",
+          "required_query": [],
+          "response_mode": "json"
+        },
+        {
+          "contract_version": "v3",
+          "fixed_query": {},
+          "method": "GET",
+          "name": "personal_research_readiness",
+          "operation_id": "personal_research_readiness",
+          "path": "/api/platform/v3/projects/{project_id}/research/readiness",
+          "query": [],
+          "required_action": "research.prepare",
+          "required_query": [],
+          "response_mode": "json"
+        }
+      ]
+    }
+  },
+  "schema_version": 1
+}

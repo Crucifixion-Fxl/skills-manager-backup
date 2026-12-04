@@ -11,10 +11,20 @@ from urllib.parse import quote, urlsplit
 REPOSITORY = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]*(?:/[A-Za-z0-9_][A-Za-z0-9_.-]*)+")
 
 
+def owner_discovery_path():
+    """The gitlab Skill's auth-discovery.json in the repository layout
+    (skills/<category>/<skill>/) or in an installed copy where every Skill sits
+    directly under one directory (npx skills add, sync scripts)."""
+    skill_root = Path(__file__).resolve().parents[1]
+    candidates = (skill_root.parents[1] / "delivery/gitlab/references/auth-discovery.json",
+                  skill_root.parent / "gitlab/references/auth-discovery.json")
+    return next((candidate for candidate in candidates if candidate.is_file()), candidates[0])
+
+
 def load_owner_host(path=None):
     """Consume the platform owner's sole canonical HTTPS origin, without fallback."""
     try:
-        owner = path or Path(__file__).resolve().parents[3] / "delivery/gitlab/references/auth-discovery.json"
+        owner = path or owner_discovery_path()
         instances = json.loads(Path(owner).read_text(encoding="utf-8")).get("instances")
         if not isinstance(instances, list) or len(instances) != 1 or not isinstance(instances[0], str):
             return None

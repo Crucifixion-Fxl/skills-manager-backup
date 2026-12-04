@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "runtime_source": "authentik-saas-cli/owner-session-v1",
+  "auth_contract": "references/auth-contract.json",
+  "generated_consumer": true,
+  "verification": {
+    "fixture": "private-protocol-and-consumer-tests-passed",
+    "runtime": "passed-scoped-employee-2026-12-03",
+    "scope_note": "US原Cookie及/me已验；新增SQL/Chart的真实业务结果未在本批执行，隔离HTTP/CSRF测试通过。"
+  },
+  "identity": {
+    "path": "/api/v1/me/",
+    "id_path": [
+      "result",
+      "id"
+    ],
+    "id_type": "integer"
+  },
+  "csrf": {
+    "path": "/api/v1/security/csrf_token/",
+    "field_path": [
+      "result"
+    ],
+    "header": "X-CSRFToken",
+    "referer_path": "/sqllab/"
+  },
+  "request_timeout_seconds": 120
+}

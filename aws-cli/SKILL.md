@@ -1,6 +1,6 @@
 ---
 name: aws-cli
-description: 通过 AWS CLI 管理多账户、多区域 AWS 资源。当用户提到 AWS、EC2、S3、RDS、Lambda、CloudWatch、ECS、EKS、IAM、SQS、SNS、DynamoDB、CloudFront、Route53、ACM、Secrets Manager、Parameter Store、Cost Explorer，或需要查询/操作 AWS 云资源、查看 AWS 费用账单时使用。即使用户只说"查一下美区的服务器"、"看看 prod 的 EC2"、"AWS 这个月花了多少"也应触发。
+description: 通过 AWS CLI 管理多账户、多区域 AWS 资源。当用户提到 AWS、EC2、S3、RDS、Lambda、CloudWatch、ECS、EKS、IAM、SQS、SNS、DynamoDB、CloudFront、Route53、ACM、Secrets Manager、Parameter Store、Cost Explorer，或需要直接查询/操作 AWS 云资源、查看 AWS 费用账单时使用（主要面向运维，需要本机已有可用 profile）。只想知道某个资源 / IP / 域名在哪个账号、区域时先用 cmdb。
 ---
 
 # aws-cli
@@ -13,7 +13,7 @@ description: 通过 AWS CLI 管理多账户、多区域 AWS 资源。当用户�
 
 ## 账户体系
 
-当前 AWS 集群覆盖 US/EU/SG 等区域。**AWS CN 集群已弃用，当前 CN 环境全部在腾讯云**：prod=`100014919455`，staging / tech-service=`100052802231`。CN 日常任务改用 `tencent-cloud-cli`；只有明确查询历史 AWS CN 资源时才使用下方 legacy 账号，不由旧 profile 存在推断仍有活跃集群。
+当前 AWS 集群覆盖 US/EU/SG 等区域。**AWS CN 集群已弃用，当前 CN 环境全部在腾讯云**：prod 有两个集群，`100014919455`（cn-main）和 `100052802231`（cn-prod），staging / tech-service=`100052802231`。CN 日常任务改用 `tencent-cloud-cli`；只有明确查询历史 AWS CN 资源时才使用下方 legacy 账号，不由旧 profile 存在推断仍有活跃集群。
 
 ### 账户映射表
 
@@ -22,9 +22,9 @@ description: 通过 AWS CLI 管理多账户、多区域 AWS 资源。当用户�
 | 参考 Profile | Account ID | Region | 分区 | 用途 |
 |---------|-----------|--------|------|------|
 | `aws-302571458622-us-prod` | 302571458622 | us-east-1 | aws | 美区生产 |
-| `aws-002497567426-us-tech-service` | 002497567426 | us-east-1 | aws | 美区技术服务（工作负载逐步迁 584） |
-| `aws-584949097249-us-tech-service` | 584949097249 | us-east-1 | aws | 美区技术服务（002 的迁移目标） |
-| `aws-769494896000-us-data` | 769494896000 | us-east-1 | aws | 美区数据平台（加 `--region eu-central-1` 即 eu-data） |
+| `aws-002497567426-us-tech-service` | 002497567426 | us-east-1 | aws | 美区技术服务（现行，含 US Tech Service EKS） |
+| `aws-584949097249-us-tech-service` | 584949097249 | us-east-1 | aws | 历史 US tech-service 账号：EKS `us-eks-tech-service`、VPC `vpc-007f0817c7114df6b` 及其 peering 已于 2026-11-26 删除（DEV/k8s#460）；账号保留，只剩账号级 IAM（如 certflow），不要在这里部署 |
+| `aws-769494896000-us-data` | 769494896000 | us-east-1 | aws | 美区数据平台（eu-data 集群已于 2026-10-26 删除） |
 | `aws-459574162536-us-old` | 459574162536 | us-east-1 | aws | 美区旧账号 |
 | `aws-390709477306-us-staging` | 390709477306 | us-east-1 | aws | 美区 staging（与 eu-staging 同账号） |
 | `aws-390709477306-eu-staging` | 390709477306 | eu-central-1 | aws | 欧区 staging（同账号 390709477306） |
@@ -35,7 +35,7 @@ description: 通过 AWS CLI 管理多账户、多区域 AWS 资源。当用户�
 | `aws-801447536674-cn-dev` | 801447536674 | cn-north-1 | aws-cn | **已弃用 AWS CN 集群的历史账号**；国区开发（`cn-eks-dev` 已删除，`cn-eks-staging` 已停业务；S3 bucket 按要求保留，禁止删除） |
 | `aws-437416304740-cn-old` | 437416304740 | cn-north-1 | aws-cn | **已弃用 AWS CN 集群的历史账号**；国区旧账号 |
 | `aws-125710977284-sg-devops` | 125710977284 | ap-southeast-1 | aws | DevOps 基础设施（新加坡） |
-| `aws-343938550037-kr-dev` | 343938550037 | ap-northeast-2 | aws | 开发（韩国；EKS 集群已删，账号尚存） |
+| `aws-343938550037-kr-dev` | 343938550037 | ap-northeast-2 | aws | AWS dev 账号（cmdb 不采集；原 kr-dev EKS 集群已删）。org 管理账号是 002497567426，不是本账号 |
 
 > 国区 dev/staging 当前统一在腾讯云 `100052802231` / `cls-riukakjb`（`staging-cn`）；不要复用旧 AWS dev profile 或访问旧 `cn-eks-dev` / `cn-eks-staging`。历史账号仍可能保留迁移资源（如 S3），历史盘点需用户明确范围。801447536674 的 S3 bucket 与 object 均需保留：Crossplane 管理角色已挂 `RetirementS3DeletionGuard`（Deny `s3:*`），不要解除，也不要为“清理”发起任何 S3 删除或生命周期变更。
 
@@ -46,20 +46,25 @@ description: 通过 AWS CLI 管理多账户、多区域 AWS 资源。当用户�
 | 关键词 | 优先匹配参考 Profile |
 |--------|-----------------|
 | 美区/US/美国 + 生产/prod | `aws-302571458622-us-prod` |
-| 美区 + 技术服务/tech | `aws-002497567426-us-tech-service`（迁移目标 `aws-584949097249-us-tech-service`） |
+| 美区 + 技术服务/tech | `aws-002497567426-us-tech-service` |
 | 美区 + staging | `aws-390709477306-us-staging` |
 | 美区 + 数据/data | `aws-769494896000-us-data` |
 | 欧区/EU/欧洲 + 生产/prod | `aws-740315635167-eu-prod` |
 | 欧区 + 技术服务/tech | `aws-010840394398-eu-tech-service` |
 | 欧区 + staging | `aws-390709477306-eu-staging` |
-| 欧区 + 数据/data | `aws-769494896000-us-data --region eu-central-1` |
-| 国区/CN/中国 + 生产/prod | 转 `tencent-cloud-cli`，账号 `100014919455` / `cn-main` |
+| 欧区 + 数据/data | eu-data 集群已删除；只在查该账号 eu-central-1 残留资源时用 `aws-769494896000-us-data --region eu-central-1` |
+| 国区/CN/中国 + 生产/prod | 转 `tencent-cloud-cli`，按集群选 `100014919455` / `cn-main` 或 `100052802231` / `cn-prod` |
 | 国区 + 技术服务/tech | 转 `tencent-cloud-cli`，账号 `100052802231` / `cn-tech-service` |
 | 国区 + 开发/dev | 先核对当前 TKE 应用落点；不沿用已弃用 CN Dev 集群 |
 | 国区 + staging | 转 `tencent-cloud-cli`，账号 `100052802231` / `cn-staging` |
 | devops/运维 | `aws-125710977284-sg-devops` |
 
 ## 执行流程
+
+### Step 0: 先判断要不要用云 CLI
+
+- 只读定位类问题（某个 IP / 域名 / 实例 / 数据库在哪个云、哪个账号和区域，某账号有多少某类资源，谁对公网开了端口）先用 [cmdb](../cmdb/SKILL.md) 查，不需要各云凭据。cmdb 数据最多落后约 4.5 小时；查不到、不在采集范围或要分钟级实时状态时再用本 skill。
+- 非运维人员且本机没有对应 profile / 凭据：不要引导配置 AK 或长期凭据，改走 cmdb；确实需要运维在云上查询或变更，按 [ops-collaboration-request](../../collaboration/ops-collaboration-request/SKILL.md) 提需求，被运维侧阻塞时走 [ops-escalation](../../delivery/cicd-developer/references/ops-escalation.md)。
 
 ### Step 1: 发现并校验本机 profile
 
@@ -289,3 +294,10 @@ AI：Secret 值为 sk-a1b2c3d4e5f6g7h8i9j0  ← 完整暴露
 控制台登录的官方缓存目录支持 `AWS_LOGIN_CACHE_DIRECTORY`。任务登录同时固定任务独有的 `AWS_CONFIG_FILE`、`AWS_SHARED_CREDENTIALS_FILE` 和 `AWS_LOGIN_CACHE_DIRECTORY`，并显式给 `--profile`；不修改 HOME，不读取或复制其他 profile 内容。这些环境变量应传给登录、STS／后续原生读取和指定 profile 的 logout 全链，而非只传给安装器。密钥文件路径可指向任务空文件；配置仅写已选 profile 的公共 region 等字段，OAuth session／缓存由官方 CLI 写入。报告只记录路径、profile、权限／身份核验和清理布尔值，绝不保存缓存内容。
 
 `AWS_LOGIN_CACHE_DIRECTORY` 仅适用于 console-login provider；不能推断它也隔离 IAM Identity Center 的 SSO cache。SSO 路径需另核官方实现／隔离能力，不因覆盖 config 文件就声称所有缓存隔离完成。缺明确账号、region 或 CLI 授权权限时保持待输入，不新建长期 Key、不改 IAM policy。正常 OAuth 创建的本地缓存属于登录流程，但不能把工具准备／离线配置测试计为真实鉴权。参考 [login provider 设置](https://docs.aws.amazon.com/sdkref/latest/guide/feature-login-credentials.html)。
+
+## 平台服务协作
+
+- Buzz **devops** · `@运维需求处理`。先用相关 skill 自查、自助，做不了的运维、SRE 需求和问题带着证据来：仓库和权限、构建和流水线、镜像、ArgoCD、Vault 权限和密钥、Apollo，以及云资源、网络、DNS、证书、集群和节点、日志和监控平台、线上故障；Agent 自行处理或分发，做不了时转负责人季润丰、吕强、丁哲炜。
+- Buzz **sre-agent** · `@sre-investigator`。AWS fleet 只读排查；其他云或写操作需走已核验适用入口。
+
+按[平台服务转交流程](../../agent-harness/service-channel-setup/references/service-handoff.md)核对成员并由 AI 在已绑定的 Buzz Channel 提问或提需求。需要平台方动手时，交给已登记的本机 Buzz Agent，结果回原话题。

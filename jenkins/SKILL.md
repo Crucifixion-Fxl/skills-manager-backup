@@ -9,6 +9,10 @@ Jenkins CI/CD 平台。公司同时保留现代和旧版控制器，操作前必
 
 > API 用法参考 [官方 Remote Access API 文档](https://www.jenkins.io/doc/book/using/remote-access-api/)，此处只记录公司特有的规则。
 
+## 统一 CLI 原凭据入口
+
+需要复用本人/Agent公司 CLI 访问本产品时，先读 [CLI 原登录及凭据合同](references/cli-sso.md)。AI 处理目录选择、原 Cookie/JWT 获取、本人和资源核验；保留原认证、命令和业务门禁。适用实例及不支持的认证方式见该引用，失败不换身份绕过。
+
 ## Description
 
 首次接入/变更扫描与日常认证入口见 [SaaS 接入](references/saas-access.md)；已有平台业务契约与授权门禁仍在本 Skill 维护。
@@ -32,7 +36,7 @@ Jenkins CI/CD 平台。公司同时保留现代和旧版控制器，操作前必
 3. 旧服务若通过参数化 Job 执行 `cicd/jenkins.sh`，必须检查全部同类参数化 Job；只按 Job 名搜索会漏掉共享写入入口。
 
 **认证方式：**
-- API 调用：用户名 + 密码，Basic Auth
+- 原 API 路线：用户名 + API Token/密码，Basic Auth；新增 Authentik OIDC 实例可选原 Session 路线，见 CLI 引用
 - 凭据来源：优先使用 `JENKINS_USER` / `JENKINS_TOKEN` 环境变量；需要本地文件时用 `${A4X_PASSWORD_FILE:-$HOME/.codex/password}` 或用户显式指定的凭据文件
 - 使用 `curl --config -` 从 stdin 注入 Basic Auth；不要把账号密码放入命令行参数
 - HTTPS 默认校验证书；不要因旧示例含 `-k` 就自动跳过验证。内部自签实例优先使用已核验的 CA，TLS 异常与登录失败分别记录。
@@ -92,7 +96,7 @@ Built-In Node 设为 0 executors（仅调度，不执行构建）。
 
 ### API 基础规则
 
-所有 API 请求均需 Basic Auth。只有写操作需要 CSRF Crumb；只读 `GET` 不应获取 Crumb。响应格式支持 `?format=json` 或路径加 `/api/json`。
+原 Basic 路线继续使用 Basic；已确认的 Authentik OIDC 实例也可使用统一 CLI 取得的原 Session。只有写操作需要 CSRF Crumb；只读 `GET` 不应获取 Crumb。响应格式支持 `?format=json` 或路径加 `/api/json`。
 
 **获取 Crumb（写操作前必须）：**
 
@@ -122,7 +126,7 @@ JENKINS_URL="${JENKINS_URL:?set the verified Jenkins controller URL}"
 : "${JENKINS_TOKEN:?load the approved Jenkins password or token}"
 jenkins_curl() {
   printf 'user = "%s:%s"\n' "$JENKINS_USER" "$JENKINS_TOKEN" |
-    curl --config - --silent --show-error --insecure "$@"
+    curl --config - --silent --show-error "$@"
 }
 ```
 
@@ -252,6 +256,9 @@ jenkins_curl "$JENKINS_URL/queue/api/json?tree=items[task[name],why,inQueueSince
 
 **手动触发生产部署：**
 
+0. 先判断该服务是否走 CICD 上线单（`cicd.addx.live`）：用 [cicd-platform](../cicd-platform/SKILL.md) 查该服务是否有项目或上线单记录，查不到再问用户。
+   走上线单的服务，生产发布按上线单推进（测试→校验→审批→灰度），路由 `cicd-platform`，不要直接触发 Jenkins Job 绕过审批和灰度。
+   并非已核实所有生产 Job 都受上线单管控；无法判断时先问用户，不默认任何一边。下面步骤只用于确认不走上线单的 Job。
 1. 确认 release 分支名（`release/yyyymmdd`）
 2. **告知用户影响范围，等待明确确认**
 3. 获取 Crumb → 触发构建
@@ -307,3 +314,9 @@ jenkins_curl "$JENKINS_URL/queue/api/json?tree=items[task[name],why,inQueueSince
 `/whoAmI/api/json` 的 `authenticated=true` 不能单独证明本人登录：Jenkins 可能同时返回 `anonymous=true`、`name=anonymous`。必须同时排除匿名身份、匹配预期用户名，并验证目标控制器的 Job/Read 权限，之后才读取指定 Job。匿名探针 200 与业务列表 403 应保留为登录门禁证据，不算只读业务验收通过。
 
 缺少已授权注入的凭据时，准备该控制器的真实登录页；待当前用户操作结束后再将下一登录页置前，避免在用户填表时切走。用户密码不进入聊天，账号密码表单不等于已证明 LDAP/SSO 契约。已登录网页会话、用户名/API Token Basic 和 CLI 登录分别验证，不为读取申请管理员凭据。
+
+## 平台服务协作
+
+- Buzz **devops** · `@运维需求处理`。先用相关 skill 自查、自助，做不了的运维、SRE 需求和问题带着证据来：仓库和权限、构建和流水线、镜像、ArgoCD、Vault 权限和密钥、Apollo，以及云资源、网络、DNS、证书、集群和节点、日志和监控平台、线上故障；Agent 自行处理或分发，做不了时转负责人季润丰、吕强、丁哲炜。
+
+按[平台服务转交流程](../../agent-harness/service-channel-setup/references/service-handoff.md)核对成员并由 AI 在已绑定的 Buzz Channel 提问或提需求。需要平台方动手时，交给已登记的本机 Buzz Agent，结果回原话题。

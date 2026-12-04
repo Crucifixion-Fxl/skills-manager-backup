@@ -1,6 +1,6 @@
 # 通用人工网页接管契约
 
-`web-access` 是日常认证与人工网页接管统一入口。它处理登录、MFA、二维码、验证码、授权确认、安全校验和其他本人网页操作，不限 SaaS。可见本机浏览器直接交给用户；浏览器在人看不见的开发机/托管环境时，用 VNC/noVNC 转发同一画面。Chrome tunnel/inspect 只在研发主动选择时使用。
+`web-access` 负责原生认证复用与人工网页接管；已支持的 Authentik CLI SSO 使用 [authentik-saas-cli](../../../security/authentik-saas-cli/SKILL.md)。它处理登录、MFA、二维码、验证码、授权确认、安全校验和其他本人网页操作，不限 SaaS。可见本机浏览器直接交给用户；浏览器在人看不见的开发机/托管环境时，用 VNC/noVNC 转发同一画面。Chrome tunnel/inspect 只在研发主动选择时使用。
 
 | 调用方 | 责任 | 接管后验证 |
 |---|---|---|
@@ -21,6 +21,6 @@
 ## 旧 Skill 的边界
 
 - `feishu-auth`、官方 lark-cli、平台 OAuth/Device Provider 保留：它们是原生身份与 Token 消费契约，不是画面接管。
-- `feishu-remote-login` 保留明确选择“飞书私聊二维码”时的专用能力，通用网页登录优先本 Skill；外部发送文字/二维码还需目标与身份授权，不能因接管自动发送。其二维码脚本不能直接替代 VNC 的一般验证码/MFA。
+- 飞书私聊二维码流程已合并到本 Skill 的 [二维码参考](feishu-qr-login.md)和 `scripts/feishu-qr/`，只有用户明确选择并授权本人发送渠道时启用；脚本与原安全边界保留，不能用它替代一般验证码/MFA。
 - `clawplex-remote-auth` 只用于实际存在 ClawPlex Sandbox/Gateway 的占位凭据、challenge 协议和宿主 VNC。普通开发机没有这些端点时不激活，也不猜 Gateway URL。它不是本 Skill 的全环境替代品。
 - Deprecated 仅在替代覆盖、调用者迁移及运行验收都成立后标记；暂不删除这些仍有专用能力的 Skill。

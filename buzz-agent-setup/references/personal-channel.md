@@ -90,7 +90,7 @@ https://gitlab.addx.ai/group/project/-/merge_requests/45
 
 ## 二、AI 用本地权限直接完成
 
-- 铸 `<name>-todo` 与 `<name>-assistant` 身份并发布策略（[scripts/README.md](scripts/README.md)）；铸之前想看 `mint-agent.py` 的参数用 `--help`，**别为了试参数而铸密钥**（旧脚本会把 `--help` 当名字真的铸出一对并打印 nsec；名字须匹配 `[A-Za-z0-9][A-Za-z0-9._-]{0,62}`）。以 owner 身份建 private Channel，把两个 bot 加为成员，写 Canvas：先「## 代码仓库」，再一张只作记录的「todo 处理档」表（机器不读它）。
+- `<name>-assistant` 是实际模型 worker，必须完整执行 [SaaS身份接入](saas-identity.md)：prepare固定密钥、官方外部身份授权、平台create/link、领取/登记/绑定与启动核验，不用旧mint入口。`<name>-todo` 是无LLM的确定性发布者，按 [脚本说明](scripts/README.md) 配置自己的签名身份，不启动worker、不为其创建SaaS账号。以owner身份建private Channel，把所需bot加为成员，写Canvas的「## 代码仓库」和只作记录的「todo处理档」；两类身份不能混用。
 - **发布者档案**：用 `<name>-todo` 自己的身份（见 [scripts/README.md](scripts/README.md) 的「典型流程」）设 profile：`buzz users set-profile --name "GitLab 待办"`。这里的 `--name` 是**显示名**，飞书卡片标题「X 在 Y 提到了你」的 X 取它（见下节「在飞书里收到」）。
 - 写配置（从 [gitlab-todo-sync.example.json](scripts/gitlab-todo-sync.example.json) 复制填值：`done_authors` = 本人＋助手，**不含发布者**）、state 目录、launcher、unit、timer（[runbook](systemd/personal-todo-sync.md)）。
 - 写 `todo` 专用 env 的**非 secret 部分**（Buzz 私钥与 NIP-OA tag、配置路径），`GITLAB_TODO_TOKEN` 留给「三」里的 PAT 步骤（本人自己填，或用户明确授权后由 AI 按那一步的约束写入）。

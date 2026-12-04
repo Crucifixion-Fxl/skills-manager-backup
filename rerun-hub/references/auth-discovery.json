@@ -3,8 +3,8 @@
   "tool": "rerun-hub",
   "owner": "rerun-hub",
   "status": "source-reviewed-runtime-pending",
-  "contract": "../../../data/rerun-hub-data/references/connection.md",
-  "notes": "实例地址由connection.md链接环境表提供；办公网预览、staging集群内、prod未上线是历史事实待刷新；个人project token，viewer只读，/hub/v1/me探针，SDK固定0.38.1另核对server；预签名URL敏感。",
-  "credentialHandling": "No login, secret reads, token issuance, or SaaS business calls performed.",
+  "contract": "saas-access.md",
+  "notes": "US/EU staging 和生产的 HTTPS、原生 gRPC 与人员登录回读见 saas-access.md 和 release-api.md。staging 两区另有原生审批、授权回收与 Buzz 投递验收。统一认证 provider 的运行验证单独追踪。",
+  "credentialHandling": "No credentials were read or issued for this documentation change.",
   "referenceBase": "owner-skill-root for SKILL.md/contractEntrypoints/referenceSources paths; contract field resolves from this JSON directory; upstream repository entrypoints stay repository-relative"
 }

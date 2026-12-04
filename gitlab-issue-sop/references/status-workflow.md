@@ -12,7 +12,7 @@ stateDiagram-v2
     in_review --> [*]: MR 合并 + 生产验证
 ```
 
-`flag/blocked` 与 status 正交，可叠加在任一 open 状态，不进入上面的状态机。
+`flag/blocked` 与 status 正交，可叠加在任一 open 状态，不进入上面的状态机。`status::on-hold`（有意暂停）和 `status::awaiting-decision`（等人拍板）是两条支线：可以从任一 open 状态进入，结束时回到真实的工作状态。
 
 ## 每状态的进入 / 退出条件
 
@@ -50,6 +50,39 @@ stateDiagram-v2
 
 **退出到 close：** MR 合并且部署到目标环境验证通过。不是 MR 合并就 close — 要等**线上**确认。
 
+### `status::awaiting-decision`
+
+**进入：** 处理人（AI 或人）已经做完能做的部分，剩下的需要某个具体的人拍板，比如选方案、批准、给取舍。拍板后可以马上继续。
+
+**AI 必须用脚本一次做完，不要手工分步做：**
+
+```bash
+python3 <skill-dir>/scripts/request_decision.py --issue <Issue URL> --decider <用户名> \
+  --question "一句话说清楚要决定什么" \
+  --option "A=做法……，代价……" --option "B=做法……，代价……" \
+  --recommend A --reason "为什么" [--return-to <决定后指派回给谁，默认自己>] [--dry-run]
+```
+
+脚本先检查以下几项，任何一项不满足都只输出错误码，不写任何东西：拍板人存在、在职、不是 bot、能看到这个 Issue；Issue 开着；`status::awaiting-decision` 标签已存在（脚本不会建标签）。检查通过后依次：发决策评论（带稳定 marker，重复执行会复用这条评论，不会重复发）、换标签、改 assignee，最后读回三项都对上才输出 `DONE`。拿不准时先加 `--dry-run` 看计划和评论正文。脚本做的事就是下面三件：
+
+1. 把当前的 `status::*` 换成 `status::awaiting-decision`（有 `flag/blocked` 的话一并去掉）。
+2. 把 assignee 改成要拍板的人。默认是把这件事交给处理人的那个人；找不到时，交给项目或 Issue 负责人。被指派的人会收到 GitLab 通知。
+3. 追加一条决策评论，格式固定：
+
+```markdown
+**需要你决定：** 一句话说清楚要决定什么
+
+- **A：** 做法……，代价……
+- **B：** 做法……，代价……
+
+**我的建议：** A，因为……
+**决定后：** 回复选哪个（或给出别的做法），状态改回 `status::in-progress`，并指派回给 @原来的处理人。
+```
+
+**退出：** 拍板的人在评论里给出决定，状态恢复为真实的工作状态（通常是 `status::in-progress`），assignee 改回原来的处理人。不再需要做时，按 close 规则关闭并写明原因。
+
+**不要这样用：** 没有明确的拍板人或具体问题时不要用。卡在外部条件上用 `flag/blocked`，有意先放下用 `status::on-hold`。
+
 ### `flag/blocked`
 
 **添加：** 任何 open 状态都可添加，条件是**依赖方不属于本 issue 的 assignee 能控制范围**。添加时不移除原 `status::*`。
@@ -61,7 +94,7 @@ stateDiagram-v2
 | 原因 | 例子 |
 |------|------|
 | 等其他 issue | "阻塞于 #15（埋点未注册）" |
-| 等决策 | "等产品 PM 确认 A/B 组样本量" |
+| 等决策（拍板人不在本 Issue 内，或拍板需要外部流程） | "等产品 PM 确认 A/B 组样本量"。如果是 assignee 自己团队里能直接拍板的人，改用 `status::awaiting-decision`，把 assignee 指给他 |
 | 等数据 | "等 dbt 产出 dwm_xxx 表" |
 | 等运维 | "等 SRE 部署 ServiceMonitor" |
 | 等外部 API | "等合作方提供 webhook 接口" |

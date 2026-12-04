@@ -25,13 +25,13 @@ rerun-hub 实现的是官方 Rerun 目录协议（gRPC `RerunCloudService`），
 | 数据模型 | launch_monitor v2（ADR-0012） | 会话 = Segment，杆 = `shots` 层的一行，没有杆表；见 `references/data-model.md` |
 | `get_index_ranges()` | Hub ≥ m1 `0f44ab3` 可用 | 更早的版本 segment table 缺 `<时间线>:start/:end` 列 |
 | PyTorch dataloader（`rerun.experimental.dataloader`） | Hub ≥ m1 `0f44ab3` 已验证 | 11 条用例 + 吞吐基线（[报告](https://pages.addx.ai/infra/ai-data-platform/testing/evidence/2026-09-27-hub-dataloader/index.html)，infra/ai-data-platform#43）；要点见 `references/training.md` |
-| 环境 | 办公网预览可用；staging 只有集群内地址 | 见 `references/connection.md` |
+| 环境 | staging、生产 US/EU 支持办公网/VPN HTTPS 和原生 gRPC | 见 `references/connection.md` |
 
 ## Rules
 
 - **SDK 版本必须是 0.38.1**，与服务端一致；`hub_data.py probe` 会检查，不一致就停下来，不要硬跑。
 - **token 和预签名 URL 是凭据**：只从环境变量 `RERUN_HUB_TOKEN` 读，不打印、不写进代码 / notebook 输出 / 文件 / issue / 聊天。脚本输出已做过滤，自己写的代码也要做到。
-- **默认只读**。注册、删除、建表、子数据集、schema 发布这些写操作，只有用户明确要求才做，而且需要对应 project 的 owner / producer 角色。没有权限就如实告诉用户，去找对应 project 的 owner 在 Hub 控制台「成员」里授权，不要找别的 token。
+- **默认只读**。注册、删除、建表、子数据集、schema 发布这些写操作，只有用户明确要求才做，而且需要对应 project 的 owner / producer 角色。缺少权限时，按 Hub 接入文档在对应项目通过飞书审批申请本人权限。
 - **不凭猜测写 entity 路径、列名和时间线**：一律来自 `hub_data.py probe` 的输出或 `dataset.schema()`。
 - **先缩范围再取数**：先指定 segment（`filter_segments`），再圈 entity（`filter_contents`），给时间窗；先拿一个 segment 抽样确认，再放大。不要一上来读整个数据集。
 - **`/hub/v1/sql` 只回答"数据在哪、有多少"**（chunk 索引），不能当数据查询用。
@@ -43,11 +43,10 @@ rerun-hub 实现的是官方 Rerun 目录协议（gRPC `RerunCloudService`），
 
 ```bash
 pip install "rerun-sdk[catalog]==0.38.1"        # [catalog] 带 datafusion，必需；要 to_pandas() 再装 pandas；训练再装 [dataloader]
-export RERUN_HUB_URL=rerun+http://<hub-host>:51234      # gRPC 地址，从 references/connection.md 指向的环境表里取
-export RERUN_HUB_TOKEN=...                              # 用户自己设置，不要让用户把 token 贴进对话
+export RERUN_HUB_URL=rerun+https://rerun-hub-staging-us.addx.live  # US 示例，EU 地址见环境表
 ```
 
-没有 token：告诉用户按 `references/connection.md` 申请（取数用 viewer 角色），不要替他签。
+由宿主私有注入同区域的 `RERUN_HUB_TOKEN`。缺少口令时，按 `references/connection.md` 核对本人权限与签发流程。
 
 ### Step 2：摸底（必做）
 
@@ -98,3 +97,10 @@ python <skill-dir>/scripts/hub_data.py export --dataset <name> --segment <id> [-
 2. 按 recipe R1 读 `shots` 层，取 `event_time` 最早的一行，拿到 `rerun_segment_id` 和代表时刻 `t`（纳秒）。
 3. `hub_data.py export --dataset launch_monitor.default_internal_user --segment <rerun_segment_id> --index event_time --contents '/lm/metrics/**' --contents '/trackman/**' --start <t-1s 的纳秒> --end <t+1s 的纳秒> --out shot.parquet`
 4. 回报：`shot.parquet`，N 行 × M 列，provenance 文件路径，所选杆的 `shot_id` 和 `status`。
+
+## 平台服务协作
+
+- Buzz **Rerun** · `@rerun-dev`。Rerun Hub 接入、上传或读回问题及工具需求。
+- 规划入口 `data` / `@data-desk`，专业分流 `collect`。待正式绑定及验收。
+
+按[平台服务转交流程](../../agent-harness/service-channel-setup/references/service-handoff.md)核对成员并由 AI 在已绑定的 Buzz Channel 提问或提需求。需要平台方动手时，交给已登记的本机 Buzz Agent，结果回原话题。

@@ -69,3 +69,9 @@ count 设 10~20 合理分页 → 响应快
 ### 网页认证辅助与目标核验
 
 无已授权原生 Token 时，从选定 DataHub 真实入口启动登录，跟随实际部署的 OIDC/SSO 跳转，不预设 Casdoor、飞书或 LDAP 表单。需要本人账号密码或 MFA 时将真实任务页置前并自动有界检测，不读取秘密输入。IdP 登录完成后还必须在 DataHub 目标身份探针核验用户，再核对当前部署可用的 GraphQL 只读 query；不能将登录页消失算作平台授权完成。若需要 PAT，先确认当前 UI 支持的权限、期限及撤销方式，获得该范围授权后创建；网页 Cookie 与 GMS Bearer 分别验证，不混用。
+
+## 平台服务协作
+
+- 规划入口 `data` / `@data-desk`，专业分流 `bi`。待正式绑定及验收。
+
+按[平台服务转交流程](../../agent-harness/service-channel-setup/references/service-handoff.md)核对成员并由 AI 在已绑定的 Buzz Channel 提问或提需求。需要平台方动手时，交给已登记的本机 Buzz Agent，结果回原话题。

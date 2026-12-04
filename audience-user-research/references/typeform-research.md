@@ -79,6 +79,14 @@ Create one Research bound to the Idea with a caller-generated stable idempotency
 repeat the exact same body/key or reconcile through exact list/status reads; never mint another key or adopt an arbitrary
 empty Research. Present `research_detail_url` from create, list, status, form, or campaign when the Idea is bound.
 
+## Recurring batches and holdout preflight
+
+For repeated recruitment, read [recurring Research](recurring-research.md) before form creation. Each batch/language
+Research has its own Audience and one materialization; a same-Project questionnaire can be reused without copying
+its old invitation links. When a stable study holdout is requested, use the full profile's configure and read
+operations on the pristine root before form binding or selection. Later batches must join and read back the same
+study. The Mailchimp invitation profile requires the confirmed policy from an authorized host or operator.
+
 ## 3. Author and create Typeform
 
 New forms and reused forms are parallel paths. For a new questionnaire, author a Typeform-native `body` with a
@@ -175,16 +183,22 @@ followed by the same exact readback and preview check.
 
 For a warehouse-backed journey:
 
-1. Read `personal_research_query_capabilities` after form creation and readiness.
+1. Read `personal_research_query_capabilities` and readiness; complete any holdout preflight before form binding.
 2. Translate the population into only published fields/operators. Preserve AND/OR, negation and quantifier meaning.
+   For later batches, read exact prior Research status with `include_exclusion_references=true` and copy successful
+   materialize receipt `exclusion_reference`
+   objects into `criteria.exclude_materializations` (or the supported source variant). Historical `aqp_` Audience
+   references remain available from their discovery endpoint. Fix the complete selected history before sampling;
+   do not derive IDs from URLs, substitute the whole candidate pool or silently omit refs beyond the 20-ref bound.
 3. Call `personal_research_prepare_selection` with capability-valid `criteria`, or a published source-table mapping
-   when the user explicitly selected an existing materialized table. Never send SQL or rows.
+   when the user explicitly selected an existing materialized table. Never send SQL or rows. This operation persists
+   a selection and is not a pure read-only count. Protected holdout batches require structured criteria, not a source table.
 4. Retain selection `approved_selection_id`, `expected_count`, partition and hashes.
 5. Before `materialize`, confirm the cohort (full versus sample) and invite count extras. Do not refuse because those
    extras are missing. Then request `materialize` with that exact selection and a new stable key. For the full cohort, omit `sample_size` and
    set request `expected_count` to the approved selection count. For a smaller cohort, send `sample_size` as a JSON
    integer in `1..approved_selection.expected_count` and set request `expected_count` to that sampled count. The
-   Platform chooses a deterministic random sample from the approved selection. Each Research has one materialization;
+   Platform chooses a deterministic sample from the approved selection. Each Research has one materialization;
    use a separate Research for another sampling round.
 6. Poll `personal_research_journey_status` until that request has a matching terminal receipt.
 
@@ -199,36 +213,36 @@ and personalized `survey_url`. The Agent neither hashes IDs nor constructs URLs.
 Read links only for an explicitly requested delivery/debug channel, using exact `research_id + form_id + batch` and
 bounded pagination. Do not print a recipient dump or persist per-user links in ordinary notes.
 
-## 5. Optional Brevo and Draft
+## 5. Optional Mailchimp and Draft
 
-Brevo is a continuation chosen by the user, not a consequence of form creation.
+Mailchimp is a continuation chosen by the user, not a consequence of form creation.
 
 1. Read the current Research status again.
-2. Before `sync_brevo`, confirm this batch and invite who it invites. Do not refuse because those extras are missing.
-   Then request `sync_brevo` with the exact successful materialization run and expected count. Omit `destination_id`; the
-   Platform selects its deployment-owned Research Brevo target. Do not reuse a destination advertised by the separate
+2. Before `sync_mailchimp`, confirm this batch and invite who it invites. Do not refuse because those extras are missing.
+   Then request `sync_mailchimp` with the exact successful materialization run and expected count. Omit `destination_id`; the
+   Platform selects its deployment-owned Research Mailchimp target. Do not reuse a destination advertised by the separate
    Audience Sync capability. DATA resolves anonymous forwarding emails and synchronizes each contact's stable
-   `RESEARCH_UID` attribute.
+   `RESUID` attribute.
 3. Poll the same Research until the exact sync request has a successful receipt. Confirm form/batch/destination/List
    bindings and aggregate added/removed/skipped counts. List membership alone does not prove that UID attribute.
 4. Call `personal_research_journey_campaign_draft` with the same run, stable key, and
-   exactly one of a provider-native Brevo `body` or same-Project `source_research_id`.
+   exactly one of a Platform logical campaign `body` (`name`, `subject`, `htmlContent`) or same-Project `source_research_id`.
    Reuse recovers the source subject/HTML as a template, restores
    `{{ contact.SURVEY_URL }}`, then substitutes the current Research invitation URL;
-   it creates a new Draft and List. Never copy `campaign_id`, List, recipients, or a
+   it creates a new Draft targeting the exact synchronized static Segment within the configured List. Never copy `campaign_id`, List, recipients, or a
    leftover source `research_id`/batch href. Omit
    `destination_id` here as well so the Draft is checked against the same server-owned Research destination.
    When the invitation wording or language was inferred, show a compact subject/body preview in ordinary user
    language, invite corrections, and confirm before the Draft call. A user who already named a Draft in this task
    does not need an empty second approval turn; still mention skippable extras. Do not refuse because extras are
    missing.
-   When sending `body`, use the provider-native Brevo payload accepted by the deployed API; name, subject and HTML content are the necessary
-   invitation core, while other native fields remain available. Omit sender so Platform injects its deployment-owned identity. Write the
+   When sending `body`, use the Platform logical payload: `name`, `subject`, `htmlContent` and optional `textContent`.
+   Platform constructs Mailchimp native settings and recipient selectors; do not submit arbitrary native fields. Omit sender so Platform injects its deployment-owned identity. Write the
    subject, optional preview text and invitation around the confirmed study purpose, audience language, realistic
    completion time and privacy wording; do not promise anonymity, rewards or deadlines without a source. Use one
    clear CTA whose exact href is the logical placeholder `{{ contact.SURVEY_URL }}`. The backend replaces that
-   placeholder with the persisted Form URL plus `uid={{ contact.RESEARCH_UID }}`, `research_id` and `batch` before the
-   provider call, then binds the exact synchronized List. Do not hand-build the final per-user URL or put a recipient
+   placeholder with the persisted Form URL plus `uid=*|RESUID|*`, `research_id` and `batch` before the
+   provider call, then binds the exact synchronized List and static Segment. Do not hand-build the final per-user URL or put a recipient
    link in the Draft body.
 5. Read back `status=draft`, exact List binding and returned `campaign_url` before reporting success.
 
@@ -240,7 +254,7 @@ approval flow. A successful outcome is an unsent Draft with an exact safe URL.
 When readiness authoritatively reports no warehouse binding or zero scoped users, the user may choose a generic form.
 Create and read back Typeform normally, then stop the Platform distribution path. A `questionnaire_only` Project
 also keeps its Project Idea/Research and native VOC Actor/run/Dataset/report flows; only the warehouse audience,
-Brevo and Campaign Draft path is unavailable. Do not create a source table,
+Mailchimp and Campaign Draft path is unavailable. Do not create a source table,
 upload users, fabricate tenant/bundle mapping, or treat query errors as zero population.
 
 Generic-link responses are ingested into the same answer store as `unmatched`. They remain valid questionnaire
@@ -257,7 +271,7 @@ Response ingestion is independent from Draft creation. Read:
   conducted Research. Read `members[].audience` and `coverage` for per-round and summed
   圈选/请求/物化 counts (missing numbers are 0; names/criteria/`selection_id` stay null when
   unbound). Read `members[].response_rate` and `recovery` for unique answers / `sent_count`
-  (live Brevo sent, else `operator_sent_count`; null sent means unknown rate, not 0).
+  (live Mailchimp sent, else `operator_sent_count`; null sent means unknown rate, not 0).
   Distributions merge by Typeform `form_id` even if the definition was tweaked.
   Do not invent a materializable `research_id` for that rollup. Combined CSV is a host
   attachment of answers plus invitation-time profiles, keyed by `source_research_id`.
@@ -277,7 +291,58 @@ report and its download, and do not publish solely because either signal changed
 ## Completion reply
 
 Report the actual stopping point and only known facts: human Research/form name, questionnaire availability, actual
-criteria and partition, preview/materialized counts, Brevo aggregate counts, Draft state, match counts and returned
+criteria and partition, preview/materialized counts, Mailchimp aggregate counts, Draft state, match counts and returned
 human URLs. Mention limitations that change interpretation. Keep tokens, emails, uid, per-user URL, raw provider
 payload, internal SQL and routine protocol IDs out of the reply.
 Distinguish the API-returned edit link, published no-submission preview link, and respondent link.
+
+Mailchimp lifecycle counts are separate: `removed_count` is Segment removal, `archived_count` is recoverable contact archival, and `restored_count` is restoration. Report only returned counts; missing historical counters are unknown. A failed/ambiguous successor retains the previous cohort until reconciliation. No direct provider/NocoDB writes or campaign sending are permitted by this Skill.
+
+## Mailchimp business names and result links
+
+Before offering a custom Mailchimp Tag name, read
+`personal_research_query_capabilities` and require
+`resource.mailchimp_business_name_available=true`. A missing or false flag means
+the deployed Research path does not support naming yet; explain that limitation
+and never silently discard a requested name or call Mailchimp directly.
+
+The independent Audience Sync query capability can be true while this Research
+flag is false. The top-level `mailchimp_draft_available` and nullable
+`mailchimp_unavailable_reason` describe API draft configuration, not custom naming
+or a successful provider health check. Do not use either as permission to name a
+Research sync. If the user did not request a custom name, leave `segment_name`
+absent and retain the deployed default path; never synthesize one from protocol
+IDs. If a custom name was requested but this flag is missing/false, stop that sync
+and explain the unavailable capability instead of submitting without the name.
+
+For a confirmed new `sync_mailchimp` journey operation, `segment_name` is optional.
+When naming is enabled, omission uses the Research title. Names are trimmed, NFC
+normalized and bounded to 1–100 Unicode code points without control characters.
+If the Research title is outside those bounds, ask for a valid business name;
+never silently truncate the title or append protocol identifiers.
+The platform freezes the resolved name with the request. Retries preserve the
+exact request identity and original body; changing a name is a new user intent,
+not permission to replace an uncertain operation. Existing historical requests
+retain their original behavior and are not bulk-renamed.
+
+The Tag is the existing Mailchimp static Segment; the parent Audience/List stays
+unchanged. A same-name different object is a conflict, not permission to adopt it
+or overwrite its members. Before submission, show the proposed business name;
+for repeated rounds suggest a meaningful round suffix rather than internal IDs.
+A claimed Research revision cannot be renamed by changing its idempotency key.
+On conflict, stop and explain the blocked request. A distinct name requires an
+explicitly approved new Research and materialization, or operator reconciliation;
+never silently create another Research or promise an unsupported revision reset.
+
+Read the exact successful sync receipt before reporting completion or creating
+an unsent campaign Draft. Use its `segment_name` and `provider_resource_url` only
+when returned; queued target names are not provider success. Missing historical
+name/link evidence is unknown, not an invitation to construct a URL from IDs.
+Keep the existing form/run/List/Segment binding for the Draft; the display name
+does not select recipients. No email send or schedule capability is added.
+
+Reply with a concise outcome overview, known sync/lifecycle counts and the
+returned human link. Fall back to the returned platform Research detail link
+when no provider link is available. Do not reply with a URL alone or expose
+research/run IDs, raw response payloads or pagination markers. Preserve historical
+materialization exclusions and their subtraction-before-sampling semantics.

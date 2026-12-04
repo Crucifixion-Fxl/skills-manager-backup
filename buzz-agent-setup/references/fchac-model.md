@@ -107,7 +107,7 @@ Buzz 技术上只有一种 Channel 原语，以下是三种协作语义。
 | `-investigator` | - `gitlab-ci`／`gitlab-mr` → **GitLab** 职能范围 Reporter `api read_repository`，保留 Issue 写入<br>- `cicd-platform` → **不上常驻 Agent（TODO）**：真实 Skill 是浏览器 UI，登录必须由人完成 GitLab SSO/MFA，禁止保存 cookie/token；无人值守 service identity 未建立前只能在人参与的临时会话只读调查<br>- `troubleshooting`／`grafana`／`prometheus`／`sentry` → 各平台跨业务但限本职能的只读 scope<br>- `security-compliance-review`／`trufflehog-cli` → 本地扫描＋仓只读 |
 | `-dev-executor` | - `gitlab-issue-sop` → executor LLM 独立 Planner `api`，只维护 Issue<br>- `gitlab-mr` → **GitLab** Maintainer `api` 只在 ACT broker，且仅重放获批 merge ACT |
 | `-bi-executor` | - `gitlab-issue-sop` → executor LLM 独立 Planner `api`，只维护 Issue<br>- `growthbook` → **GrowthBook** 写 key 只在 ACT broker，限获批 project／environment／payload；**不持 Superset／Dagster** |
-| `-sre-executor` | - `gitlab-issue-sop` → executor LLM 独立 Planner `api`，只维护 Issue<br>- `k8s-ops`／`argocd-deploy` → **K8s／ArgoCD** 目标 namespace／Application 最小写 scope只在 ACT broker<br>- `grafana-dashboard-alert-update` → **Grafana** folder 范围写 scope只在 ACT broker<br>- `cicd-platform` → **暂禁用（TODO）**：当前只有人完成 SSO/MFA 的浏览器会话，没有可独立签发给 executor 的 service token；不得保存人的 cookie/token 或绕过 UI 门禁 |
+| `-sre-executor` | - `gitlab-issue-sop` → executor LLM 独立 Planner `api`，只维护 Issue<br>- `k8s-ops`／`argocd-deploy` → **K8s／ArgoCD** 目标 namespace／Application 最小写 scope只在 ACT broker<br>- `grafana`（存量自带脚本附录）→ **Grafana** folder 范围写 scope只在 ACT broker<br>- `cicd-platform` → **暂禁用（TODO）**：当前只有人完成 SSO/MFA 的浏览器会话，没有可独立签发给 executor 的 service token；不得保存人的 cookie/token 或绕过 UI 门禁 |
 | `-qa-executor`（可选） | - `gitlab-issue-sop` → executor LLM 独立 Planner `api`，只维护 Issue<br>- `qatools` → **QA Tools** 获批目标环境、internal 测试账号与精确 cleanup scope只在 ACT broker |
 | `<function>-executor` | - `gitlab-issue-sop` → executor LLM 独立 Planner `api`，只维护 Issue<br>- 本职能执行 Skill → 对应 SaaS 最小写 scope只在 ACT broker；例如 `gitlab-ci` 使用独立 GitLab service identity 只写中央模板仓，不写业务仓<br>- 需要 `cicd-platform` 的动作在专用 service identity 与 ACT adapter 完成前保持禁用 |
 
@@ -133,7 +133,7 @@ Buzz 技术上只有一种 Channel 原语，以下是三种协作语义。
 | 飞书多维表 | lark-cli bot 身份 | 迁移期只读；表即将废弃，不写 | 飞书 bot 已配，由平台管理员维护 | `lark-cli`（Base） |
 | 飞书公开知识库（TODO） | 独立 lark-cli bot 应用身份 | 读取公开 space／node 和实际内容类型；至少 `wiki:space:retrieve wiki:space:read wiki:node:retrieve wiki:node:read`，不给成员管理、节点创建／复制或内容写权限 | 飞书平台管理员创建 bot 并授权 | `lark-cli`（Wiki／Docs） |
 | 鸟种百科（TODO） | `KB_EMAIL`＋`KB_PASSWORD`，并依赖办公网／VPN | 专用只读 service account 建成前不加载；共享测试账号和个人账号都不符合常驻 Agent 身份边界 | Skill owner／平台管理员 | `kb-bird-encyclopedia` |
-| Grafana／Prometheus／K8s／ArgoCD | Service Account token、Basic Auth 或集群内身份 | 角色 Agent／investigator 只读且限本职能或 namespace；`-sre-executor` 的 broker 分别持 folder、namespace／Application 最小写权限，token 不共享 | 对应平台管理员 | `grafana`、`prometheus`、`grafana-dashboard-alert-update`、`k8s-ops`、`argocd-deploy` |
+| Grafana／Prometheus／K8s／ArgoCD | Service Account token、Basic Auth 或集群内身份 | 角色 Agent／investigator 只读且限本职能或 namespace；`-sre-executor` 的 broker 分别持 folder、namespace／Application 最小写权限，token 不共享 | 对应平台管理员 | `grafana`、`prometheus`、`k8s-ops`、`argocd-deploy` |
 | QA Tools | 每 Agent 独立的 30 天 `staging-api-key`，专用 JWT 仅 fallback | `-dev` 与 `-qa` 只操作 staging 的 `@qa.test` internal 账号；pre／prod 或共享高影响动作交可选 `-qa-executor` | QA 平台管理员按 Agent 分别签发 | `qatools` |
 
 两条落地纪律：

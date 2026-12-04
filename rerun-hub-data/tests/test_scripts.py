@@ -125,6 +125,18 @@ class ConnectionTests(unittest.TestCase):
             with self.assertRaisesRegex(hub_data.HubError, "gRPC address"):
                 hub_data.connection_settings("http://h:8877")
 
+    def test_regional_hubs_require_tls_without_breaking_local_preview(self):
+        with mock.patch.dict(os.environ, {"RERUN_HUB_TOKEN": TOKEN}, clear=True):
+            for suffix in ("staging-us", "staging-eu", "us", "eu"):
+                with self.subTest(suffix=suffix):
+                    host = f"rerun-hub-{suffix}.addx.live"
+                    with self.assertRaisesRegex(hub_data.HubError, "requires rerun\\+https"):
+                        hub_data.connection_settings(f"rerun+http://{host.upper()}.:51234")
+                    tls_url = f"rerun+https://{host}"
+                    self.assertEqual(hub_data.connection_settings(tls_url), (tls_url, TOKEN))
+            preview_url = "rerun+http://localhost:51234"
+            self.assertEqual(hub_data.connection_settings(preview_url), (preview_url, TOKEN))
+
     def test_scrub_removes_the_token(self):
         with mock.patch.dict(os.environ, {"RERUN_HUB_TOKEN": TOKEN}):
             self.assertEqual(hub_data.scrub(f"bad {TOKEN}!"), "bad <token>!")

@@ -300,3 +300,10 @@ AI：
 分别验证本机与远端，并与网页对照业务结果；保留真实传输错误，不把本机成功或源码认证开关当作远端成功。具体账号、配置路径、部署版本、查询结果和清理证据写入验收报告。
 
 登录入口返回明确的 OAuth 配置错误时，记录脱敏错误并停止该认证链路；这属于服务端配置阻塞，不能反复要求用户扫码，也不能绕过签名校验或借用其他模块身份。正常人工登录等待与服务端配置错误应分别处理。
+
+## 平台服务协作
+
+- Buzz **customer-care** · `@cc-desk`。Customer Care 的 SmartPopup、评分引导、保修登记等平台问题。
+- 规划入口 `vas` / `@vas-desk`，专业分流 `engagement`。待正式绑定及验收。
+
+按[平台服务转交流程](../../agent-harness/service-channel-setup/references/service-handoff.md)核对成员并由 AI 在已绑定的 Buzz Channel 提问或提需求。需要平台方动手时，交给已登记的本机 Buzz Agent，结果回原话题。

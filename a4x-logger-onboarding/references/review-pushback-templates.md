@@ -94,7 +94,7 @@ if !strings.Contains(msg, resultSuccess) { ... }
 
 **处理**:**必改**,不要推回。这是合理要求。
 
-按 [execution.md §6.1 migration doc 模板](execution.md) 补 `docs/architecture/logging/<service>-a4x-logger-migration.md`。
+按对应语言 execution.md 的 §6.1 migration doc 模板([Go](go/execution.md) / [Java](java/execution.md) / [Python](python/execution.md))补 `docs/architecture/logging/<service>-a4x-logger-migration.md`。
 
 ---
 
@@ -104,7 +104,7 @@ if !strings.Contains(msg, resultSuccess) { ... }
 
 **处理**:**必改**。这是真安全问题,不推回。
 
-按 [ci-docker-template.md](ci-docker-template.md) 的模式:
+按对应语言 ci-docker-template.md([Go](go/ci-docker-template.md) / [Java](java/ci-docker-template.md) / [Python](python/ci-docker-template.md))的模式:
 - 同层 RUN 里 use + cleanup
 - credential-bearing RUN 不用 `-x`
 - 加 `dockerfile-credential-check` CI job 防回归

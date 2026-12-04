@@ -15,6 +15,7 @@
  *   可选：
  *     --base-url=<url>          默认使用 TRACKING_PLATFORM_BASE_URL；必须是实际 HTTPS 管理 API
  *     --token-env=<NAME>        默认 TMT_TOKEN
+ *     --preflight               只检查本地运行时依赖，不读取 Token 或请求平台
  *
  * 输入语义：
  *   --application  应用 point（EventInfo 表中应用记录的 point 字段，例如 smart_camera）
@@ -34,12 +35,25 @@
  *   2 — 该版本尚未 RELEASED（卡住合并；输出仍含三类分桶供发布后参考）
  *   3 — 参数错误
  *   4 — API / 网络 / 鉴权错误
+ *   5 — 检查器依赖或预检不可用（工具错误，不是发布状态）
  */
 
 const https = require('https');
 const http = require('http');
 
-const { reviewedHttpsEndpoint } = require('../cli/src/endpoint');
+let reviewedHttpsEndpoint;
+try {
+  ({ reviewedHttpsEndpoint } = require('../cli/src/endpoint'));
+} catch (error) {
+  const missing = error?.code === 'MODULE_NOT_FOUND'
+    ? error.message.match(/Cannot find module ['"]([^'"]+)['"]/) : null;
+  console.error(JSON.stringify({
+    status: 'tooling_error',
+    code: missing ? 'CHECKER_DEPENDENCY_UNAVAILABLE' : 'CHECKER_IMPORT_FAILED',
+    dependency: missing?.[1] || 'unknown',
+  }));
+  process.exit(5);
+}
 const RELEASED_STATUS_CODE = 3; // tracker.management.enums.ReleaseStatusEnum.RELEASED
 
 // --- 参数解析 ---
@@ -96,6 +110,41 @@ function request(url, method, headers) {
 
 async function main() {
   const args = parseArgs();
+
+  if (args.preflight === true) {
+    let yaml;
+    try { yaml = require('yaml'); }
+    catch {
+      console.error(JSON.stringify({ status: 'tooling_error', code: 'CHECKER_DEPENDENCY_UNAVAILABLE', dependency: 'yaml' }));
+      process.exit(5);
+    }
+    if (typeof yaml.parseDocument !== 'function') {
+      console.error(JSON.stringify({
+        status: 'tooling_error',
+        code: 'CHECKER_DEPENDENCY_INVALID',
+        dependency: 'yaml',
+        required_api: 'parseDocument',
+      }));
+      process.exit(5);
+    }
+    console.log(JSON.stringify({
+      status: 'ready',
+      checker: 'tracker-publish-check',
+      dependency: 'yaml',
+      required_api: 'parseDocument',
+    }));
+    return;
+  }
+
+  if (process.env.CODE_REVIEW_TRACKER_PUBLISH_CHECKER_PREFLIGHT === 'unavailable') {
+    console.error(JSON.stringify({
+      status: 'tooling_error',
+      code: 'CHECKER_PREFLIGHT_UNAVAILABLE',
+      dependency: 'yaml',
+      required_api: 'parseDocument',
+    }));
+    process.exit(5);
+  }
 
   // 1. 参数校验
   const missingArgs = ['application', 'version', 'specs'].filter(k => !args[k]);

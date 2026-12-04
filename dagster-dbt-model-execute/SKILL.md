@@ -202,3 +202,9 @@ uv run python -c "from a4x_dagster.helper.dbt import DbtHelper; DbtHelper.build(
 ```text
 顺手把模型也一起改了再执行，不用区分创建和运行。
 ```
+
+## 平台服务协作
+
+- 规划入口 `data` / `@data-desk`，专业分流 `pipeline`。待正式绑定及验收。
+
+按[平台服务转交流程](../../agent-harness/service-channel-setup/references/service-handoff.md)核对成员并由 AI 在已绑定的 Buzz Channel 提问或提需求。需要平台方动手时，交给已登记的本机 Buzz Agent，结果回原话题。

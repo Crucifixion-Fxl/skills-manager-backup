@@ -2,9 +2,10 @@
 name: sre-agent
 description: >-
   告警分析处理自动化。Dispatcher 轮询 PagerDuty，关联告警，派发 Investigation/Execution subagent，
-  两阶段飞书通知，L4 审批执行，L5 自动修复。
-  当用户说"启动告警自动化"、"start alert automation"、"sre-agent"时使用。
-argument-hint: "[start | status | stop | debug]"
+  两阶段飞书通知，L4 审批执行，L5 自动修复。在 agent 会话里用 cron 运行，不是线上 Go 服务 DEV/sre-agent。
+  当用户明确要启动、查看或停止本 skill 的告警自动化（"启动告警自动化"、"start alert automation"、"/sre-agent status"）时使用。
+  只是询问 sre-agent 项目、代码或线上服务时不要启动轮询。
+argument-hint: "[status | start | stop | debug]"
 ---
 
 平台认证与接入唯一正本：[pagerduty](../../observability/pagerduty/SKILL.md)。本流程保留业务授权与执行门禁，不复制登录或 Token 申请方式。
@@ -16,14 +17,16 @@ argument-hint: "[start | status | stop | debug]"
 
 告警分析处理自动化系统。覆盖 L1（分析）到 L5（自动修复）。
 
+**与线上服务的关系**：本 skill 是在 agent 会话里由 cron 驱动的流程，不是线上服务。线上的 sre-agent 是另一套 Go 服务（仓库 `https://gitlab.addx.ai/DEV/sre-agent`，PagerDuty → 飞书诊断报告），有自己的部署和配置。有人问 sre-agent 项目、代码或线上行为时，读该仓库回答，不要启动本 skill 的轮询：两套同时轮询 PagerDuty 会重复处理告警、重复发飞书卡片。
+
 ## 启动
 
 根据 `$ARGUMENTS` 路由：
 
 | 输入 | 动作 |
 |------|------|
-| `start` / 默认 | 初始化状态 + 启动 cron 轮询 |
-| `status` | 读取 .sre-agent 展示当前状态 |
+| `status` / 默认 | 读取 .sre-agent 展示当前状态（只读，不启动 cron） |
+| `start` | 仅在用户显式给出 `start` 时执行：初始化状态 + 启动 cron 轮询。启动前向用户确认环境变量已就绪，并确认不会与线上服务重复处理同一批 PagerDuty 告警 |
 | `stop` | 取消 cron |
 | `debug` | Debug 模式：设置 env + reset 状态 + 启动 cron（与生产相同执行模型） |
 
@@ -31,7 +34,7 @@ argument-hint: "[start | status | stop | debug]"
 
 1. 读取 `references/dispatcher-loop.md`，严格遵循
 2. 初始化状态目录（调用 `scripts/state_manager.py`）
-3. CronCreate: `*/1 * * * *`，每分钟执行 dispatcher loop
+3. CronCreate: `*/1 * * * *`，每分钟执行 dispatcher loop；每轮命令为 `python3 scripts/dispatcher_loop.py --state-dir .sre-agent`
 
 ## Debug 模式
 
@@ -50,9 +53,10 @@ Debug 模式与生产共享完全相同的执行模型（cron 驱动、subagent 
 
 ### 启动步骤
 
-1. `export SRE_AGENT_DEBUG=true`
-2. `python3 scripts/state_manager.py --state-dir .sre-agent-debug init`
-3. 启动 cron（与生产相同）：CronCreate `*/1 * * * *`，仅 `--state-dir` 指向 `.sre-agent-debug`
+1. `python3 scripts/state_manager.py --state-dir .sre-agent-debug init`
+2. 启动 cron（与生产相同）：CronCreate `*/1 * * * *`，每轮命令把开关写在命令本身：`SRE_AGENT_DEBUG=true python3 scripts/dispatcher_loop.py --state-dir .sre-agent-debug`
+
+不要只在当前 shell 里 `export SRE_AGENT_DEBUG=true`：shell 状态不一定跨 cron 轮次保留，丢失后该轮会按生产模式拉取 PagerDuty 并发到生产 webhook。
 
 ### 与生产的区别
 
@@ -69,9 +73,9 @@ Debug 模式与生产共享完全相同的执行模型（cron 驱动、subagent 
 
 ### Incident Issue lifecycle
 
-- 新告警组创建后，紧急可逆缓解不等待建单；在首个安全检查点、任何持久修复/RCA final/关闭声明前，按 [`gitlab-issue-sop` 生命周期契约](../../collaboration/gitlab-issue-sop/references/lifecycle-binding.md) 创建或复用 open、assigned Incident Issue，并将 `cg_id`、PagerDuty IDs 与 environment 写入 binding。
-- Investigation、approval、execution、rollback、recovery 与 pattern follow-up 均把不可变证据回执写入该 Incident Issue 或其子 Task 并回读。通知发送成功、自动修复退出码 0 或告警消失都不等于事故关闭。
-- 只有 lagging runtime/business indicators、观察窗口和 required follow-up Tasks 全部满足 final closure contract 后才允许关闭；否则保留真实状态、owner 与 next gate。
+- **契约不变**：新告警组创建后，紧急可逆缓解不等待建单；在首个安全检查点、任何持久修复/RCA final/关闭声明前，必须按 [`gitlab-issue-sop` 生命周期契约](../../collaboration/gitlab-issue-sop/references/lifecycle-binding.md) 创建或复用 open、assigned Incident Issue，并将 `cg_id`、PagerDuty IDs 与 environment 写入 binding；调查、审批、执行、回滚和恢复证据写回该 Issue 或其子 Task 并回读。
+- **自动化缺口**：`dispatcher_loop.py` 目前不会自动建单或绑定，也不会自动执行上面的门禁；L5 分支产生 `dispatch_execution` 时不校验 binding。因此门禁由执行者手动执行：派发或执行持久修复、写 RCA final、声明关闭前，先确认 binding 存在且 Issue 为 open + assignee；确认不了就保留 `ISSUE_BINDING_UNVERIFIED`，只做紧急可逆缓解，停止持久修复、RCA final 和关闭声明。不要声称这一步已由 dispatcher 保证。
+- 通知发送成功、自动修复退出码 0 或告警消失都不等于事故关闭。
 
 ### 两层架构
 
@@ -127,9 +131,9 @@ Debug 模式与生产共享完全相同的执行模型（cron 驱动、subagent 
 
 所有基础设施上下文见 `references/infra/` 目录（prometheus.md / cloud-accounts.md / k8s-contexts.md / diagnostic-skills.md），禁止猜测。
 
-**CN 路由**：AWS CN 已弃用；prod 是腾讯云 `100014919455` / `cn-main`，staging 与 tech-service 是腾讯云 `100052802231` 的两个独立集群。`cn-*` 不代表同一个账户或同一个监控端点。先核对 [当前 CN 清单](../k8s-ops/references/cn-tencent-inventory.md)、告警 cluster label 与 Application destination，再派发云资源/K8s/指标采集；旧告警记录只作历史证据。
+**CN 路由**：AWS CN 已弃用；prod 有两个集群：腾讯云 `100014919455` / `cn-main` 和 `100052802231` / `cn-prod`（`cls-302bzai9`），staging 与 tech-service 是腾讯云 `100052802231` 的另两个独立集群。`cn-*` 不代表同一个账户或同一个监控端点。先核对 [当前 CN 清单](../k8s-ops/references/cn-tencent-inventory.md)、告警 cluster label 与 Application destination，再派发云资源/K8s/指标采集；旧告警记录只作历史证据。
 
-CN tech-service 的 [监控入口](references/infra/prometheus.md) 已于 2026-10-19 完成 VM 查询 / VMAlert 健康检查，见 [准入回执](../../delivery/cicd-developer/references/cn-tech-service-admission-2026-10-19.md)。入口核验不代表采集覆盖或告警通知验收。Dispatcher 环境分类不代替目标确认；采集前核对实际 API base、调用方权限和租户，query helper 仍要求显式 `PROMETHEUS_CN_TECH_SERVICE_URL`，不自动连接新旧域名。VictoriaMetrics 查询入口与 VMAlert 告警入口分别核验。
+CN tech-service 的 [监控入口](references/infra/prometheus.md) 已于 2026-10-19 完成 VM 查询 / VMAlert 健康检查，见 [准入说明](../../delivery/cicd-developer/references/cn-tencent-migration.md)。入口核验不代表采集覆盖或告警通知验收。Dispatcher 环境分类不代替目标确认；采集前核对实际 API base、调用方权限和租户，query helper 仍要求显式 `PROMETHEUS_CN_TECH_SERVICE_URL`，不自动连接新旧域名。VictoriaMetrics 查询入口与 VMAlert 告警入口分别核验。
 
 ## Examples
 
@@ -139,7 +143,7 @@ CN tech-service 的 [监控入口](references/infra/prometheus.md) 已于 2026-1
 /sre-agent
 ```
 
-不指定动作时默认 `start`，但生产环境启动前应先确认 PagerDuty token 和飞书 webhook 环境变量已就绪，否则 cron 会反复失败。
+不指定动作时只做 `status`。用户只是想了解 sre-agent 时，不要自作主张改成 `start`：启动前要确认 PagerDuty token 和飞书 webhook 环境变量已就绪，并确认线上服务不会重复处理同一批告警。
 
 ### Good
 

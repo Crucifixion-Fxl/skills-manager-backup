@@ -121,18 +121,22 @@ def main():
         )["resource"]
         sync_path = {**path, "request_id": sync["sync_request_id"]}
         assert client.call(Op.GET_AUDIENCE_QUERY_SYNC, path=sync_path)["resource"] == sync
-        sync_wire = fixture.f.noco.rows["audience_brevo_sync_request_test"][0]
+        sync_wire = fixture.f.noco.rows["audience_mailchimp_sync_request_test"][0]
         sync_wire.update(
             status="succeeded",
             dagster_run_id="provider-run-17014",
-            list_id="17014",
+            list_id="61e9e7ad2b",
+            segment_id="456",
+            archived_count=3,
+            restored_count=1,
             completed_at=execution_fixtures.now(),
             added_count=16968,
             removed_count=0,
+            source_count=17014,
+            resolved_count=16984,
+            applied_count=16968,
             missing_alias_count=30,
-            malformed_alias_count=1,
-            unapproved_domain_count=5,
-            duplicate_alias_count=10,
+            compliance_skipped_count=16,
             skipped_count=46,
             safe_error_code="",
         )
@@ -142,10 +146,12 @@ def main():
             "status": "succeeded",
             "added_count": 16968,
             "removed_count": 0,
-            "missing_alias_count": 30,
-            "malformed_alias_count": 1,
-            "unapproved_domain_count": 5,
-            "duplicate_alias_count": 10,
+            "archived_count": 3,
+            "restored_count": 1,
+            "missing_alias_count": None,
+            "malformed_alias_count": None,
+            "unapproved_domain_count": None,
+            "duplicate_alias_count": None,
             "skipped_count": 46,
             "safe_error_code": None,
         }
@@ -171,6 +177,8 @@ def main():
             status="failed",
             added_count=None,
             removed_count=None,
+            archived_count=None,
+            restored_count=None,
             missing_alias_count=None,
             malformed_alias_count=None,
             unapproved_domain_count=None,
@@ -204,7 +212,9 @@ def main():
                     "terminal_sync_projection": {
                         "added_count": 16968,
                         "skipped_count": 46,
-                        "reason_count_sum": 46,
+                        "missing_alias_count": "unknown",
+                        "archived_count": 3,
+                        "restored_count": 1,
                     },
                     "terminal_safe_failure_readbacks": True,
                     "offline_cross_layer": True,
@@ -276,6 +286,9 @@ def discovery_journeys():
     sync.setUp()
     try:
         sync.seed()
+        # Current DATA Mailchimp receipt reports missing aliases separately
+        # from compliance skips; unsupported legacy breakdown stays unknown.
+        sync.sync.update(missing_alias_count=0, compliance_skipped_count=1)
         sync.j.key_row["owner_fingerprint"] = "b" * 64
         client = client_for(sync.j.key.plaintext, sync.client)
         page = client.call(Op.LIST_PROJECT_SYNCS, path={"project_id": "kiwibit"},

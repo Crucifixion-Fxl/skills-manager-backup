@@ -53,7 +53,7 @@ description: 新增、审查或排查 Engagement App 触点，接通宿主、PE/
 | admin `slug` | 就是 SDK `slotName`，运行时不能另造一套名字 |
 | App 级 slug | 同一套宿主代码覆盖多个 App 时，触点也优先按 App 拆分，例如 VicoHome 用 `home_page_device_badge`，KiwiBit 用 `kb_home_page_device_badge`，VicoNature 用 `vn_home_page_device_badge` |
 | GrowthBook feature | 默认命名 `engagement_<slug>_experience` |
-| GrowthBook 返回值 | 必须是 admin 已注册的 `variantKey` |
+| GrowthBook 返回值 | 用于展示的非空 Experience 值必须匹配 Admin 已注册的 `variantKey`。定向隐藏可以强制返回空字符串，见下文“维护触点白名单”。 |
 | Experience 唯一性 | 一个 `variantKey` 必须唯一确定 admin Experience、`cmsSlug`/Banner 样式和 `actionType`/`paywallId`；SDK 不得在 evaluate 后按业务数据再次分流 |
 | admin `cmsSlug` | 决定运行时 `solution_id`，指向 CMS 内容 |
 | `locked=true` | `FEATURE_GATE` 展示 SDK 渲染的 CMS 内容 |
@@ -167,8 +167,52 @@ observability:
 | “review 这个触点接入” | 审查模式 | 只读检查，不擅自重构；输出问题清单 |
 | “给触点增加动态文案 / N-D 变量” | 动态文案模式 | 必读 `references/dynamic-copy-runtime.md`，先分开文案取值、业务准入和疲劳度 |
 | “配频控 / 关闭冷却 / 每天展示 N 次” | 疲劳度模式 | 先查 admin/GB/service 已有策略；平台缺能力时补平台，不在 App/SDK 新建本地状态机 |
+| “给指定 CUID 或用户 UID 隐藏 Banner、限制启动 Paywall 或增删名单成员” | 白名单模式 | 见下文“维护触点白名单”，每种行为维护一条定向规则 |
 | “为了这个触点要改 SDK / review SDK MR” | SDK 变更审查 | 必读 `references/sdk-core-change-guardrails.md`；区分展示扩展、公共能力变更和业务决策，按影响审兼容性 |
 | “把 home_page_device_badge 当模板” | 样例模式 | 必读完整样例文档，提炼差异点，不照抄旧命名 |
+
+新建或维护触点 experiment 时，在实验描述里写明用途和具体行为，例如“白名单｜指定客户隐藏首页 Banner”或“业务实验｜比较两种启动 Paywall”。已有 Feature 同时承载白名单和业务实验时，把白名单用途写在对应的 `force` 规则描述里，业务实验保留自己的描述和归因。只增加名单成员时，直接维护这条规则。
+
+## 维护触点白名单
+
+每种行为在目标环境已有的 Feature 首位维护一条 `force` 规则。规则内用 `$or` 组合两份成员列表：数值型 `userId` 命中任一 UID，或字符串数组 `cuidList` 与客户 CUID 名单有交集，即执行该行为。两项均未命中时继续评估后续规则。以下条件使用虚构成员：
+
+```json
+{
+  "$or": [
+    { "userId": { "$in": [900001] } },
+    { "cuidList": { "$in": ["EXAMPLE-A", "EXAMPLE-B"] } }
+  ]
+}
+```
+
+VicoHome 的三个白名单分别维护成员。
+
+| 名单命中后的行为 | 规则所在 Feature | 强制返回值 |
+|---|---|---|
+| 首页隐藏 Banner 入口 | `engagement_vh_home_banner_experience` | 空字符串 `""` |
+| 启动 Paywall 每个 UTC 自然日最多曝光一次 | `engagement_vh_app_launch_fatigue` | 返回下述“每日一次”Admin Fatigue 变体的实际 `variantKey`。 |
+| 启动 Paywall 完全不弹 | `engagement_vh_app_launch_experience` | 空字符串 `""`。同一账号也命中每日一次名单时，Experience 先隐藏该触点。 |
+
+**准备“每日一次”变体。** 先查 Admin 里 `vh_app_launch` 的 Fatigue 变体，按策略内容查重。已有等价变体就复用其 key；缺少就为该触点新增一个，保留其他人群使用的每日两次变体。目标 `fatigueJson` 如下：
+
+```json
+{
+  "fatigueScope": "feature",
+  "maxImpressions": null,
+  "fatigue": { "strategy": "dailyCap", "maxPerDay": 1, "timezone": "UTC" }
+}
+```
+
+如果变体仅存在于 Admin 草稿，按目标环境的发布流程发布。回读该环境已发布快照，核对触点、`variantKey` 和策略后，再启用引用它的 GB 白名单规则。[Admin 变体与发布流程](references/cms-block-touchpoint-workflow.md)
+
+**白名单变更留痕。** 每次新增或移除成员、启停或调整规则、切换频控变体、回滚时，在 GB 变更说明或关联工单中留一条可回查的记录。沿用平台已有的时间、操作人和版本历史，补充目标环境、Feature 和规则、调整原因、变更前后差异及验证结果。通过 API 操作或涉及 Admin 发布时，关联 GB 修订及实际发布单或快照版本。成员变更按 UID 和 CUID 分别写新增、移除数量，完整名单通过受控来源引用。
+
+记录示例（字段为占位符）：`<时间> · <操作人>｜staging｜engagement_vh_app_launch_fatigue / 白名单·每日一次｜<需求链接>｜UID +1、CUID -1｜GB <旧修订> → <新修订>｜<测试账号代号> 首次可展示、同日曝光后再次 evaluate 返回 hide_daily_cap；移出且无其他命中的账号恢复原策略`。未发布、验证失败或已回滚时记录实际状态。
+
+- 日常增删只改对应规则里的成员。移除最后一个成员时保留空数组或停用规则，避免清空条件后对所有用户生效。通过 API 写入前读取目标环境完整规则，写入后核对成员、其余规则及顺序。[GrowthBook 操作说明](../growthbook/SKILL.md)
+- PE 从账号当前可访问设备汇总 `cuidList`，包括共享设备。用仅 UID 命中、仅 CUID 命中、同时命中、均未命中四类账号核对结果。移除成员后，如果另一项仍命中，该行为仍生效。[PE 取数实现](https://gitlab.addx.ai/services/personalization-engine/-/blob/1be621bdea7329231d66f33adb5f278c5897f4f9/loaders/user_device/loader.go#L139)
+- 验收启动 Paywall 时，先核对目标版本及账号的 `reminder_migration` 分流。进入 Engagement 路径后，定向隐藏应得到 `hide_targeting`；实验空值对照组会得到 `hide_experiment_control`，宿主可能恢复旧 Reminder。完全不弹要检查旧页也未出现；每日一次要验证首次符合资格、同日再次启动和跨 UTC 日三种情况。走旧路径的账号须单独验证。[服务端判断](https://gitlab.addx.ai/services/value-added/engagement/-/blob/28f8d90bb71e602404256ff8a030583321d4296e/backend/internal/logic/touchpoint/evaluatelogic.go#L347) · [双端回退说明](https://gitlab.addx.ai/issues/software/vas/-/issues/179#note_1230086)
 
 ## 新增模式：按展示方式选择流程
 
@@ -203,7 +247,7 @@ GB 返回 Admin 已注册的 Experience key；Admin 快照保存 scene / segment
 - `FEATURE_GATE` 没有 child 视图，或 child 视图表示的是 locked 状态而不是 unlocked 状态。
 - 页面已销毁、容器不存在或缺必要请求参数时没有 fail-closed，导致无法安全展示或发出未限定请求。
 - GB feature id 与 admin 不一致。
-- GB value 找不到 admin `variantKey`。
+- 用于展示的非空 GB Experience 值找不到 admin `variantKey`。
 - `OPEN_PAYWALL` 变体没有 `paywallId`。
 - 一个 GB/Admin Experience 对应多个 Banner `preset`/creative 或多个 `paywallId`，由 App/SDK/runtime 数据在 evaluate 后二次选择。
 - SDK、CMS runtime 或宿主通过 `creativeKey`、`paywallIdsByCreative`、动态变量或 action map 覆盖 engagement-service 下发的 `actionType`/`paywallId`。

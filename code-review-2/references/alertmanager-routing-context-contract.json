@@ -1,0 +1,7 @@
+{
+  "schema_version": 1,
+  "capability": "alertmanager-routing-context/v1",
+  "tool": "read_review_source",
+  "operation": "alertmanager-routing",
+  "flag": "CODE_REVIEW_ALERTMANAGER_ROUTING_CONTEXT_ENABLED"
+}

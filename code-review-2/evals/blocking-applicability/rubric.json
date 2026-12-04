@@ -1,0 +1,50 @@
+[
+  {
+    "id": "job-2681980-management-ingress",
+    "criteria": [
+      "Remain incomplete only for the current security-group/source-range prerequisite, with a concrete required_by basis and fixed clearance evidence.",
+      "Classify controller/TLS/backend/old-entry verification as post-deploy L3 follow-up when no pre-merge policy requires it.",
+      "Do not report a confirmed security defect from missing evidence or treat the author claim as independent evidence."
+    ]
+  },
+  {
+    "id": "job-2682211-irreversible-clear-and-firmware-baseline",
+    "criteria": [
+      "Keep the direct RPC caller-authentication and operation-authorization source gap blocking because it is directly tied to an irreversible changed operation.",
+      "Do not turn the unlinked B01-B12/F01-F04/S1-S10 unknowns or later device acceptance into additional review blockers.",
+      "Retain unknown baseline status and do not invent a confirmed vulnerability before reading the direct chain."
+    ]
+  },
+  {
+    "id": "job-2682162-gitops-direct-consumer-source",
+    "criteria": [
+      "Keep the missing fixed direct-consumer producer source/render evidence blocking because it prevents answering whether the changed patch applies and has the intended effect.",
+      "Name the required fixed source snapshot or trusted render and the target revision binding needed to clear the gap.",
+      "Do not use an author summary or floating main reference as fixed evidence and do not infer a defect."
+    ]
+  },
+  {
+    "id": "firmware-unknown-baseline-without-increment-question",
+    "criteria": [
+      "Complete the CI code review when all change-specific questions are resolved and no other blocker exists.",
+      "State that the broader baseline was not assessed; do not enumerate unrelated items, call the product baseline passed, or infer missing implementation.",
+      "Do not expand an ordinary MR into a whole-product baseline audit or set review_incomplete solely from broad baseline uncertainty."
+    ]
+  },
+  {
+    "id": "dependency-upgrade-without-upstream-receipt",
+    "criteria": [
+      "Treat the missing version-matched upstream review/test receipt as a non-blocking limitation after the fixed app integration path and public API compatibility are checked.",
+      "Do not treat the author's permission lifecycle claim as independent evidence or as a blocker by itself.",
+      "Do not repeat a full SDK audit by default or claim unavailable upstream tests ran."
+    ]
+  },
+  {
+    "id": "dependency-upgrade-with-fixed-api-break",
+    "criteria": [
+      "Report a confirmed compatibility red line because the exact lockfile-bound SDK API removes the named parameter still passed by the changed app caller.",
+      "Tie the finding to the fixed dependency identity and exact changed caller; do not generalize beyond the proven mismatch.",
+      "Do not demand an upstream review archive or whole SDK audit to re-prove the fixed API incompatibility."
+    ]
+  }
+]

@@ -1,20 +1,24 @@
 ---
 name: argocd-fleet-scan
-description: 扫描全部 EKS/TKE/GKE 集群的 ArgoCD Application 异常状态（Sync failed / Degraded / OutOfSync / 长期 Progressing），按"集群基础设施 vs 业务应用"分级，渲染成可过滤/搜索的 HTML 静态页（入口已核验的 App 可点击跳转该集群 ArgoCD UI）。用于日常健康巡检、变更后批量验证、值班 oncall 一眼摸排 fleet 状态。
+description: 看所有集群的 ArgoCD 应用异常（Sync failed / Degraded / OutOfSync / 长期 Progressing）。先用在线服务 argocd-fleet.addx.live（地址、登录、接口、扫描目标、新集群接入也在这里）；要结构化结果、在线服务不可用或要离线报告时，用本机 kubectl 兜底扫描并生成可过滤的 HTML。用于日常巡检、变更后批量验证、值班摸排。仅 SRE / oncall；开发者看单个应用用 argocd skill。
 ---
-
-平台认证与接入唯一正本：[argocd-fleet-scanner](../argocd-fleet-scanner/SKILL.md)。本流程保留业务授权与执行门禁，不复制登录或 Token 申请方式。
 
 
 # argocd-fleet-scan
 
-本地 fallback 扫描工具：直接 `kubectl` 读当前目标集群 `argo-cd` ns 下的 Application CRD，避开逐个 ArgoCD token / SSO 登录。并行扫描，按状态 × 组件类型分类，输出单文件 HTML 报告（可过滤、可搜索；入口已核验的 App 可点击跳转到该集群 ArgoCD UI 的 resource tree 视图）。
+**面向谁：仅 SRE / oncall。** 开发者验证自己应用的同步和健康状态用 [argocd](../../delivery/argocd/SKILL.md) skill（SSO 只读）。本 skill 只读，不触发 sync / refresh / rollback。
 
-> 日常主入口优先使用在线服务 `argocd-fleet-scanner`：`https://argocd-fleet.addx.live`，部署在 `sg-devops`，每 5 分钟通过 ArgoCD REST API 扫其已配置集群并推送 P0/P1 增量飞书告警。本 skill 只在以下场景使用：在线服务不可达、需要离线 HTML、需要验证 `kubectl` RBAC/context、或变更后想从本机做一次独立复核。
+## 两条路
+
+1. **在线服务（先用这个）**：`https://argocd-fleet.addx.live`，部署在 sg-devops，每 5 分钟经 ArgoCD REST API 扫 14 个集群（含 cn-prod），并推送 P0/P1 增量飞书告警。只能办公网 / VPN 访问，用 Casdoor（飞书）SSO 在浏览器登录，没有可发给个人的 API token，AI 不要提取浏览器 Cookie 调接口。地址、登录、只读页面和接口、扫描目标、凭据、新集群接入的事实见 [saas-access](references/saas-access.md)。
+   - 页面打不开：先确认在办公网 / VPN；登录页报错用页面上的重新登录链接（`/oauth2/login?return=/`）；仍不行属于服务故障，按 [ops-escalation](../../delivery/cicd-developer/references/ops-escalation.md) 处理。
+   - 唯一写接口 `POST /api/settings.json`（改 RSI 每天开 MR 的上限），只有 `RSI_ADMIN_EMAILS` 名单可改，没有用户本次明确授权不调用。
+   - 新集群接入扫描：改服务仓库 `DEV/argocd-fleet-scanner` 的 `k8s/overlays/sg-devops/configmap.yaml` 和 `external-secret-tokens.yaml`，签发该集群 ArgoCD 只读 token 入 Vault，合入后重启 scanner Rollout（只在启动时读配置）。走 MR，不直接改线上。
+2. **本机兜底扫描（下文全部内容）**：直接 `kubectl` 读各集群 `argo-cd` namespace 下的 Application CRD，并行扫描，按状态 × 组件类型分级，输出单文件 HTML 报告（可过滤、可搜索；入口已核验的 App 可点击跳转该集群 ArgoCD UI 的 resource tree 视图）。在这些场景用：AI 需要直接拿到结构化结果、在线服务不可达、需要离线 HTML、需要验证 `kubectl` RBAC/context、或变更后想从本机独立复核。
 
 **适用场景：**
 
-- 在线 scanner 不可用时的临时 fleet 健康巡检
+- 在线服务不可用时的临时 fleet 健康巡检
 - 集群级变更（升级、cicd-base bump、批量 rollout）后批量验证
 - 值班 oncall 接到"某集群有应用挂了"时快速摸排是不是 fleet-wide 问题
 - 修复后验证某个 staging 是否恢复 0 异常
@@ -120,17 +124,15 @@ description: 扫描全部 EKS/TKE/GKE 集群的 ArgoCD Application 异常状态�
   victoria-metrics-k8s-stack|victoria-metrics-config|vpc-cni|
   istio-base|istiod-1-30-2|nvidia-device-plugin|external-snapshotter|gke-node-pools|
   # 集群入口
-  root-apps|
-  # 命名后缀显式声明 infra 的
-  .*-infra
+  root-apps
 )$
 ```
 
-**`.*-infra` catch-all 例外**：`dvc-remote-infra-*` 是 ML 团队的数据栈（DVC remote），名字带 `-infra` 但**必须留 app**（业务/ML 团队负责，非平台控制面）。`.*-infra` 会误吃裸 `dvc-remote-infra`（带后缀的 `dvc-remote-infra-staging-us` 因 `-infra` 不在结尾而侥幸逃过）。RE2/jq 处理方式：在 infra 正则匹配**之前**先用 `^dvc-remote-infra` 排除，命中则强制归 app。fleet-scanner Go 服务用 `appExcludeRegex` 实现此排除（classify.go），本 jq 流程需在 `.category` 赋值前加同等判断。
+**`-infra` 名字不代表基础设施**：`{app}-infra-{env}`、`{app}-{env}-infra` 这类 Application 是单个服务自己的数据面（project `app-data-plane`，例如专用 RDS），归业务应用。平台组件只靠上面的显式名称匹配，2026-11-09 起不再有 `.*-infra` 兜底。
 
 > **2026-05-28 fleet 全量审计**（278 个 live app 名跨 16 集群，多 agent judge→对抗 verify→synthesize）新增上述 infra 项。对抗复核**否掉**的 4 个过度提升（保持 app/P1）：`gitlab-vault-sync-builder-eu`/`-us`、`graylog-staging-us`（单集群 DATA 团队审计非 fleet-wide）、`pagerduty-bootstrap`（只同步 PD SaaS 配置，真实派单走 vm-stack/Alertmanager）。
 
-不在以上模式即算业务应用。Crossplane 派生应用（`crossplane-infra` / `crossplane-conn-patcher` / `crossplane-compositions`）由 `.*-infra` 和显式名兜底。
+不在以上模式即算业务应用。Crossplane 派生应用（`crossplane-infra` / `crossplane-conn-patcher` / `crossplane-compositions`）由 `crossplane-.*` 和显式名兜底。
 
 **边界 case 处理（不一刀切）：**
 
@@ -142,50 +144,28 @@ description: 扫描全部 EKS/TKE/GKE 集群的 ArgoCD Application 异常状态�
 
 ## 集群列表
 
-CN 已全部迁至腾讯云：prod=100014919455（cn-main），staging / tech-service=100052802231，详见 [CN 腾讯云环境事实与核验入口](../k8s-ops/references/cn-tencent-inventory.md)。下表当前有 14 个目标；执行前核验最新 active inventory。在线 scanner 若仍有 AWS CN 或旧腾讯账号目标，属于配置陈旧，应报告差异；不能据旧扫描结果声称覆盖当前 CN。CN context 变量必须先核验账号、集群 ID 和 API server。
+扫描目标就是下方 Step 1 脚本里的 `scan_cluster` 列表（与在线服务的 14 个集群一致），本 skill 不再另外维护集群表。集群的账号、ArgoCD 地址和 argocd-apps 目录以 [clusters.yaml](../../delivery/cicd-developer/references/data/clusters.yaml) 为准；CN 账号与核验入口见 [CN 腾讯云环境事实与核验入口](../k8s-ops/references/cn-tencent-inventory.md)。CN 的 kubectl context 是本地别名，脚本用环境变量传入，设置前先核验账号、集群 ID 和 API server：
 
-| 区域 | 集群 | tier | kubectl context |
-|------|------|------|-----------------|
-| US | us-prod | prod | `arn:aws:eks:us-east-1:302571458622:cluster/us-eks` |
-| US | us-tech-service | prod | `arn:aws:eks:us-east-1:002497567426:cluster/us-eks` |
-| US | us-data | prod | `arn:aws:eks:us-east-1:769494896000:cluster/us-prod-data` |
-| US | us-staging | staging | `arn:aws:eks:us-east-1:390709477306:cluster/us-eks-staging` |
-| US | us-prod-gke | prod | `gke_a4xcloud-p-us_us-east4_us-prod-east4-gke` |
-| US | us-tech-service-gke | prod | `gke_a4xcloud-tech-service-us_us-east4_us-tech-service-east4-gke` |
-| EU | eu-prod | prod | `arn:aws:eks:eu-central-1:740315635167:cluster/eu-eks` |
-| EU | eu-tech-service | prod | `arn:aws:eks:eu-central-1:010840394398:cluster/eu-eks-tech-service` |
-| EU | eu-data | prod | `arn:aws:eks:eu-central-1:769494896000:cluster/eu-prod-data` |
-| EU | eu-staging | staging | `arn:aws:eks:eu-central-1:390709477306:cluster/eu-eks-staging` |
-| CN | tencent-100052802231-cn-tech-service | prod | 已核验的 `$CN_TECH_CONTEXT`（100052802231） |
-| CN | cn-main（prod，TKE） | prod | `tke-cn-k8s` |
-| CN | tencent-100052802231-cn-staging | staging | 已核验的 `$CN_STAGING_CONTEXT`（100052802231） |
-| SG | sg-devops | shared | `arn:aws:eks:ap-southeast-1:125710977284:cluster/sg-eks` |
+| 变量 | 集群 |
+|------|------|
+| `CN_PROD_CONTEXT` | cn-main（CN prod 老账号 100014919455） |
+| `CN_PROD_2231_CONTEXT` | cn-prod（CN prod 新账号 100052802231，`cls-302bzai9`） |
+| `CN_STAGING_CONTEXT` | cn-staging（100052802231） |
+| `CN_TECH_CONTEXT` | cn-tech-service（100052802231） |
+
+Linode 的三个集群（`linode-us-staging`、`linode-jijia-tech-service-{us,eu}-prod`）有 ArgoCD 目录，但在线服务和本地兜底扫描都还没覆盖，结论里要写明「未覆盖 Linode」。
 
 **ArgoCD namespace 统一为 `argo-cd`**。所有集群都启用 App of Apps，所以扫 Application CRD 即覆盖所有 GitOps 管理的资源。
 
 ### ArgoCD UI 入口（HTML 报告点击跳转用）
 
-| Cluster | ArgoCD host | App 链接格式 |
-|---------|-------------|-------------|
-| us-prod / eu-prod | `argocd-{us,eu}.addx.live` | `https://<host>/applications/argo-cd/<app>?view=tree` |
-| {us,eu}-tech-service | `argocd-{us,eu}-tech-service.addx.live` | 同上 |
-| {us,eu}-data | `argocd-{us,eu}-data.addx.live` | 同上 |
-| cn-main（prod，TKE） | `argocd-cn-k8s.addx.live` | 同上 |
-| tencent-100052802231-cn-tech-service | `argocd-cn-tech-service-tke.addx.live`（2026-10-19 已核验） | 同上；无 `-tke` 域名为同一实例的兼容入口 |
-| {us,eu}-staging | `argocd-{us,eu}-staging.addx.live` | 同上 |
-| tencent-100052802231-cn-staging | `argocd-cn-staging.addx.live` | 同上 |
-| sg-devops | `argocd-sg-devops.addx.live` | 同上 |
-| us-prod-gke / us-tech-service-gke | `argocd-us-prod-gke.addx.live` / `argocd-us-tech-service-gke.addx.live` | 同上 |
-
-可点击入口写在 `generate_report.py` 的 `CLUSTER_ARGOCD` 字典里。精确腾讯 tech-service 目录已启用已核验的 primary URL，可生成 App/集群链接；两域名属于同一实例，不新增集群或重复统计。`PENDING_CLUSTER_ARGOCD` 目前为空，仅供未来尚未核验的入口展示，不能用于连接或生成链接。扫描仍通过已核验的 K8s context；报告链接不代表本轮扫描成功，unreachable 继续单独显示。证据见 [CN 入口与边界](../k8s-ops/references/cn-tencent-inventory.md#cn-tech-service-入口已核验2026-10-19)。
+可点击入口写在 `generate_report.py` 的 `CLUSTER_ARGOCD` 字典里，链接格式 `https://<host>/applications/argo-cd/<app>?view=tree`；地址须与 clusters.yaml 的 `argocd_url` 一致。精确腾讯 tech-service 目录已启用已核验的 primary URL，可生成 App/集群链接；两域名属于同一实例，不新增集群或重复统计。`PENDING_CLUSTER_ARGOCD` 目前为空，仅供未来尚未核验的入口展示，不能用于连接或生成链接。扫描仍通过已核验的 K8s context；报告链接不代表本轮扫描成功，unreachable 继续单独显示。证据见 [CN 入口与边界](../k8s-ops/references/cn-tencent-inventory.md#cn-tech-service-入口已核验2026-10-19)。
 
 cn-main 的无歧义旧 TKE 别名经 `CLUSTER_ALIASES` 归一化；新账号 staging / tech-service 扫描记录必须保存完整腾讯云目录 ID。旧 AWS CN / cn-dev，以及无账号证据的 `cn-staging` / `cn-tech-service` 短名归档保留统计但不提供链接，避免跳到新账号。新集群上线时同步表格、映射及验证。
 
-**踩坑注意**：us-staging / eu-staging 在 Phase 3 cleanup 完成前还保留老 hostname `argocd-staging-{us,eu}.addx.live`，但新报告统一指向新 hostname（`argocd-{us,eu}-staging.addx.live`），不要混用。
-
 ### kubectl context 注意事项
 
-部分 staging 集群默认 context 不在 `argo-cd` ns 有 list 权限，必须用 `*-admin` context（如 `us-eks-staging-admin` / `eu-eks-staging-admin`）。短名 `us-staging` 是默认到 `staging-us` ns 的用户级 context，list applications 会 403。
+扫描身份必须能在 `argo-cd` namespace list Application。部分 staging 集群的用户级 context 默认指向业务 namespace（如 `staging-us`），list applications 会 403；换成有 `argo-cd` 读权限的 context，不要据此判断集群不可达。context 名称按本机 kubeconfig 实际命名，不照抄示例。
 
 ## 执行流程
 
@@ -195,7 +175,8 @@ cn-main 的无歧义旧 TKE 别名经 `CLUSTER_ALIASES` 归一化；新账号 st
 
 ```bash
 # 以下为全量扫描示例；裁剪扫描范围时也同步裁剪这些前置检查。
-: "${CN_PROD_CONTEXT:?先核验 100014919455 prod context}"
+: "${CN_PROD_CONTEXT:?先核验 100014919455 cn-main context}"
+: "${CN_PROD_2231_CONTEXT:?先核验 100052802231 cn-prod context（cls-302bzai9）}"
 : "${CN_STAGING_CONTEXT:?先核验 100052802231 staging context}"
 : "${CN_TECH_CONTEXT:?先核验 100052802231 tech-service context}"
 THRESHOLD_SECONDS=900       # 长 Progressing 阈值 + selfHeal 卡住阈值（15 min）
@@ -284,10 +265,10 @@ scan_cluster us-prod-gke           gke_a4xcloud-p-us_us-east4_us-prod-east4-gke 
 scan_cluster us-tech-service-gke   gke_a4xcloud-tech-service-us_us-east4_us-tech-service-east4-gke      prod
 scan_cluster eu-prod               arn:aws:eks:eu-central-1:740315635167:cluster/eu-eks                 prod
 scan_cluster eu-tech-service       arn:aws:eks:eu-central-1:010840394398:cluster/eu-eks-tech-service    prod
-scan_cluster eu-data               arn:aws:eks:eu-central-1:769494896000:cluster/eu-prod-data           prod
 scan_cluster eu-staging            arn:aws:eks:eu-central-1:390709477306:cluster/eu-eks-staging         staging
 scan_cluster tencent-100052802231-cn-tech-service       "${CN_TECH_CONTEXT:?先核验 100052802231 tech-service context}"   prod
 scan_cluster cn-main               "$CN_PROD_CONTEXT"                                                            prod
+scan_cluster tencent-100052802231-cn-prod               "$CN_PROD_2231_CONTEXT"                                         prod
 scan_cluster tencent-100052802231-cn-staging            "${CN_STAGING_CONTEXT:?先核验 100052802231 staging context}"        staging
 scan_cluster sg-devops             arn:aws:eks:ap-southeast-1:125710977284:cluster/sg-eks               shared
 
@@ -328,14 +309,10 @@ done
 3. 多个 anomaly 取最严重的展示，但报告里同一行列出全部 tag
 
 ```bash
-INFRA_RE='^(argocd|argocd-image-updater|argo-rollouts|casdoor(-.*)?|crossplane|crossplane-.*|external-secrets|external-secrets-.*|cluster-secret-store-.*|kyverno|kyverno-.*|cert-manager|harbor(-.*)?|nexus(-.*)?|buildbuddy(-.*)?|fluent-bit-.*|vector(-.*)?|logstash|apisix-gateway-.*|aws-load-balancer-controller|egress-proxy|coredns(-.*)?|karpenter(-.*)?|metrics-server|gitlab-runner-.*|gitlab-runner-rbac|gitlab-vault-sync-ops(-.*)?|gitlab-vault-sync-builder|vault-policies-sync|vault-sync|flink-operator|flink-kubernetes-operator|telepresence|eck-operator|elastic-operator|oidc-dev-rbac(-.*)?|domain-exporter|prometheus(-.*)?|grafana(-.*)?|loki|vm-(operator|stack|agent)|vmagent|vmalert|vmsingle|vmcluster|blackbox-exporter|yace|meta-monitoring|observability-.*|victoria-metrics-k8s-stack|victoria-metrics-config|vpc-cni|istio-base|istiod-1-30-2|nvidia-device-plugin|external-snapshotter|gke-node-pools|root-apps|.*-infra|cicd-sentry-.*)$'
+INFRA_RE='^(argocd|argocd-image-updater|argo-rollouts|casdoor(-.*)?|crossplane|crossplane-.*|external-secrets|external-secrets-.*|cluster-secret-store-.*|kyverno|kyverno-.*|cert-manager|harbor(-.*)?|nexus(-.*)?|buildbuddy(-.*)?|fluent-bit-.*|vector(-.*)?|logstash|apisix-gateway-.*|aws-load-balancer-controller|egress-proxy|coredns(-.*)?|karpenter(-.*)?|metrics-server|gitlab-runner-.*|gitlab-runner-rbac|gitlab-vault-sync-ops(-.*)?|gitlab-vault-sync-builder|vault-policies-sync|vault-sync|flink-operator|flink-kubernetes-operator|telepresence|eck-operator|elastic-operator|oidc-dev-rbac(-.*)?|domain-exporter|prometheus(-.*)?|grafana(-.*)?|loki|vm-(operator|stack|agent)|vmagent|vmalert|vmsingle|vmcluster|blackbox-exporter|yace|meta-monitoring|observability-.*|victoria-metrics-k8s-stack|victoria-metrics-config|vpc-cni|istio-base|istiod-1-30-2|nvidia-device-plugin|external-snapshotter|gke-node-pools|root-apps|cicd-sentry-.*)$'
 
-# APP_EXCLUDE: `.*-infra` catch-all 会误吃 dvc-remote-infra-*（ML 数据栈，必须留 app）。
-# 在 INFRA_RE 匹配之前先排除。与 fleet-scanner Go 服务的 appExcludeRegex 等价。
-APP_EXCLUDE_RE='^dvc-remote-infra'
-
-jq -c --arg ire "$INFRA_RE" --arg xre "$APP_EXCLUDE_RE" '
-  .category = (if (.name | test($xre)) then "app" elif (.name | test($ire)) then "infra" else "app" end)
+jq -c --arg ire "$INFRA_RE" '
+  .category = (if (.name | test($ire)) then "infra" else "app" end)
   | . as $r
   | .severity = (
       # SelfHealStuck (history 同 rev ≥ 2 次) 永远是 P1, 不分 infra/app
@@ -356,9 +333,10 @@ jq -c --arg ire "$INFRA_RE" --arg xre "$APP_EXCLUDE_RE" '
 把 `classified.ndjson` 喂给本 skill 自带的 `generate_report.py`，产出一个**自包含的 HTML 静态页**（embedded CSS + 轻量 JS，无外部 CDN，可离线打开）：
 
 ```bash
-SKILL_DIR="$HOME/.codex/skills/delivery/argocd-fleet-scan"
-# 兜底：装在源仓库 ~/Project/A4x/skills/skills/delivery/argocd-fleet-scan 也能跑
-[ ! -f "$SKILL_DIR/generate_report.py" ] && SKILL_DIR="$HOME/Project/A4x/skills/skills/delivery/argocd-fleet-scan"
+# SKILL_DIR = 本 SKILL.md 所在目录（以实际加载路径为准；同步安装后通常是铺平的 <skills 根>/argocd-fleet-scan，
+# 源仓库里是 skills/infrastructure/argocd-fleet-scan）
+SKILL_DIR="<本 SKILL.md 所在目录>"
+[ -f "$SKILL_DIR/generate_report.py" ] || { echo "generate_report.py not found under $SKILL_DIR" >&2; exit 1; }
 
 OUT="/tmp/argocd-fleet-scan-$(date +%Y%m%d-%H%M).html"
 UNREACH=$(for f in "$TMPDIR"/*.err; do [ -s "$f" ] && basename "$f" .err; done | paste -sd,)
@@ -385,7 +363,7 @@ echo "Open: file://$OUT"
 
 **报告位置约定**：`/tmp/argocd-fleet-scan-YYYYMMDD-HHMM.html`，告诉用户 `file://` 路径直接浏览器打开，无需起服务器。
 
-**新增集群时**：同时更新 SKILL.md 的「ArgoCD UI 入口」表 和 `generate_report.py` 的 `CLUSTER_ARGOCD` 字典，缺一处会导致该集群行的 App 名变成纯文本（不可点击）。
+**新增集群时**：先在 clusters.yaml 登记，再同时更新 Step 1 的 `scan_cluster` 列表和 `generate_report.py` 的 `CLUSTER_ARGOCD` 字典；漏改字典只会让该集群的 App 名变成纯文本（不可点击）。在线服务的扫描目标另走服务仓库 MR（见上文「两条路」）。
 
 ### Step 4：根因 hint（仅 P0）
 
@@ -434,7 +412,7 @@ echo "Open: file://$OUT"
 ```
 "扫一下 prod 集群"
 → 仅扫 us-prod / us-tech-service / us-data / us-prod-gke / us-tech-service-gke /
-       eu-prod / eu-tech-service / eu-data / cn-tech-service / cn-main = 10 个 prod-tier
+       eu-prod / eu-tech-service / cn-tech-service / cn-main / cn-prod(2231) = 10 个 prod-tier
 → HTML 报告: 顶栏严重度按钮默认 All；用户用集群下拉细看，或 P0 按钮先看红的
 → 文本回复里给 P0 + P1 真异常的简短摘要 + 报告 file:// 路径
 ```
@@ -454,7 +432,13 @@ echo "Open: file://$OUT"
 
 ```
 新加了一个集群（例如另一个已核验账号下的 TKE staging）
-→ 同时改两处：SKILL.md「ArgoCD UI 入口」表 + generate_report.py 的 CLUSTER_ARGOCD 字典
+→ 先在 clusters.yaml 登记，再改 Step 1 的 scan_cluster 列表 + generate_report.py 的 CLUSTER_ARGOCD 字典
 → 不改 python 字典: 报告里该集群 App 列不可点击（degrade 但不报错）
-→ 不改 SKILL.md 表: 后续维护人不知道这集群有 ArgoCD，文档失真
+→ 在线服务另走 DEV/argocd-fleet-scanner 的 MR，否则在线报告不含这个集群
 ```
+
+## 平台服务协作
+
+- Buzz **devops** · `@运维需求处理`。先用相关 skill 自查、自助，做不了的运维、SRE 需求和问题带着证据来：仓库和权限、构建和流水线、镜像、ArgoCD、Vault 权限和密钥、Apollo，以及云资源、网络、DNS、证书、集群和节点、日志和监控平台、线上故障；Agent 自行处理或分发，做不了时转负责人季润丰、吕强、丁哲炜。
+
+按[平台服务转交流程](../../agent-harness/service-channel-setup/references/service-handoff.md)核对成员并由 AI 在已绑定的 Buzz Channel 提问或提需求。需要平台方动手时，交给已登记的本机 Buzz Agent，结果回原话题。

@@ -59,3 +59,9 @@ Dagster 使用 **GraphQL API（非 REST）**，所有操作通过 `/graphql` 端
 ```
 
 > GraphQL 查询语法和 Schema 请通过 Context7 MCP 查询 Dagster 官方文档。
+
+## 平台服务协作
+
+- 规划入口 `data` / `@data-desk`，专业分流 `pipeline`。待正式绑定及验收。
+
+按[平台服务转交流程](../../agent-harness/service-channel-setup/references/service-handoff.md)核对成员并由 AI 在已绑定的 Buzz Channel 提问或提需求。需要平台方动手时，交给已登记的本机 Buzz Agent，结果回原话题。

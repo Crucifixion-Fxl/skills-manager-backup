@@ -6,9 +6,32 @@
 # project 项按完整路径精确匹配。不允许使用正则表达式或 glob 模式。
 # =============================================================================
 
-version: "1.1"
+version: "1.7"
 
 rules:
+  git_submodule:
+    # 禁止依赖机制本身，包含只携带接口、二进制或测试数据的 submodule。
+    scope: all-projects-code-changes
+    grace_started_at: "2026-11-16T00:00:00+08:00"
+    blocking_from: "2026-12-21T00:00:00+08:00"
+    review_timezone: Asia/Shanghai
+    grace_level: warning
+    enforcement_level: block
+    include_existing_dependencies: true
+    include_test_dependencies: true
+    include_interface_and_prebuilt_dependencies: true
+
+  cross_repository_source:
+    # 所有项目/目标分支的代码 MR；纯文档只报告，不阻断。
+    scope: all-projects-code-changes
+    grace_started_at: "2026-11-16T00:00:00+08:00"
+    blocking_from: "2026-12-21T00:00:00+08:00"
+    review_timezone: Asia/Shanghai
+    grace_level: warning
+    enforcement_level: block
+    include_existing_active_dependencies: true
+    include_test_dependencies: true
+
   chinese_literal:
     # 未列出的项目仍执行 C1 检测，但发现项不阻断合并。
     default_level: warning
@@ -27,3 +50,63 @@ rules:
       - swclien/g0-android
       - swclien/g0-flutter-module
       - swclien/g0-ios
+
+  ui_hardcoding:
+    # U1 展示文案 + U2 字体/字号/间距/颜色。与 C1 的阻断范围独立。
+    # 首批仅在 Naturehood 中对涉及 UI 文案、样式及其实际依赖的改动给出 warning。
+    # 未接入的仓库跳过本专项；已接入仓库的纯后端逻辑等非 UI 改动不适用。
+    # 此清单定义 Review 策略，不代表各仓服务器已加载本版 Skill 或 MR 阻断已验收。
+    default_level: disabled
+    blocking_namespaces: []
+    blocking_projects: []
+    warning_projects:
+      - applications/naturehood
+
+  # [RELEASE-TRACK]：合入生产线分支的 feature 必须有关键链路埋点、测试环境验证与看板。
+  # 步骤与证据规则见 release-feature-tracking-review.md；本段是级别和日期的唯一来源。
+  release_feature_tracking:
+    target_branches:
+      # 分支名完整相等。
+      exact:
+        - master
+      # 分支名以该前缀开头（字面前缀，不是 glob）。
+      prefixes:
+        - release/
+      # main 只有在它是该仓默认分支、且该仓没有 master 分支时才算生产线。
+      main_when_default_without_master: true
+    # 关联 Issue 带这个标签即为 feature；带其他 type:: 标签即不是 feature。
+    feature_issue_label: type::feature
+    issue_type_label_prefix: "type::"
+    # 关联 Issue 没有任何 type:: 标签时，MR 标题以这些字面前缀开头即为 feature。
+    feature_title_prefixes:
+      - "feat:"
+      - "feat("
+      - "feat!:"
+    levels:
+      key_path_implementation: block
+      test_env_verification: block
+      dashboard: warning
+    # 审查日（北京时间）从这一天起，dashboard 级别改为 block。
+    dashboard_blocking_from: "2026-12-11"
+    review_date_timezone: Asia/Shanghai
+    # #592 内部系统：只给公司员工使用、不面向 C 端用户或客户的系统。这些项目的 feature
+    # 不要求关键链路埋点、测试环境验证证据和看板，整条门禁写一行跳过。
+    # 按小写 path_with_namespace 完整匹配；新增项目须单独提 MR 修改本列表。
+    internal_system_projects:
+      - data/troubleshooting
+    # #551: only existing-product H5 features with an unchanged shared payment
+    # flow may use executed simulation for payment result/conversion evidence.
+    # Match the event's changed feature paths, not its unchanged shared callsite.
+    payment_simulation:
+      project: services/value-added/engagement
+      path_prefix: paywall-h5/
+      event_kinds:
+        - payment_result
+        - payment_conversion
+      required_assertions:
+        - product_parameters
+        - event_payload_and_attribution
+        - success_after_confirmation
+        - success_deduplication
+        - no_success_on_failure
+        - no_success_on_cancel

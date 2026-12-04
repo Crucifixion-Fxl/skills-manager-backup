@@ -11,11 +11,33 @@ function fail(message) {
   process.exit(2);
 }
 
-if (process.argv.length !== 2) fail("arguments are not accepted");
+const cliArgs = process.argv.slice(2);
+const allowedOptions = new Set(["--ci-assessment", "--deadline-verdict", "--deterministic-verdict"]);
+if (cliArgs.some((arg) => !allowedOptions.has(arg)) || new Set(cliArgs).size !== cliArgs.length) {
+  fail("only --ci-assessment, --deadline-verdict, and --deterministic-verdict are accepted");
+}
+const ciAssessmentEnabled = cliArgs.includes("--ci-assessment");
+const deadlineVerdictEnabled = cliArgs.includes("--deadline-verdict");
+const deterministicVerdictEnabled = cliArgs.includes("--deterministic-verdict");
+if ((deadlineVerdictEnabled || deterministicVerdictEnabled) && !ciAssessmentEnabled) {
+  fail("verdict options require --ci-assessment");
+}
 const workspace = process.env.CODE_REVIEW_WORKSPACE || "";
 const executionId = process.env.CODE_REVIEW_EXECUTION_ID || "";
 if (!path.isAbsolute(workspace)) fail("CODE_REVIEW_WORKSPACE must be an absolute path");
 if (!/^[A-Za-z0-9._:-]{1,200}$/.test(executionId)) fail("CODE_REVIEW_EXECUTION_ID is invalid");
+let resultContract;
+try {
+  resultContract = require(path.join(__dirname, "review_result_contract.cjs"));
+  if (resultContract.contractVersion !== 1) throw new Error();
+  if (ciAssessmentEnabled && resultContract.ciAssessmentCapability !== "ci-review-assessment/v1") throw new Error();
+  if (deadlineVerdictEnabled && resultContract.deadlineVerdictCapability !== "deadline-review-verdict/v1") throw new Error();
+  if (deterministicVerdictEnabled && resultContract.deterministicVerdictCapability !== "deterministic-review-verdict/v1") throw new Error();
+} catch (_) {
+  fail(ciAssessmentEnabled
+    ? "review result contract or enabled capability is unavailable or unsupported"
+    : "review result contract is unavailable or unsupported");
+}
 let root;
 const caller = process.env.CODE_REVIEW_CALLER_SESSION_ID;
 try {
@@ -34,9 +56,13 @@ process.stdin.on("end", () => {
   let payload;
   try {
     payload = JSON.parse(raw);
-  } catch (error) {
-    fail(`payload is not valid JSON (${error.message})`);
+  } catch (_) {
+    fail("payload is not valid JSON");
   }
+
+  const validation = resultContract.normalizeAndValidateResult(payload, { ciAssessmentEnabled, deadlineVerdictEnabled, deterministicVerdictEnabled });
+  if (!validation.ok) fail(`[${validation.error.code}] ${validation.error.field}`);
+  payload = validation.result;
 
   fs.mkdirSync(workspace, { recursive: true, mode: 0o700 });
   const canonical = `${JSON.stringify(payload, null, 2)}\n`;
@@ -70,7 +96,11 @@ process.stdin.on("end", () => {
   try {
     fs.writeFileSync(candidatePath, canonical, { encoding: "utf8", flag: "wx", mode: 0o600 });
     const validator = path.join(__dirname, "render_review_result.js");
-    const validation = spawnSync(process.execPath, [validator, candidatePath, previewPath], {
+    const rendererArgs = [validator, candidatePath, previewPath];
+    if (ciAssessmentEnabled) rendererArgs.push("--ci-assessment");
+    if (deadlineVerdictEnabled) rendererArgs.push("--deadline-verdict");
+    if (deterministicVerdictEnabled) rendererArgs.push("--deterministic-verdict");
+    const validation = spawnSync(process.execPath, rendererArgs, {
       encoding: "utf8",
       env: {},
       timeout: 10_000,

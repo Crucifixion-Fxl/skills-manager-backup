@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # /// script
-# requires-python = ">=3.11"
+# requires-python = ">=3.10"
 # dependencies = ["pyyaml>=6.0"]
 # ///
 """机械校验 gitlab-mr Auditor 的结构化完成证据。"""
@@ -10,7 +10,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from datetime import UTC, datetime, timedelta
+from datetime import timezone, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -53,12 +53,12 @@ def require_text(value: Any, label: str) -> str:
 def require_recent_utc(value: Any, label: str) -> None:
     text = require_text(value, label)
     try:
-        observed = datetime.fromisoformat(text)
+        observed = datetime.fromisoformat(text[:-1] + "+00:00" if text.endswith("Z") else text)
     except ValueError as exc:
         raise AuditError(f"{label} must be an ISO-8601 timestamp") from exc
     if observed.tzinfo is None:
         raise AuditError(f"{label} must include a timezone")
-    now = datetime.now(UTC)
+    now = datetime.now(timezone.utc)
     if observed > now + timedelta(minutes=5) or observed < now - timedelta(hours=2):
         raise AuditError(f"{label} must be from the current audit window")
 

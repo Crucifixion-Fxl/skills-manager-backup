@@ -18,3 +18,10 @@ description: Buzz平台唯一登录与能力入口，维护实例、身份权限
 ## 原生 CLI 发现
 
 复用现有 Buzz CLI 并核对实际命令/版本，不把浏览器通道失败当作 CLI 缺失。Nostr 私钥是签名身份，NIP-OA auth tag 是独立证明；不能以 LDAP 密码、普通网站 Cookie 或其他 SaaS JWT 替代。仅检查当前进程注入是否存在，不打印值，不遍历私人配置猜密钥。未注入不证明用户没有既有凭据；明确所需 relay、授权的签名身份和可读资源后，沿原生私有注入路径消费，并核验 relay 认可的主体/权限。本地派生 pubkey 不是服务器授权证明，配置文件里名称也不是人类身份核验。
+
+## 平台服务协作
+
+- Buzz **buzz 用户支持** · `@buzz-desk`。Buzz 使用、绑定、消息与 Agent 协作问题，查重、建单和分诊。
+- 规划入口 `internal-apps` / `@internal-apps-desk`，专业分流 `agent`。待正式绑定及验收。
+
+按[平台服务转交流程](../../agent-harness/service-channel-setup/references/service-handoff.md)核对成员并由 AI 在已绑定的 Buzz Channel 提问或提需求。需要平台方动手时，交给已登记的本机 Buzz Agent，结果回原话题。

@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "runtime_source": "authentik-saas-cli/owner-session-v1",
+  "auth_contract": "references/auth-contract.json",
+  "generated_consumer": true,
+  "identity": {
+    "path": "/key/info",
+    "id_path": [
+      "info",
+      "user_id"
+    ],
+    "id_type": "string"
+  },
+  "auth_origins": [
+    "https://litellm-cend-prod-cn.addx.live",
+    "https://litellm-cend-staging-cn.addx.live",
+    "https://litellm-cend-staging-eu.addx.live"
+  ],
+  "response_projection": {
+    "/key/info": {
+      "user_id": [
+        "info",
+        "user_id"
+      ]
+    }
+  },
+  "verification": {
+    "fixture": "private-protocol-and-consumer-tests-passed",
+    "runtime": "passed-scoped-employee-2026-12-03",
+    "scope_note": "仅声明的三个Cend实例；key/info只公开主体，不回显原key。tech域名未匹配。"
+  },
+  "private_response_fields": [
+    "key"
+  ]
+}

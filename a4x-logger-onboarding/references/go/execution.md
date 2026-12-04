@@ -4,8 +4,8 @@
 >
 > 配套文件:
 > - SDK API 用法 → [sdk-usage.md](sdk-usage.md)
-> - 项目探查 → [project-recon.md](project-recon.md)
-> - 新写日志规约 → [log-style-guide.md](log-style-guide.md)(soft,migration 不强制)
+> - 项目探查 → [project-recon.md](../project-recon.md)
+> - 新写日志规约 → [log-style-guide.md](../log-style-guide.md)(soft,migration 不强制)
 > - 通用坑 → [common-pitfalls.md](common-pitfalls.md)
 
 ---
@@ -16,11 +16,11 @@
 
 | # | 步骤 | 变动量 | 可独立上线 |
 |---|---|---|---|
-| 0 | **Pre-flight baseline** —— Agent 自己 discover endpoint / auth / 响应 shape,生成 `scripts/smoke-curl.sh` 跑 baseline + `go test` 记失败数。详见 [regression-smoke-template.md](regression-smoke-template.md) | 1 个 smoke 脚本 | n/a |
+| 0 | **Pre-flight baseline** —— Agent 自己 discover endpoint / auth / 响应 shape,生成 `scripts/smoke-curl.sh` 跑 baseline + `go test` 记失败数。详见 [regression-smoke-template.md](../regression-smoke-template.md) | 1 个 smoke 脚本 | n/a |
 | 1 | **主入口初始化 SDK** —— `a4xlogger.New(...)` + `logx.SetWriter(NewWriter(logger))`。模板见 [sdk-usage.md §3](sdk-usage.md) | main 文件 + logger.yaml | ✅ |
 | 2 | **写 LoggerMiddleware** —— 收集 canonical 字段绑到 logger,写回 ctx。模板见 [sdk-usage.md §4](sdk-usage.md) | 新文件 ~50 行 | ✅ |
-| 3 | **路由覆盖** —— 所有路由组都挂 Logger middleware。发现命令见 [project-recon.md §3.2](project-recon.md) | N 个路由注册点 | ✅ |
-| 4 | **types 加 IDTYPE tag** —— Request/Response struct 的 PII 字段。发现命令:`Grep -nE '\b(UserID\|userId\|uid\|Email\|email\|Mac\|MacAddr\|SerialNo\|SerialNumber\|TicketID\|UserSn)\b' --type=go <project-types-path>`,逐字段对照 [fields-and-idtype.md](fields-and-idtype.md) PII 变体表加 `sensitive:"<idtype>"` | M 个 struct | ✅ 静态改 |
+| 3 | **路由覆盖** —— 所有路由组都挂 Logger middleware。发现命令见 [project-recon.md §3.2](../project-recon.md) | N 个路由注册点 | ✅ |
+| 4 | **types 加 IDTYPE tag** —— Request/Response struct 的 PII 字段。发现命令:`Grep -nE '\b(UserID\|userId\|uid\|Email\|email\|Mac\|MacAddr\|SerialNo\|SerialNumber\|TicketID\|UserSn)\b' --type=go <project-types-path>`,逐字段对照 [fields-and-idtype.md](../fields-and-idtype.md) PII 变体表加 `sensitive:"<idtype>"` | M 个 struct | ✅ 静态改 |
 | 5 | **现有日志迁移** —— 按 §3 **机械替换 4 规则**;大型项目分批见 §4 | 业务代码,可分批 | ✅ 按目录逐批 |
 | 6 | **前置 middleware 改 base logger 模式** —— 任何在 LoggerMiddleware **之前**跑的 middleware 不能用 `FromContext`,要 struct 持 base + `WithContext`(见 [sdk-usage.md §2](sdk-usage.md)+ [common-pitfalls.md #1](common-pitfalls.md))。**如果现有 middleware 是裸函数 wrapper**(`func Recovery(next http.HandlerFunc) http.HandlerFunc`)而非 struct,先做小重构:加 struct + 构造函数持 `base *a4xlogger.Logger`,在 ServiceContext / server 初始化处传入 | 少数文件 | ⚠️ |
 | 7 | **测试日志捕获** —— 已有 buf-based capture → `testutil.NewLogCapture` 替换。发现:`Grep 'bytes\.Buffer.*logx\|bytes\.Buffer.*log\.SetOutput' --type=go` | 相关 test 文件 | ✅ |
@@ -123,7 +123,7 @@ log.Printf("[PANIC] %s %s: %v\n%s", method, path, err, stack)
 - ❌ 不要给每个 `log.Printf("user %d done", uid)` 强行起 `action=user_done` — 162 条要一条条想 = 14 小时纯命名
 - ❌ 不要把 `log.Println("cache warmed")` 硬转 `Info("cache_warmed result=success")` — `result=success` 凑字
 - ❌ 不要把原 `uid` 改成 `user_id` 变量名 —— 那是变量重构,不是日志迁移
-- ❌ 不要在 migration 时套 [log-style-guide.md](log-style-guide.md) 的 `action=/result=` convention — 那是**新写日志推荐**,不是迁移强制
+- ❌ 不要在 migration 时套 [log-style-guide.md](../log-style-guide.md) 的 `action=/result=` convention — 那是**新写日志推荐**,不是迁移强制
 
 ---
 
@@ -208,7 +208,7 @@ A 更干净(测试红 / 不红的原因清晰),B 灵活(对小项目成本低)�
 | ⑤ | **PII 反射闭环**(覆盖所有 endpoint):smoke 跑完后 `grep '\[IDTYPE:' /tmp/smoke-logs.json` 必须命中至少 1 次(全 0 = struct tag 全没生效;部分 endpoint 有 / 部分没 = 缺那批漏加 tag 或 idtype 拼错) |
 
 **全新接入 gate**(简化 — 无 smoke baseline):
-- 测试失败数 ≤ Step 0 baseline + demo 新增 test 全绿(`testutil.NewLogCapture` 已能验证日志生成);可选:起服务 `curl` 一下 demo endpoint 肉眼对照 [log-style-guide.md §1](log-style-guide.md) pattern
+- 测试失败数 ≤ Step 0 baseline + demo 新增 test 全绿(`testutil.NewLogCapture` 已能验证日志生成);可选:起服务 `curl` 一下 demo endpoint 肉眼对照 [log-style-guide.md §1](../log-style-guide.md) pattern
 
 ---
 
@@ -284,7 +284,7 @@ A 更干净(测试红 / 不红的原因清晰),B 灵活(对小项目成本低)�
 ## 3. 字段契约
   3.1 Canonical 字段(LoggerMiddleware 注入):request_id / device_msg_src(✅ 已注入);user_id(⚠️ 待 auth 接入后补)
   3.2 IDTYPE 反射标签:仅 demo `ExampleGetUserRequest` 已示范
-  3.3 PII mask(logger.yaml):预置规则,业务出新 PII 模式时按 [fields-and-idtype.md](../../../skills/observability/a4x-logger-onboarding/references/fields-and-idtype.md) 扩
+  3.3 PII mask(logger.yaml):预置规则,业务出新 PII 模式时按 [fields-and-idtype.md](../fields-and-idtype.md) 扩
 
 ## 4. 待办(后续业务铺开时补)
   4.1 接入 auth 后:LoggerMiddleware 里 user_id 注入解开 TODO
@@ -393,7 +393,7 @@ Step 10 结束时 agent 在对话里给用户这段 structured summary。占位�
 |---|---|---|
 | CI 鉴权配置 | 项目当前无 `.gitlab-ci.yml` | CI 立项时按 [ci-docker-template.md](ci-docker-template.md) 加 `CI_JOB_TOKEN` |
 | `user_id` 字段注入 | 项目当前无 auth(JWT/session) | 接入 auth 后,LoggerMiddleware 里 user_id 注入块的 TODO 注释解开 |
-| Smoke 回归脚本 | 项目暂无业务 endpoint 可 smoke | 业务接口稳定后按 [regression-smoke-template.md](regression-smoke-template.md) 补 |
+| Smoke 回归脚本 | 项目暂无业务 endpoint 可 smoke | 业务接口稳定后按 [regression-smoke-template.md](../regression-smoke-template.md) 补 |
 
 ### 我生成的示例代码(参考用,可删)
 
@@ -408,8 +408,8 @@ Step 10 结束时 agent 在对话里给用户这段 structured summary。占位�
 ### 你写新业务 Logic 的 3 步
 
 1. struct 加 `logger *a4xlogger.Logger` 字段 + 构造函数 `logger: a4xlogger.FromContext(ctx)`
-2. 业务日志按 `action=<name> result=<state> <fields>` pattern(见 [log-style-guide.md](log-style-guide.md))
-3. types.go 中 PII 字段加 `sensitive:"<idtype>"`(见 [fields-and-idtype.md](fields-and-idtype.md))
+2. 业务日志按 `action=<name> result=<state> <fields>` pattern(见 [log-style-guide.md](../log-style-guide.md))
+3. types.go 中 PII 字段加 `sensitive:"<idtype>"`(见 [fields-and-idtype.md](../fields-and-idtype.md))
 
 ### Baseline 数字(git 实测,不编)
 
@@ -418,7 +418,7 @@ Step 10 结束时 agent 在对话里给用户这段 structured summary。占位�
 | Test failures (pre-integration) | <N> |
 | Demo test 新增 | +<K>(全绿) |
 
-> 全新接入无 smoke baseline(Step 0 跳过了 smoke discover)。业务接口稳定后按 [regression-smoke-template.md](regression-smoke-template.md) 补。
+> 全新接入无 smoke baseline(Step 0 跳过了 smoke discover)。业务接口稳定后按 [regression-smoke-template.md](../regression-smoke-template.md) 补。
 
 ### MR
 <MR link>

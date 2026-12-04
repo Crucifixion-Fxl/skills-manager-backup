@@ -11,7 +11,7 @@ from unittest.mock import MagicMock, patch
 from urllib.parse import quote
 
 from user_research.cli import main
-from user_research.client import MAX_REQUEST_BYTES
+from user_research.client import MAX_REQUEST_BYTES, AudienceClientConfig
 from user_research.operations import (
     HOST_ATTACHMENT_OPERATIONS,
     OPERATION_SPECS,
@@ -54,7 +54,10 @@ class CliTests(unittest.TestCase):
         }
         with (
             patch("user_research.cli.AudienceClient", return_value=client),
-            patch("user_research.cli.AudienceClientConfig.from_environment"),
+            patch(
+                "user_research.cli.AudienceClientConfig.from_environment",
+                return_value=AudienceClientConfig(personal_api_key=KEY),
+            ),
             patch("sys.stdin", SimpleNamespace(buffer=BytesIO(json.dumps(request).encode()))),
             patch("builtins.print") as output,
         ):
@@ -64,6 +67,32 @@ class CliTests(unittest.TestCase):
         self.assertEqual(client.call.call_args.kwargs["query"], {"limit": "10"})
         self.assertIsNone(client.call.call_args.kwargs["body"])
         self.assertEqual(json.loads(output.call_args.args[0])["ok"], True)
+
+    def test_holdout_cli_preserves_empty_object_without_changing_other_posts(self) -> None:
+        for operation, expected_body in (
+            ("personal_research_configure_holdout", {}),
+            ("personal_research_journey_create", None),
+        ):
+            for body_envelope in ({}, {"body": {}}):
+                with self.subTest(operation=operation, envelope=body_envelope):
+                    client = MagicMock()
+                    client.verify_self_context.return_value = CONTEXT
+                    client.call.return_value = {}
+                    request = {"path": {"research_id": "research_" + "a" * 26}, **body_envelope}
+                    with (
+                        patch("user_research.cli.AudienceClient", return_value=client),
+                        patch(
+                            "user_research.cli.AudienceClientConfig.from_environment",
+                            return_value=AudienceClientConfig(personal_api_key=KEY),
+                        ),
+                        patch(
+                            "sys.stdin",
+                            SimpleNamespace(buffer=BytesIO(json.dumps(request).encode())),
+                        ),
+                        patch("builtins.print"),
+                    ):
+                        self.assertEqual(main([operation, "--request-stdin"]), 0)
+                    self.assertEqual(client.call.call_args.kwargs["body"], expected_body)
 
     def test_responses_json_omits_email_uid_per_user_url_and_provider_payload(self) -> None:
         email = "alex.lee@example.com"
@@ -111,7 +140,10 @@ class CliTests(unittest.TestCase):
         }
         with (
             patch("user_research.cli.AudienceClient", return_value=client),
-            patch("user_research.cli.AudienceClientConfig.from_environment"),
+            patch(
+                "user_research.cli.AudienceClientConfig.from_environment",
+                return_value=AudienceClientConfig(personal_api_key=KEY),
+            ),
             patch("sys.stdin", SimpleNamespace(buffer=BytesIO(json.dumps(request).encode()))),
             patch("builtins.print") as output,
         ):
@@ -144,7 +176,10 @@ class CliTests(unittest.TestCase):
         request = {"path": {}, "query": {}, "body": {}}
         with (
             patch("user_research.cli.AudienceClient", return_value=client),
-            patch("user_research.cli.AudienceClientConfig.from_environment"),
+            patch(
+                "user_research.cli.AudienceClientConfig.from_environment",
+                return_value=AudienceClientConfig(personal_api_key=KEY),
+            ),
             patch("sys.stdin", SimpleNamespace(buffer=BytesIO(json.dumps(request).encode()))),
             patch("builtins.print") as output,
         ):
@@ -174,7 +209,10 @@ class CliTests(unittest.TestCase):
         }
         with (
             patch("user_research.cli.AudienceClient", return_value=client),
-            patch("user_research.cli.AudienceClientConfig.from_environment"),
+            patch(
+                "user_research.cli.AudienceClientConfig.from_environment",
+                return_value=AudienceClientConfig(personal_api_key=KEY),
+            ),
             patch("sys.stdin", SimpleNamespace(buffer=BytesIO(json.dumps(request).encode()))),
             patch("builtins.print") as output,
         ):
@@ -225,7 +263,10 @@ class CliTests(unittest.TestCase):
             with (
                 self.subTest(operation=operation),
                 patch("user_research.cli.AudienceClient", return_value=client),
-                patch("user_research.cli.AudienceClientConfig.from_environment"),
+                patch(
+                    "user_research.cli.AudienceClientConfig.from_environment",
+                    return_value=AudienceClientConfig(personal_api_key=KEY),
+                ),
                 patch("sys.stdin", SimpleNamespace(buffer=BytesIO(json.dumps(request).encode()))),
                 patch("builtins.print") as output,
             ):
@@ -242,7 +283,10 @@ class CliTests(unittest.TestCase):
         client.call.return_value["bindings"]["form_preview_url"] = sensitive_preview
         with (
             patch("user_research.cli.AudienceClient", return_value=client),
-            patch("user_research.cli.AudienceClientConfig.from_environment"),
+            patch(
+                "user_research.cli.AudienceClientConfig.from_environment",
+                return_value=AudienceClientConfig(personal_api_key=KEY),
+            ),
             patch("sys.stdin", SimpleNamespace(buffer=BytesIO(json.dumps(request).encode()))),
             patch("builtins.print") as output,
         ):
@@ -288,7 +332,10 @@ class CliTests(unittest.TestCase):
         request = {"path": {"research_id": "research_" + "b" * 26}, "query": {}, "body": {}}
         with (
             patch("user_research.cli.AudienceClient", return_value=client),
-            patch("user_research.cli.AudienceClientConfig.from_environment"),
+            patch(
+                "user_research.cli.AudienceClientConfig.from_environment",
+                return_value=AudienceClientConfig(personal_api_key=KEY),
+            ),
             patch("sys.stdin", SimpleNamespace(buffer=BytesIO(json.dumps(request).encode()))),
             patch("builtins.print") as output,
         ):
@@ -358,14 +405,24 @@ class CliTests(unittest.TestCase):
             with (
                 self.subTest(operation=operation.value),
                 patch("user_research.cli.AudienceClient", return_value=client),
-                patch("user_research.cli.AudienceClientConfig.from_environment"),
+                patch(
+                    "user_research.cli.AudienceClientConfig.from_environment",
+                    return_value=AudienceClientConfig(personal_api_key=KEY),
+                ),
                 patch("sys.stdin", SimpleNamespace(buffer=BytesIO(json.dumps(request).encode()))),
                 patch("builtins.print") as output,
             ):
                 self.assertEqual(main([operation.value, "--request-stdin"]), 0)
             rendered = output.call_args.args[0]
-            self.assertIn("visible-marker", rendered)
-            self.assertIn(form_url, rendered)
+            if operation.value in {
+                "personal_research_designs_list",
+                "personal_research_designs_detail",
+            }:
+                self.assertNotIn("visible-marker", rendered)
+                self.assertNotIn(form_url, rendered)
+            else:
+                self.assertIn("visible-marker", rendered)
+                self.assertIn(form_url, rendered)
             self.assertNotIn("#uid=", rendered)
             for secret in (email, uid, provider_secret, "provider_payload", '"uid"'):
                 self.assertNotIn(secret, rendered)
@@ -375,7 +432,10 @@ class CliTests(unittest.TestCase):
         client.verify_self_context.return_value = CONTEXT
         with (
             patch("user_research.cli.AudienceClient", return_value=client),
-            patch("user_research.cli.AudienceClientConfig.from_environment"),
+            patch(
+                "user_research.cli.AudienceClientConfig.from_environment",
+                return_value=AudienceClientConfig(personal_api_key=KEY),
+            ),
             patch("sys.stdin", SimpleNamespace(buffer=BytesIO(b"{}"))),
             patch("builtins.print") as output,
         ):
@@ -450,7 +510,10 @@ class CliTests(unittest.TestCase):
         self.assertGreater(len(raw), 32 * 1024)
         with (
             patch("user_research.cli.AudienceClient", return_value=client),
-            patch("user_research.cli.AudienceClientConfig.from_environment"),
+            patch(
+                "user_research.cli.AudienceClientConfig.from_environment",
+                return_value=AudienceClientConfig(personal_api_key=KEY),
+            ),
             patch("sys.stdin", SimpleNamespace(buffer=BytesIO(raw))),
             patch("builtins.print") as output,
         ):
@@ -473,7 +536,10 @@ class CliTests(unittest.TestCase):
         }
         with (
             patch("user_research.cli.AudienceClient", return_value=client),
-            patch("user_research.cli.AudienceClientConfig.from_environment"),
+            patch(
+                "user_research.cli.AudienceClientConfig.from_environment",
+                return_value=AudienceClientConfig(personal_api_key=KEY),
+            ),
             patch("sys.stdin", SimpleNamespace(buffer=BytesIO(json.dumps(request).encode()))),
             patch("builtins.print") as output,
         ):
@@ -512,7 +578,10 @@ class CliTests(unittest.TestCase):
             with (
                 self.subTest(name=name),
                 patch("user_research.cli.AudienceClient", return_value=client),
-                patch("user_research.cli.AudienceClientConfig.from_environment"),
+                patch(
+                    "user_research.cli.AudienceClientConfig.from_environment",
+                    return_value=AudienceClientConfig(personal_api_key=KEY),
+                ),
                 patch("sys.stdin", SimpleNamespace(buffer=BytesIO(json.dumps(request).encode()))),
                 patch("builtins.print") as output,
             ):

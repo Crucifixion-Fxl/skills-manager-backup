@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "contract_id": "superset-web-session",
+  "contract_version": "1.1.0",
+  "logout_scope": "unknown",
+  "session_api_version": 1,
+  "required_capabilities": [
+    "http.request",
+    "cookie.select",
+    "credential.propose",
+    "candidate.validate"
+  ],
+  "runtime": {
+    "name": "python3",
+    "minimum_version": "3.10"
+  },
+  "entrypoint": "scripts/saas_access_auth.py",
+  "files": [
+    "scripts/saas_access_auth.py"
+  ],
+  "application_match": {
+    "slug_patterns": [
+      "^superset([-_].+)?$"
+    ]
+  },
+  "options": {
+    "mode": "cookie",
+    "login_path": "/login/authentik",
+    "identity_path": "/api/v1/me/",
+    "cookie_names": [
+      "session"
+    ],
+    "identity_id_path": [
+      "result",
+      "id"
+    ],
+    "identity_id_type": "integer"
+  },
+  "actions": [
+    "Acquire",
+    "Validate"
+  ]
+}

@@ -57,6 +57,25 @@ class BindingTests(unittest.TestCase):
             owner.write_text(json.dumps({"instances": ["https://gitlab.addx.ai"]}))
             self.assertEqual("gitlab.addx.ai", self.guard.load_owner_host(owner))
 
+    def test_owner_ssot_is_found_in_repository_and_flattened_installs(self):
+        # Installed copies (npx skills add, sync scripts) drop the category level.
+        import shutil
+        for layout in ("collaboration/gitlab-issue-sop", "gitlab-issue-sop"):
+            with self.subTest(layout=layout), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                skill = root / layout
+                (skill / "scripts").mkdir(parents=True)
+                shutil.copy(SCRIPT, skill / "scripts" / SCRIPT.name)
+                owner = root / ("delivery/gitlab" if "/" in layout else "gitlab") / "references"
+                owner.mkdir(parents=True)
+                (owner / "auth-discovery.json").write_text(
+                    json.dumps({"instances": ["https://gitlab.addx.ai"]}))
+                spec = importlib.util.spec_from_file_location(
+                    f"binding_{layout.count('/')}", skill / "scripts" / SCRIPT.name)
+                guard = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(guard)
+                self.assertEqual("gitlab.addx.ai", guard.load_owner_host())
+
     def test_malformed_or_ambiguous_owner_ssot_fails_closed(self):
         self.assertTrue(callable(getattr(self.guard, "load_owner_host", None)))
         bad_instances = ([], ["https://one.example", "https://two.example"],

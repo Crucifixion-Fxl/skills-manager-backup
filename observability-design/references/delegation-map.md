@@ -7,14 +7,14 @@ observability-design 自己做方法论和审计，具体工具链的操作委�
 | 步骤 | 调用的 skill | 类型 | input | output |
 |------|-------------|------|-------|-------|
 | 注册埋点 schema | `tracking-lifecycle` | 交互式工作流 | 事件名 + schema JSON | schema version + iglu uri |
-| 创 Sentry project | `sentry-onboarding` | 交互式工作流 | project name + team + environments | project slug + DSN（入 Vault） |
+| 创 Sentry project | `cicd-developer`（`workflows/add-sentry.md`） | 交互式工作流 | project name + team + environments | project slug + DSN（入 Vault） |
 | 创 issue 群（追踪 gap） | `gitlab-issue-sop` | SOP（无交互） | gap 列表 + 标签体系 + 优先级 | issue iids + board 映射 |
 | 创 MR | `gitlab-mr` | SOP（无交互） | branch + commits + 关联 issue | MR url + pipeline status |
 | 配 Grafana dashboard | `grafana` | 交互式工作流 | dashboard JSON 或 panel 定义 | dashboard url + uid |
 | 配 SLA 指标 | `sla-metric` | 交互式工作流 | SQL + 阈值 + scene 维度 | dapp metric id |
 | 配 GrowthBook metric | `growthbook` | 交互式工作流 | metric YAML（config-as-code） + feature flag 定义 | metric ids + feature flag ids |
 | 配 Superset chart / dashboard | `superset` | 交互式工作流 | dataset + chart 定义 + YAML 导出 | chart/dashboard ids + YAML 备份文件 |
-| 配 Prometheus alert / dashboard | `prometheus` + `grafana-dashboard-alert-update` | 交互式工作流 | PrometheusRule YAML + dashboard JSON | merged PrometheusRule + dashboard uid |
+| 配 Prometheus alert / dashboard | `prometheus` + `cicd-developer`（vmalert / Dashboard-as-Code） | 交互式工作流 | PrometheusRule YAML + dashboard JSON | merged PrometheusRule + dashboard uid |
 
 ## 每个委派的详细说明
 
@@ -42,7 +42,9 @@ observability-design 自己做方法论和审计，具体工具链的操作委�
 - 在数仓 auto-parser 配置里声明新 schema
 - 更新设计文档的链路①章节
 
-### sentry-onboarding
+### cicd-developer add-sentry
+
+新应用的 Sentry 接入走 [`cicd-developer`](../../../delivery/cicd-developer/SKILL.md) 的 `workflows/add-sentry.md`；`sentry-onboarding` 只管遗留/平台 Sentry 运维，不接新应用。
 
 **何时调用：** 系统里有后端/前端服务需要错误监控但 Sentry project 未创建。
 
@@ -109,7 +111,7 @@ observability-design 自己做方法论和审计，具体工具链的操作委�
 - pipeline 状态
 - 合并后部署状态（通过 ArgoCD sync 反查）
 
-### grafana（+ grafana-dashboard-alert-update）
+### grafana
 
 **何时调用：** 需要创建或更新 Grafana dashboard / alert rule 时。
 
@@ -189,7 +191,7 @@ observability-design 自己做方法论和审计，具体工具链的操作委�
 - chart / dashboard ids
 - YAML 备份文件路径（`superset/<feature>-dashboard.yaml`）
 
-### prometheus + grafana-dashboard-alert-update
+### prometheus + cicd-developer（vmalert）
 
 **何时调用：** 修改 PrometheusRule YAML、调试告警规则、检查 Alertmanager 路由。
 
@@ -213,14 +215,14 @@ flowchart TD
     A[observability-design 产出] --> B{产物类型?}
     B -->|设计文档| C[自己写]
     B -->|埋点 schema 要注册| D[tracking-lifecycle]
-    B -->|Sentry project 要创建| E[sentry-onboarding]
+    B -->|Sentry project 要创建| E[cicd-developer add-sentry]
     B -->|Issue 要开| F[gitlab-issue-sop]
     B -->|MR 要创建| G[gitlab-mr]
     B -->|Dashboard 要配| H[grafana]
     B -->|SLA 指标要配| I[sla-metric]
     B -->|AB metric 要配| J[growthbook]
     B -->|BI Chart 要配| K[superset]
-    B -->|PrometheusRule 要部署| L[prometheus / grafana-dashboard-alert-update]
+    B -->|PrometheusRule 要部署| L[prometheus / cicd-developer]
 
     D & E & F & G & H & I & J & K & L --> M[回填 id 到设计文档 + launch-checklist]
 ```

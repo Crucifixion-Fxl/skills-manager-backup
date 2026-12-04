@@ -1,6 +1,6 @@
 # 圈人 DataHub schema
 
-本文件是 `audience-user-research` **圈人**路径的参考，不是独立 Skill，也不替代仓内顶层
+本文件是 `user-research` **圈人**路径的参考，不是独立 Skill，也不替代仓内顶层
 `datahub-schema-search`。
 
 仅当 selection 需要权威表/列事实时使用，尤其是「已有物化表」走 API 公布的 source-table

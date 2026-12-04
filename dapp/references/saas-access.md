@@ -1,5 +1,7 @@
 # dapp 接入与认证
 
+统一 CLI 可选路径及实例条件见 [cli-sso.md](cli-sso.md)，原认证入口保留，验证状态单列。
+
 平台 owner：`dapp`。认证正本：[auth-discovery.json](auth-discovery.json)；执行配置：[auth-profile.json](auth-profile.json)。日常认证由 [web-access](../../../agent-harness/web-access/SKILL.md)协调，首次或变化由 [platform-onboarding](../../../agent-harness/platform-onboarding/SKILL.md)更新本 owner。
 
 业务命令和现有门禁仍由 [sla-metric](../../sla-metric/SKILL.md)承担。本平台 owner 保存实例、登录/Token、身份权限和官方能力路由；业务消费者不复制认证事实。已有 CLI/客户端属于原实现，调用前读取本 owner 的认证契约。

@@ -20,6 +20,10 @@ AddX Troubleshooting 故障诊断平台 API 操作助手。
 
 认证自动化流程参见 [references/auth_flow.md](references/auth_flow.md)。
 
+## 统一 CLI 登录
+
+无已配置的合法凭据且需要本人/Agent 访问时，先读 [CLI 登录与原凭据消费](references/cli-sso.md)，调用已发行 `saas-access`；AI 处理安装、当前 profile、应用目录、SSO 和身份核验，员工只完成必要的本人授权。原有凭据/命令优先级和业务门禁保留，失败不静默换身份。
+
 ## Description
 
 首次接入/变更扫描与日常认证入口见 [SaaS 接入](references/saas-access.md)；已有平台业务契约与授权门禁仍在本 Skill 维护。
@@ -27,7 +31,7 @@ AddX Troubleshooting 故障诊断平台 API 操作助手。
 Troubleshooting 平台是 AddX 内部的故障诊断中枢，服务于技术支持、研发和运维团队。
 
 > 认证边界：本 Skill 复用 Micro App Platform 的个人 PAT（`tmt_` 前缀）或业务平台 JWT；
-> 没有凭据且需要交互登录时，才通过效能应用 OAuth 获取 JWT。PAT 直接访问 API，不换取 JWT。
+> 没有凭据时优先统一 CLI 的原平台 OIDC JWT；显式旧入口仍可通过效能应用 OAuth 获取 JWT。PAT 直接访问 API，不换取 JWT。
 > 这不是普通飞书消息或资源访问；不得改用普通 `lark-cli` user profile，也不得把该业务
 > token 用于飞书 OpenAPI。
 
@@ -56,7 +60,7 @@ Troubleshooting 平台是 AddX 内部的故障诊断中枢，服务于技术支�
 ### 认证（自动化流程）
 
 1. **先复用**：非空 `TROUBLESHOOTING_TOKEN` 直接作为 Bearer 使用，不覆盖、不重新登录。`tmt_` 为 PAT 路由标识，不是有效性证明；PAT 不解码为 JWT、不自动刷新。首次使用或切换环境时，在目标 `$BASE_URL/api/current` 核验 HTTP 状态、业务成功与用户身份；不输出完整响应中的敏感字段。
-2. **没有凭据时按用途选择**：长期脚本使用个人 PAT，由宿主安全注入同一环境变量；创建入口、权限与期限见 [认证流程](references/auth_flow.md)。需要交互 JWT 登录且已有相应授权时，使用该文档的 `get_token.mjs` 流程。脚本只获取 JWT，不创建 PAT。
+2. **没有凭据时按用途选择**：长期脚本使用个人 PAT，由宿主安全注入同一环境变量；创建入口、权限与期限见 [认证流程](references/auth_flow.md)。无凭据的交互任务先用 [CLI 路径](references/cli-sso.md)，旧 `get_token.mjs` 仍作为显式入口保留。脚本只获取 JWT，不创建 PAT。
 3. **失败时保持凭据边界**：PAT 返回 401，停止并核对到期、禁用、撤销或环境支持，不自动换 OAuth JWT。只有来源明确的 JWT 遇到 401 才允许重新登录一次，并仅重试可安全重放的请求。凭据类型不明时先确认来源。403 检查账号/权限；503、超时或网络错误检查依赖，均不靠换 Token 绕过。
 4. **凭据安全**：明文仅通过宿主秘密管理或受控环境变量注入；不发聊天、不写仓库、URL、日志或命令行实参，不将 PAT 写入旧 JWT 缓存。不要每次请求都重新运行登录脚本。拥有 PAT 不替代业务写入、审批或发布授权。
 
@@ -85,7 +89,7 @@ curl -s -X POST -H @- \
 
 ### 环境选择规则
 
-平台共有 4 个环境：**Prod-US**、**Prod-EU**、**Staging-US**、**Staging-EU**。
+平台共有 4 个环境：**Prod-US**、**Prod-EU**、**Staging-US**、**Staging-EU**。CN 不在本平台内，查 CN 日志见下文「CN 日志查询」。
 
 **环境 → API 基地址映射（确定环境后，所有 API 调用必须使用对应的基地址）**：
 
@@ -204,10 +208,10 @@ curl -s -X POST "$BASE_URL/api/v1/staging-logs/query" ...
 
 **跨平台查询（Prod 旧 ES）**：当 ID 类型与目标平台不匹配时（如用 user_id 查 embedded），旧日志查询流程会通过 Cross-Reference 转换 ID。`staging-logs/query` 不自动转换 ID，也不解析 Cross-Reference 返回的脱敏 ID；使用用户提供的原始 ID 或真实日志关键词。只有脱敏 ID 时，明确说明无法据此搜索 staging 原始日志，不要把它直接放进 `query` 后把空结果当作无日志。
 
-**关键词构造（所有日志查询通用）**：Staging `staging-logs/query` 的自由文本默认搜索 `log` 字段；Prod 的 `query/es`、`query-index` 主要搜索旧 ES 的 `message` 字段。**不确定日志里实际打印的字符串时，必须向用户询问，禁止凭描述猜**——猜空了无法区分"真没日志"还是"关键词错了"。问用户的两种方式（任选其一）：
+**关键词构造（所有日志查询通用）**：Staging `staging-logs/query` 的自由文本默认搜索 `log` 字段；Prod 的 `query/es`、`query-index` 主要搜索旧 ES 的 `message` 字段。**不确定日志里实际打印的字符串时，禁止凭描述猜**——猜空了无法区分"真没日志"还是"关键词错了"。按下面顺序确定关键词：
 
-1. 让用户直接给出关键词（真实的报错字符串、event 名、错误码等）；
-2. 让用户提供对应的代码仓库地址（必要时含子模块路径），由 AI 用 GitLab Blob Search API 在该仓库扫实际的 `log.*("...")` 调用拿到关键词——一行命令模板：
+1. 用户已给出关键词（真实的报错字符串、event 名、错误码等）时直接使用；
+2. 否则先用 `service-catalog-search` 取服务的仓库，再由 AI 用 GitLab Blob Search API 在该仓库扫实际的 `log.*("...")` 调用拿到关键词——一行命令模板：
 
    ```bash
    # 例：扫 iot-service-unified 仓库里跟 "bind" 相关的日志调用
@@ -218,6 +222,8 @@ curl -s -X POST "$BASE_URL/api/v1/staging-logs/query" ...
    ```
 
    拿到 `path:line snippet` 后挑出真实的 `log.info("...")` 字符串，作为查询关键词。不要 clone 仓库——search API 单次返回足够定位。
+
+3. catalog 查不到仓库、或搜索后仍无结果时，才向用户询问关键词或仓库地址，并说明已查过什么。
 
 ##### Staging K8s 日志查询（logs-v2）
 
@@ -230,14 +236,14 @@ Staging-US/EU 的应用日志共享区域级 logs-v2 索引空间。每次查询
 | Staging-US | `aws-390709477306-us-staging/` | `us-eks-staging` |
 | Staging-EU | `aws-390709477306-eu-staging/` | `eu-eks-staging` |
 
-**CN 定位**：CN 当前使用腾讯云，prod 为 `tencent-100014919455-cn-main/`，staging 为 `tencent-100052802231-cn-staging/`，tech-service 为 `tencent-100052802231-cn-tech-service/`。先按 Application 的实际 source / destination 定位；AWS CN 目录仅供历史追溯。不要将下面 Staging-US/EU 的 logs-v2 API、索引或 AWS 凭据直接套用到 CN；CN 日志链路见 `log-ingestion-elasticsearch` 技能。
+**CN 定位**：CN 当前使用腾讯云。prod 有两个集群：老账号的 `tencent-100014919455-cn-main/`（cn-main）和新账号的 `tencent-100052802231-cn-prod/`（catalog `cn-tke-prod`）；staging 为 `tencent-100052802231-cn-staging/`，tech-service 为 `tencent-100052802231-cn-tech-service/`。集群事实以 [`clusters.yaml`](../../delivery/cicd-developer/references/data/clusters.yaml) 为准。先按 Application 的实际 source / destination 定位；AWS CN 目录仅供历史追溯。不要将下面 Staging-US/EU 的 logs-v2 API、索引或 AWS 凭据直接套用到 CN；CN 日志见下文「CN 日志查询」。
 
 **解析 `kubernetes.labels.app`**：
 
 1. 先用 service catalog 的 `backstage.io/kubernetes-id`、`argocd/app-name` 和仓库信息定位服务。
 2. 在 [`DEV/argocd-apps`](https://gitlab.addx.ai/DEV/argocd-apps) 的对应区域目录中找到 Application，读取 `spec.destination.namespace`，并同时兼容单源 `spec.source` 与多源 `spec.sources[]`。从实际参与渲染的 source 中取 `repoURL`、`targetRevision`、`path` / `chart`；遇到 Helm `valueFiles` 的 `$ref` 时，同时追踪对应 `ref` source，不要只读数组第一项。
 3. 把 Application 的 `metadata.labels.app` 只当作候选服务族，**不得直接当作日志过滤值**。ArgoCD 不会把 Application 标签自动传播给所有 Pod。
-4. 跟到源仓库对应 revision/path，读取 Deployment/Rollout/StatefulSet/Job 的 `spec.template.metadata.labels.app`。Helm/Kustomize 或多源组合无法从源文件直接确定最终标签时，检查该 Application 的精确渲染清单或目标集群中的实际 workload；一个 Application 有多个 workload 时，收集所有候选值并按用户要查的组件选择。
+4. 跟到源仓库对应 revision/path，读取 Deployment/Rollout/StatefulSet/Job 的 `spec.template.metadata.labels.app`。Helm/Kustomize 或多源组合无法从源文件直接确定最终标签时，用 ArgoCD 只读 API（`GET /api/v1/applications/{app}/manifests`、`resource-tree`，见 [`argocd`](../../delivery/argocd/SKILL.md)）查该 Application 的精确渲染清单和实际 workload，或用 [`cmdb`](../../infrastructure/cmdb/SKILL.md) 查运行态；staging 开发者可用 [staging kubectl](../../delivery/cicd-developer/references/cluster-access/staging-kubectl.md)（只限 `staging-*` namespace），prod kubectl 仅 SRE/运维执行。一个 Application 有多个 workload 时，收集所有候选值并按用户要查的组件选择。
 5. 查询成功后检查返回记录的 `_source.kubernetes.labels.app`，确认实际值；如返回了 namespace 字段，还要与 Application 的 `spec.destination.namespace` 对账，发现重名 `app` 混入其他 namespace 时立即停止展示。无结果时不能断言标签正确或该时段没有日志；回查 workload 清单或请用户确认组件。
 
 例如 `troubleshooting-staging-us` Application 的标签是 `troubleshooting`，但其 Pod 标签分别是 `troubleshooting-backend`、`troubleshooting-frontend`、`middlequery`。
@@ -250,6 +256,16 @@ Staging-US/EU 的应用日志共享区域级 logs-v2 索引空间。每次查询
 4. 如果查询报连接错误，再调用 `GET /api/v1/staging-logs/ping` 区分 logs-v2 连通性问题与查询条件问题。
 
 当前 `/fields` 只返回字段名/类型，不返回 `app` 的可选值。无法从 catalog、ArgoCD 和 workload 清单确定标签时，先向用户确认；不要无过滤扫描整个共享索引。
+
+##### CN 日志查询
+
+CN 不在本平台的 4 个环境内。链路和入口以 [日志接入说明](../../delivery/cicd-developer/references/logging/README.md) 为准；`log-ingestion-elasticsearch` 是运维接入流程，不用于查日志。
+
+| 环境 | 入口 | 说明 |
+|------|------|------|
+| CN staging | `logs-cn-staging.addx.live` | 日索引 `addx-cn-staging-YYYY.MM.DD`，直写集群内 Elasticsearch；先看实际字段，再按 app / namespace 过滤。入口限办公网/VPN |
+| CN prod（cn-main、cn-prod） | 当前无自助入口，已登记平台缺口 | 经 [ops-escalation](../../delivery/cicd-developer/references/ops-escalation.md) 请运维代查，写明集群、namespace、app、UTC 时间窗、关键词和原始现象。新路由 `prod-cn-tke-2231` 当前 blocked，日志可能未入预期索引 |
+| CN tech-service | 未核实到自助入口 | 同样经 ops-escalation，不要默认复用 prod 或 staging 的链路 |
 
 ##### iot-service 日志加载 + 查询流程（仅 Prod 环境）
 
@@ -367,8 +383,8 @@ user_sn → device_sn
    - 出处不明 → 直接去事件表/日志拉**真实后端枚举**，而不是猜
 
 3. **catalog 找不到 ≠ 不存在**
-   - DataHub / Swagger 列表 / kubectl get 等 catalog 类工具都可能漏收或缓存陈旧
-   - 任何"找不到 X"必须用底层接口兜底验证：information_schema / OpenAPI 直接 list / `kubectl get -A` / etc.
+   - DataHub / Swagger 列表 / service catalog / cmdb 等 catalog 类工具都可能漏收或缓存陈旧（cmdb 数据最多落后约 4.5 小时）
+   - 任何"找不到 X"必须用底层接口兜底验证：information_schema / OpenAPI 直接 list / ArgoCD 只读 API（`manifests`、`resource-tree`）/ `cmdb` / etc.；`kubectl get -A` 仅 SRE/运维执行，开发者需要运维介入时走 [ops-escalation](../../delivery/cicd-developer/references/ops-escalation.md)
    - 兜底确认"真的不存在"之前，不准放弃这条线索
 
 4. **见到 enum / state / code 字段必须查定义，禁止用名字猜**
@@ -450,3 +466,9 @@ curl -s -H @- \
      "$BASE_URL/api/v1/es-data/task-status/$TASK_ID" \
      | jq '{status: .result.data.status, progress: .result.data.progress}'
 ```
+
+## 平台服务协作
+
+- 规划入口 `data` / `@data-desk`，专业分流 `logs`。待正式绑定及验收。
+
+按[平台服务转交流程](../../agent-harness/service-channel-setup/references/service-handoff.md)核对成员并由 AI 在已绑定的 Buzz Channel 提问或提需求。需要平台方动手时，交给已登记的本机 Buzz Agent，结果回原话题。

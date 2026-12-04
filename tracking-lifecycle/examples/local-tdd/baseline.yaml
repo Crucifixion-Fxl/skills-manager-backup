@@ -1,0 +1,20 @@
+# A local lab contract; this is not a snapshot of a company platform release.
+schemaVersion: 1
+kind: baseline
+host: node-lab
+application: tracking_lab
+applicationId: 182
+release:
+  id: 1
+  version: 1-0-0
+  status: 3
+events:
+  - type: SELF_DEFINE
+    trackerType: BASE
+    spm: [kbtv_video_leave]
+    eventName: kbtv_video_leave
+    point: kbtv_video_leave
+    name: Playback page leave
+    parameters:
+      - {name: playback_attempt_id, valueType: string, isRequired: true}
+      - {name: visible_elapsed_ms, valueType: integer, isRequired: true}

@@ -36,35 +36,44 @@ description: Create and review .gitlab-ci.yml files based on GitLab CI best prac
 
 ### Runner Tag 规范
 
+默认 tag 与选择规则以 [gitlab-instance-runners](../gitlab-instance-runners/SKILL.md) 为准，这里不另维护清单：
+
 | Tag | 用途 |
 |-----|------|
-| `sonar-scanner-sg` | 通用 CI 任务（新加坡区域） |
+| `runner` | 常规构建/测试（默认） |
 
-使用 `default.tags` 统一设置：
+使用 `default.tags` 统一设置；需要区域、架构、NAT、GPU 或镜像构建到指定 Harbor 时，按 gitlab-instance-runners
+的速查表和 `cicd-developer` 的 `clusters.yaml -> runner_tags` 换成精确 tag：
 
 ```yaml
 default:
   tags:
-    - sonar-scanner-sg
+    - runner
 ```
 
 ### Docker 镜像规范
 
-通过顶层 `variables:` 统一管理镜像版本，禁止在 job 中硬编码：
+通过顶层 `variables:` 统一管理镜像版本，禁止在 job 中硬编码。CI 镜像用 Harbor `base/` 路径
+（`HARBOR_REGISTRY` 由 runner 注入），不要直接拉 Docker Hub；`base/` 缺该镜像时先提
+`DEV/base-images` 的 `images.yaml` MR 同步：
 
 ```yaml
 variables:
-  PYTHON_IMAGE: python:3.11-slim
-  NODE_IMAGE: node:20-slim
-  GO_IMAGE: golang:1.22-alpine
+  PYTHON_IMAGE: ${HARBOR_REGISTRY}/base/python:3.11-slim
+  NODE_IMAGE: ${HARBOR_REGISTRY}/base/node:20-slim
+  GO_IMAGE: ${HARBOR_REGISTRY}/base/golang:1.22-alpine
 ```
+
+镜像名与 tag 以目标 Harbor `base/` 实际同步结果为准，上面只示意路径形态。
 
 ### ArgoCD GitOps 集成
 
 CI 只负责 Build & Test & Publish，部署通过 ArgoCD GitOps 触发：
 
-- CI 构建镜像 → 推送 Registry → 更新 GitOps 仓库的 image tag
-- ArgoCD 监听 GitOps 仓库变更 → 自动同步到集群
+- CI 构建镜像 → 推送 Harbor `cicd/<env>-<region>/<app>`（纯 Git SHA tag）
+- ArgoCD Image Updater 以 `argocd` write-back 把新 SHA 写回 live Application → ArgoCD 同步到集群
+- CI 不写 GitOps 仓库、不持有 Git 写凭据；部署配置、构建 job 模板与 runner tag 由
+  [cicd-developer](../cicd-developer/SKILL.md) 生成
 - 预览环境：MR 分支自动创建临时 namespace，合并后自动销毁
 
 **红线**：禁止在 CI 中直接 `kubectl apply` / `helm install` 到生产环境。
@@ -233,12 +242,12 @@ lint:
 
 ```yaml
 variables:
-  NODE_IMAGE: node:20-slim
-  GO_IMAGE: golang:1.22-alpine
+  NODE_IMAGE: ${HARBOR_REGISTRY}/base/node:20-slim
+  GO_IMAGE: ${HARBOR_REGISTRY}/base/golang:1.22-alpine
 
 default:
   tags:
-    - sonar-scanner-sg
+    - runner
   interruptible: true
   retry:
     max: 2
@@ -303,35 +312,11 @@ test-frontend:
 - `needs:` 加速 DAG（R2）
 - `artifacts:expire_in:` 控制存储（R12）
 
-#### 2. ArgoCD GitOps 集成
+#### 2. 部署（ArgoCD GitOps）
 
-```yaml
-publish:
-  stage: publish
-  image: docker:24
-  services:
-    - docker:24-dind
-  script:
-    - docker build -t $CI_REGISTRY_IMAGE:$CI_COMMIT_SHA .
-    - docker push $CI_REGISTRY_IMAGE:$CI_COMMIT_SHA
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "main"'
-
-gitops-update:
-  stage: deploy
-  image: alpine/git:latest
-  script:
-    - git clone https://gitlab-ci-token:${GITOPS_TOKEN}@gitlab.addx.ai/engineering/gitops.git
-    - cd gitops/apps/my-service
-    - "sed -i 's|image:.*|image: ${CI_REGISTRY_IMAGE}:${CI_COMMIT_SHA}|' values.yaml"
-    - git commit -am "chore: update my-service to ${CI_COMMIT_SHA}"
-    - git push
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "main"'
-  resource_group: production
-```
-
-**优点**：CI 只构建推送镜像，通过更新 GitOps 仓库触发 ArgoCD 部署（职责分离），`$CI_COMMIT_SHA` 确保镜像可追溯，`resource_group:` 防止并发部署（R15）。
+不要在业务仓 CI 里写部署 job（包括克隆 GitOps 仓库改 tag 再 push）：这需要 Git 写凭据，且与
+Image Updater `argocd` write-back 合同冲突。镜像构建 job（Kaniko、Harbor 路径、runner tag）和
+部署配置统一按 [cicd-developer](../cicd-developer/SKILL.md) 的 Build 流程与 `recipes/ci/` 模板生成。
 
 ## 豁免
 
@@ -348,3 +333,10 @@ gitops-update:
 - [GitLab CI/CD `rules:` keyword](https://docs.gitlab.com/ee/ci/yaml/#rules)
 - [GitLab CI/CD `needs:` keyword](https://docs.gitlab.com/ee/ci/yaml/#needs)
 - [GitLab CI/CD `include:` keyword](https://docs.gitlab.com/ee/ci/yaml/#include)
+
+## 平台服务协作
+
+- Buzz **gitsecops** · `@gitsecops-desk`。GitLab、共享 CI、Runner、缓存、CICD 接入与部署平台问题。
+- Buzz **devops** · `@运维需求处理`。先用相关 skill 自查、自助，做不了的运维、SRE 需求和问题带着证据来：仓库和权限、构建和流水线、镜像、ArgoCD、Vault 权限和密钥、Apollo，以及云资源、网络、DNS、证书、集群和节点、日志和监控平台、线上故障；Agent 自行处理或分发，做不了时转负责人季润丰、吕强、丁哲炜。
+
+按[平台服务转交流程](../../agent-harness/service-channel-setup/references/service-handoff.md)核对成员并由 AI 在已绑定的 Buzz Channel 提问或提需求。需要平台方动手时，交给已登记的本机 Buzz Agent，结果回原话题。

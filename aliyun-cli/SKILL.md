@@ -1,6 +1,6 @@
 ---
 name: aliyun-cli
-description: 通过 aliyun CLI 管理阿里云资源。当用户提到阿里云、ECS、OSS、RDS、SLB、ACK、Redis、CDN、DNS、NAS、VPC、安全组、阿里云账单、函数计算、日志服务，或需要查询/操作阿里云资源时使用。即使用户只说"看看阿里云的机器"、"查一下 OSS 存储桶"、"阿里云这个月花了多少"也应触发。
+description: 通过 aliyun CLI 管理阿里云资源。当用户提到阿里云、ECS、OSS、RDS、SLB、ACK、Redis、CDN、DNS、NAS、VPC、安全组、阿里云账单、函数计算、日志服务，或需要直接查询/操作阿里云资源时使用（主要面向运维，需要本机已有可用 profile）。只想知道某个资源 / IP / 域名在哪个账号、区域时先用 cmdb。
 ---
 
 # aliyun-cli
@@ -124,9 +124,14 @@ aliyun <Service> <Action> --profile <profile> [--region <region>] [--参数名 <
 
 ## 执行流程
 
+### Step 0: 先判断要不要用云 CLI
+
+- 只读定位类问题（某个 IP / 域名 / 实例 / 数据库在哪个云、哪个账号和区域，某账号有多少某类资源，谁对公网开了端口）先用 [cmdb](../cmdb/SKILL.md) 查，不需要各云凭据。cmdb 数据最多落后约 4.5 小时；查不到、不在采集范围或要分钟级实时状态时再用本 skill。
+- 非运维人员且本机没有对应 profile / 凭据：不要引导配置 AK 或长期凭据，改走 cmdb；确实需要运维在云上查询或变更，按 [ops-collaboration-request](../../collaboration/ops-collaboration-request/SKILL.md) 提需求，被运维侧阻塞时走 [ops-escalation](../../delivery/cicd-developer/references/ops-escalation.md)。
+
 ### Step 1: 执行命令
 
-先应用“运行环境路由”。普通环境可直接执行目标命令；如果报错（如 command not found、认证失败、配置缺失），读取 `references/setup.md` 并按引导帮助用户完成安装和配置。Mac `sre-executor` 不得自行安装或配置，wrapper 报错即停止并交由管理员修复。
+先应用“运行环境路由”。普通环境按 Step 2 确认目标后执行命令；如果报错（如 command not found、认证失败、配置缺失），读取 `references/setup.md` 并按引导帮助用户完成安装和配置。Mac `sre-executor` 不得自行安装或配置，wrapper 报错即停止并交由管理员修复。
 
 ### Step 2: 确认操作目标
 
@@ -199,9 +204,9 @@ aliyun <Service> <Action> --help
 ```
 ⚠️ 即将执行写操作：
 
-  Profile: default
+  Profile: <已确认的 profile>
   区域: cn-hangzhou
-  命令: aliyun ecs StopInstance --InstanceId i-abc123 --profile default
+  命令: aliyun ecs StopInstance --InstanceId i-abc123 --profile <已确认的 profile>
 
 确认执行？(y/n)
 ```
@@ -251,14 +256,14 @@ aliyun CLI 列表接口有分页限制，**必须处理分页以确保结果完�
 ```bash
 # 1. 询价（wildcardSpec 可选值见 DescribePricingModule 返回的 wildcardSpec 字段）
 aliyun bssopenapi GetSubscriptionPrice --ProductCode cas --ProductType cas \
-  --SubscriptionType Subscription --OrderType NewOrder --profile default \
+  --SubscriptionType Subscription --OrderType NewOrder --profile <已确认的 profile> \
   --ModuleList.1.ModuleCode wildcardDomainCount \
   --ModuleList.1.Config "wildcardDomainCount:1,wildcardSpec:rap.dv.w" \
   --ModuleList.1.ModuleStatus 1
 
 # 2. 购买（Period 单位为月）
 aliyun bssopenapi CreateInstance --ProductCode cas --ProductType cas \
-  --SubscriptionType Subscription --Period 12 --profile default \
+  --SubscriptionType Subscription --Period 12 --profile <已确认的 profile> \
   --Parameter.1.Code wildcardDomainCount --Parameter.1.Value 1 \
   --Parameter.2.Code wildcardSpec --Parameter.2.Value rap.dv.w
 # 返回 InstanceId（如 cas-cn-xxx）和 OrderId
@@ -279,7 +284,7 @@ aliyun bssopenapi CreateInstance --ProductCode cas --ProductType cas \
 
 ```bash
 # Step 1: 设置域名、验证方式、联系人等
-aliyun cas UpdateInstance --profile default \
+aliyun cas UpdateInstance --profile <已确认的 profile> \
   --InstanceId "cas-cn-xxx" \
   --Domain "*.example.com" \
   --ValidationMethod DNS \
@@ -289,14 +294,14 @@ aliyun cas UpdateInstance --profile default \
   --ContactIdList.1 <ContactId>
 
 # 查询联系人 ID：
-# aliyun cas ListContact --profile default --ShowSize 50
+# aliyun cas ListContact --profile <已确认的 profile> --ShowSize 50
 
 # Step 2: 提交申请
-aliyun cas ApplyCertificate --profile default \
+aliyun cas ApplyCertificate --profile <已确认的 profile> \
   --InstanceId "cas-cn-xxx"
 
 # Step 3: 获取 DNS 验证记录
-aliyun cas GetInstanceDetail --InstanceId "cas-cn-xxx" --profile default
+aliyun cas GetInstanceDetail --InstanceId "cas-cn-xxx" --profile <已确认的 profile>
 # 返回 DomainValidationList 中包含 ValidationKey、ValidationType、ValidationValue
 # 在域名 DNS 服务商添加对应的 TXT 记录
 
@@ -320,7 +325,7 @@ aliyun cas GetInstanceDetail --InstanceId "cas-cn-xxx" --profile default
 用户：看看阿里云上有哪些机器
 
 AI：查询 ECS 实例：
-  [执行 aliyun ecs DescribeInstances --profile default --PageSize 100 --output cols=InstanceId,InstanceName,PublicIpAddress,Status,InstanceType]
+  [执行 aliyun ecs DescribeInstances --profile <已确认的 profile> --PageSize 100 --output cols=InstanceId,InstanceName,PublicIpAddress,Status,InstanceType]
 ```
 
 ```
@@ -332,9 +337,9 @@ AI：找到实例：
 
   ⚠️ 即将执行写操作：
 
-    Profile: default
+    Profile: <已确认的 profile>
     区域: cn-hangzhou
-    命令: aliyun ecs RebootInstance --InstanceId i-abc123 --profile default
+    命令: aliyun ecs RebootInstance --InstanceId i-abc123 --profile <已确认的 profile>
 
   确认执行？(y/n)
 ```
@@ -346,7 +351,7 @@ AI：找到实例：
 AI：RDS 实例: rm-abc123
   连接地址: rm-abc123.mysql.rds.aliyuncs.com
   端口: 3306
-  注意: 数据库密码请通过控制台查看（不在此展示）
+  注意: 数据库密码不在此展示；应用需要时按其 Vault 路径获取（见 vault-kv-manager），不引导去控制台查看明文
 ```
 
 ### Bad
@@ -368,3 +373,9 @@ aliyun oss PutObject ...  ← 应提醒用户使用 ossutil
 | 场景 | 条件 |
 |------|------|
 | 紧急故障恢复 | 用户明确声明紧急情况，可简化确认流程（仍需展示命令） |
+
+## 平台服务协作
+
+- Buzz **devops** · `@运维需求处理`。先用相关 skill 自查、自助，做不了的运维、SRE 需求和问题带着证据来：仓库和权限、构建和流水线、镜像、ArgoCD、Vault 权限和密钥、Apollo，以及云资源、网络、DNS、证书、集群和节点、日志和监控平台、线上故障；Agent 自行处理或分发，做不了时转负责人季润丰、吕强、丁哲炜。
+
+按[平台服务转交流程](../../agent-harness/service-channel-setup/references/service-handoff.md)核对成员并由 AI 在已绑定的 Buzz Channel 提问或提需求。需要平台方动手时，交给已登记的本机 Buzz Agent，结果回原话题。

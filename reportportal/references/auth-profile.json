@@ -7,5 +7,5 @@
   "authContract": "saas-access.md",
   "verification": "source-verified",
   "runtimeVerification": "pending",
-  "deploymentVersion": "unknown"
+  "deploymentVersion": "5.12.0"
 }

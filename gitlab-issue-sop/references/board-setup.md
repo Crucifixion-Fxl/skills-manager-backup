@@ -82,6 +82,7 @@ done
 
 - 原生模式的 Workflow list 只使用 Work Item Status；Label 兼容模式只使用 `status::*`，不混入 priority、area 或 flag。
 - `flag/blocked` 通过 board filter 查看。
+- 状态支线也是 `status::*`：事项改成 `status::on-hold` 或 `status::awaiting-decision` 后，会离开原来的状态列。团队会用到这两种状态时，就在工作流看板上加对应的 list（「暂停」「待决策」）；不加的话，这类事项只会出现在 GitLab 自带的 Open list 里，Open list 也关掉时，在这块看板上就看不到了。`status::awaiting-decision` 的事项同时会指派给拍板人，并且有 @ 他的决策评论，所以拍板人能从通知、「指派给我」和 To-Do 里看到它，不依赖看板。
 - Closed 使用 GitLab 自带 list，不创建 `status::done`。
 - 单个 board 超过 10 个业务 list 时，先检查是否把筛选维度误当成了工作流。
 - 删除 board 不会删除 labels，但删除或改名 label 前要先检查 board 引用。

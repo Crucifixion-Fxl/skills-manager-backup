@@ -11,6 +11,10 @@ description: 帮公司同事安装、使用和诊断 Device Cloud Host 上位机
 
 ## Rules
 
+### Platform routing
+
+This Skill owns Host installation, setup guidance, ordinary usage support and feedback. For real-time Host resolution, SSH connection lifecycle or SSH diagnostics, use the company platform owner [addx:device-cloud](../device-cloud/SKILL.md). Do not infer a live Host target from installation documentation or keep static connection details here.
+
 ### 1. 找到用户当前卡住的阶段
 
 先看 [Host 安装指引](https://device-cloud.builder.addx.live/host-product/install)；该页提供 PROMPT/CLI 两种入口，CLI 命令为：
@@ -39,3 +43,11 @@ npx --yes --registry=https://nexus-sg.addx.live/repository/devt-npm/ devt-host@l
 ### 4. 收尾
 
 用一小段话给用户：当前阶段和证据、下一步可执行操作、已创建或待提交 Issue、仍未知的项目。安装和诊断过程中的埋点由官方 CLI/Host 实现；本 Skill 不用临时 HTTP 请求伪造成功事件，也不上传 prompt、stdout/stderr 或凭据。
+
+## 平台服务协作
+
+- Buzz **devt-users** · `@devt-desk`。上位机与设备云的使用、接入、故障和插件需求，先由 Desk 分诊查重。
+- Buzz **上位机平台** · `@plugin-dev`。已分流的上位机插件开发需求；由平台流程决定是否实施。
+- 规划入口 `testing` / `@testing-desk`，专业分流 `device-cloud`。待正式绑定及验收。
+
+按[平台服务转交流程](../../agent-harness/service-channel-setup/references/service-handoff.md)核对成员并由 AI 在已绑定的 Buzz Channel 提问或提需求。需要平台方动手时，交给已登记的本机 Buzz Agent，结果回原话题。

@@ -3,9 +3,9 @@
 const { ContractError, eventKey } = require('./contracts');
 const { verifyStagingSource } = require('./staging-target');
 
-function verifyEvents(scenario, rows) {
+function verifyEvents(scenario, rows, { allowZeroExpectations = false } = {}) {
   if (scenario?.schemaVersion !== 1 || scenario.kind !== 'scenario' || !Array.isArray(scenario.expectations) ||
-      !scenario.expectations.length || !scenario.expectations.some(x => Number.isInteger(x.count) && x.count > 0) ||
+      !scenario.expectations.length || (!allowZeroExpectations && !scenario.expectations.some(x => Number.isInteger(x.count) && x.count > 0)) ||
       scenario.expectations.some(x => !Number.isInteger(x.count) || x.count < 0) ||
       !Array.isArray(rows)) throw new ContractError('INVALID_SCENARIO', 'positive event expectation and event rows are required');
   const app = String(scenario.applicationId);
@@ -82,9 +82,9 @@ function verifySchemaRows(contract, version, rows) {
   }
 }
 
-function verifyLocal(scenario, capture, contract) {
+function verifyLocal(scenario, capture, contract, options) {
   verifyScenarioScope(scenario, contract);
-  const result = verifyEvents(scenario, capture?.events);
+  const result = verifyEvents(scenario, capture?.events, options);
   verifyContractRows(contract, capture.events);
   return result;
 }

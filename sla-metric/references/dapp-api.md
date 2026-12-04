@@ -24,32 +24,7 @@ Superset (图表) → NocoDB (配置存储) → Grafana (监控告警)
 - **Header**: `Authorization: Bearer <jwt_token>`
 - **基地址**: `https://dapp-api.addx.live`
 
-**获取 JWT Token（会话 Token，推荐）：**
-
-```bash
-POST /api/v1/auth/token/session
-Content-Type: application/json
-
-{"username": "user@company.com", "expire_hours": 12}
-
-# 返回: {"data": "eyJ..."}
-```
-
-- `expire_hours` 可选，默认 12 小时
-- Token 过期后需重新获取
-
-**获取 JWT Token（长期 Token）：**
-
-```bash
-POST /api/v1/auth/token/generate
-Content-Type: application/json
-
-{"username": "user@company.com", "token_type": "user"}
-
-# 返回: {"data": "eyJ..."}
-```
-
-- 长期 Token 过期时间 2099 年，适合配置到环境变量 `DAPP_TOKEN` 中
+**获取 JWT Token：** 按 [dapp owner](../../dapp/SKILL.md) 由宿主私有注入 `DAPP_TOKEN`，或走 owner 记录的飞书登录。不要按用户名调用签发 Token 的接口，那等于冒用他人身份。
 
 ### 端点
 
@@ -363,7 +338,7 @@ dapp 使用飞书 OAuth 授权登录，适用于手动操作场景：
 | 新增 SLA 指标 | SLA 指标列表页 → 左上角【新增SLA指标】 |
 | 编辑 SLA 指标 | 详情页 → 右上角【操作】→【编辑SLA指标】 |
 | 搜索 | 列表页 → 搜索框（关键字/业务域/应用域） |
-| 构建 Grafana 资源 | 详情页 → 构建按钮（幂等操作）。链接：`https://dapp.addx.live/sla_metric?sub=metric&id={Id}&action=view` |
+| 构建 Grafana 资源 | 详情页 → 构建按钮（幂等操作），由 AI 用 web-access 代点并回读结果。链接：`https://dapp.addx.live/sla_metric?sub=metric&id={Id}&action=view` |
 
 ## 源码参考
 

@@ -1,14 +1,20 @@
 ---
 name: sla-alert-analysis
-description: "SLA 告警拉取与分析 Skill。当用户提到告警查询、告警分析、SLA 指标异常排查、查看 firing 告警、拉取告警事件时使用此 skill。也适用于用户想通过 Superset 执行 SQL 查询来辅助排查问题的场景。只要用户提到'告警'、'alert'、'SLA'、'指标异常'、'排查'、'superset 查询'、'离线率'、'成功率'、'OTA'、'推送'、'绑定'、'直播'、'churn'等关键词，都应该使用这个 skill。"
+description: "dapp SLA 指标告警的拉取与分析 Skill。当用户要查 dapp SLA 指标的 firing 告警、拉取告警事件、分析 SLA 指标（如离线率、成功率、OTA、推送、绑定、直播、churn 等聚合指标）异常时使用，也适用于为此通过 Superset 执行 SQL 下钻。单个设备或用户的问题排查用 troubleshooting；PagerDuty、vmalert 等基础设施告警用 sre-agent。"
 ---
 
 # SLA 告警拉取与分析
 
+## 统一 CLI 认证入口
+
+Superset 已有凭据继续原用法；缺少旧凭据的交互任务，AI 按 [Superset owner](../../data/superset/SKILL.md) 安装/复用公司 CLI、默认 profile、应用目录和原 Cookie。运行本 Skill 原 SQL 脚本时设置 `SUPERSET_AUTH_MODE=cli`，参数及输出格式保留，原 CSRF/Referer 与只读约束由 owner 执行；不需要手工复制 JWT。目标数据库仍从业务上下文选择，不选不相关数据库，不以登录代替数据权限。原 dapp/其他数据源认证各自独立，CLI失败不切回旧账号。
+
 ## Description
 
 This skill helps the assistant fetch SLA alert events and analyze abnormal metrics.
-Use it when users ask about alert lookup, SLA troubleshooting, firing events, or metric anomaly analysis.
+Use it when users ask about dapp SLA metric alerts: alert lookup, firing events, or aggregated SLA metric anomaly analysis.
+
+边界：单个设备 / 用户 / 订单的问题排查（如"这台设备绑定失败"）用 `troubleshooting`；PagerDuty、vmalert 等基础设施告警用 `sre-agent`。本 Skill 只处理 dapp SLA 指标告警及其 Superset 下钻。
 
 ## Rules
 
@@ -43,14 +49,14 @@ Use it when users ask about alert lookup, SLA troubleshooting, firing events, or
 脚本依赖以下凭据/配置：
 
 - `SLA_API_TOKEN`（必填）— SLA Metric API token
-- `SUPERSET_USERNAME`（必填）— Superset 账号
-- `SUPERSET_PASSWORD`（必填）— Superset 密码
+- `SUPERSET_USERNAME`（原密码路径需要）— Superset 账号
+- `SUPERSET_PASSWORD`（原密码路径需要）— Superset 密码
 - `SLA_API_BASE_URL`（可选）— 默认 `https://dapp-api.addx.live`
 - `SUPERSET_BASE_URL`（可选）— 默认 `https://superset-us.addx.live`
 
 ## 凭据配置
 
-认证唯一正本：[dapp](../../dapp/SKILL.md)与[Superset](../../data/superset/SKILL.md)。日常访问交给 `web-access`；本 Skill 仅消费宿主私有注入的 `SLA_API_TOKEN`、`SUPERSET_USERNAME`、`SUPERSET_PASSWORD` 及选定实例配置，不收集密码、不读取本地 password/.env/MCP 缓存，不另写登录或 Token 申请教程。缺少凭据时按对应平台 owner 恢复，不换身份或扫描缓存。脚本仅使用已注入环境，原有密码文件和 .env 自动查找已移除。
+认证唯一正本：[dapp](../dapp/SKILL.md)与[Superset](../../data/superset/SKILL.md)。日常访问可走 Superset owner 的统一 CLI 原 Cookie 路线；原认证模式继续消费宿主私有注入的 `SLA_API_TOKEN`、`SUPERSET_USERNAME`、`SUPERSET_PASSWORD` 及选定实例配置，不收集密码、不读取本地 password/.env/MCP 缓存，不另写登录或 Token 申请教程。缺少凭据时按对应平台 owner 恢复，不换身份或扫描缓存。脚本仅使用已注入环境，原有密码文件和 .env 自动查找已移除。
 
 ---
 
@@ -178,7 +184,7 @@ bash <skill-path>/scripts/list_metrics.sh
 
 ```bash
 # Fetch firing alerts in the last 24 hours
-bash <skill-path>/scripts/fetch_alerts.sh --since $(date -v-24H +%s) --compact
+bash <skill-path>/scripts/fetch_alerts.sh --since $(python3 -c 'import time; print(int(time.time()) - 86400)') --compact
 
 # Filter by metric name
 bash <skill-path>/scripts/fetch_alerts.sh --metric "dynamic_expiration_churn_rate_free_trial" --compact
@@ -344,8 +350,8 @@ bash <skill-path>/scripts/run_sql.sh --sql "SELECT * FROM table" --db 2 --schema
 ```
 
 **环境变量：**
-- `SUPERSET_USERNAME` — 必须
-- `SUPERSET_PASSWORD` — 必须
+- `SUPERSET_USERNAME` — 原密码路径需要
+- `SUPERSET_PASSWORD` — 原密码路径需要
 - `SUPERSET_BASE_URL` — 可选，默认 `https://superset-us.addx.live`
 
 **已知数据库列表：**

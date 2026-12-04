@@ -213,11 +213,27 @@ Each open work item has exactly one of:
 | `status::in-progress` | Assignee is executing the work |
 | `status::in-review` | Deliverable is under review or verification |
 | `status::on-hold` | Work is deliberately paused; record why, the decision owner, and a review date |
+| `status::awaiting-decision` | Work can continue as soon as a named person decides; that person is the assignee and the latest comment asks for the decision |
 
 The canonical flow is `triage -> backlog -> ready -> in-progress -> in-review -> Closed`. A factual
 rollback in workflow may move backward, but its reason must be appended as a progress comment.
 `status::on-hold` is a side branch from any open state; when resuming, restore the factual active
 status and comment on the reason. There is no `status::done`; completion is the native Closed state.
+
+`status::awaiting-decision` is also a side branch. An agent or person who has done what they can
+and needs a choice, approval, or trade-off from someone else moves the work item there; unlike
+`flag/blocked`, the work resumes as soon as that person answers. In one change: replace the open
+`status::*` with `status::awaiting-decision`, set the assignee to the decider (by default whoever
+handed the work over; otherwise the project or Issue owner), and append the decision comment from
+[Status Workflow](status-workflow.md#statusawaiting-decision). The decider replies, restores the
+factual active status (normally `status::in-progress`), and assigns the work back. Do not use it as
+a parking state: no decider or no concrete question means `flag/blocked` or `status::on-hold`.
+The rule applies to every open work item in Label compatibility mode, whichever board shows it.
+Consumers: the 待决策 column and overview of the project boards in the GitLab workbench
+(`DEV/gitlab-workbench`), the assignee's own to-do list, and any native GitLab workflow board that
+adds a `status::awaiting-decision` list. A native board without that list shows such items only
+in its Open list ([Board Setup](board-setup.md#配置检查)). Governance owner: the workbench
+maintainers. Retire only after no open work item carries it and those columns and lists are removed.
 
 ### Closed research disposition: `resolution::abandoned`
 

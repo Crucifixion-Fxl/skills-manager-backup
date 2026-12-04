@@ -1,6 +1,6 @@
 ---
 name: superset-periodic-report
-description: 基于 Superset 的周期性数据分析与报告生成框架。触发后必先检查与 SKILL 同目录的 .env（Superset 凭据）与 .local-config.md 是否存在且可用；缺失则仅口头引导补齐，禁止调 API。从看板拉取指标数据生成数据报告，验证数据口径，交叉分析多表一致性，分析错误码/失败率/恢复率/漏斗丢弃率。当用户提到以下关键词时触发：数据报告、业务指标周期报告、SLA 数据报告、生成数据报告、更新数据报告、绑定周期报告、拉取看板数据、chart 数据、数据口径验证、交叉分析、去重逻辑、错误码分析、失败率分析、恢复率、丢弃率、漏斗分析。注意：工作日报/周报请使用 standup-writer skill；实时告警排查请使用 sla-alert-analysis skill；用户原声/评论类 VOC 分析请使用 voc-analysis skill。
+description: 基于 Superset 的周期性数据分析与报告生成框架。触发后先核对 Superset owner 的原凭据或统一 CLI 登录及 .local-config.md；缺业务配置则停止，不臆造查询目标。从看板拉取指标数据生成数据报告，验证数据口径，交叉分析多表一致性，分析错误码/失败率/恢复率/漏斗丢弃率。当用户提到以下关键词时触发：数据报告、业务指标周期报告、SLA 数据报告、生成数据报告、更新数据报告、绑定周期报告、拉取看板数据、chart 数据、数据口径验证、交叉分析、去重逻辑、错误码分析、失败率分析、恢复率、丢弃率、漏斗分析。注意：工作日报/周报请使用 standup-writer skill；实时告警排查请使用 sla-alert-analysis skill；用户原声/评论类 VOC 分析请使用 voc-analysis skill。
 ---
 
 # Superset 周期报告 — 数据分析与周报通用框架
@@ -22,7 +22,11 @@ description: 基于 Superset 的周期性数据分析与报告生成框架。触
 
 ## 配置
 
-### 凭据（.env）
+### 认证入口
+
+复用 [Superset owner](../superset/SKILL.md) 的认证能力。已有合法用户名/密码或显式 JWT 路径继续原用法；没有旧凭据时由 AI 调用已发行统一 CLI，取得原 Cookie 并核验本人，不要求额外创建 `.env` 或复制 Token。Chart/Data、SQL 与元数据的私有入口见 [owner 契约](../superset/references/saas-access-sso.md)。CLI 失败不自动回退旧身份。
+
+### 原用户名/密码路径（可选 .env）
 
 ```
 SUPERSET_URL=<superset_url>
@@ -40,7 +44,7 @@ SUPERSET_PASSWORD=<password>
 
 本 Skill **一旦被触发**，在发起**任何** Superset 登录、`chart/data`、SQL Lab 或其它 API 调用**之前**，必须先完成下列检查；**不通过则仅口头引导用户补齐配置，禁止继续调 API**。
 
-1. **凭据**：`SUPERSET_URL`、`SUPERSET_USERNAME`、`SUPERSET_PASSWORD` 必须可用且非空。优先读取与 `SKILL.md` **同目录**的 `.env`（见「配置」节变量名）；若无 `.env`，则确认当前执行环境已 `export` 上述变量且已核实非空。缺失或仍为占位符 → **停止**，说明在同目录创建 `.env` 并填入三项，**不得**执行 login。
+1. **认证**：确定目标实例后复用 owner 的合法现有凭据，或由 AI 完成统一 CLI 登录、目录选择和 Superset 本人核验。选原用户名/密码路线时继续按本节 `.env`/宿主变量要求检查；选 CLI 原 Cookie 路线时不要求用户名密码。认证未成功则停止，不更换身份绕过。
 2. **`.local-config.md`**：与 `SKILL.md` **同目录**下文件必须**存在**。不存在 → **停止**，说明需新建 `.local-config.md` 并写入目标业务域的表名、Dataset ID、Chart ID、看板链接等（可对照团队已有业务域示例结构），**不得**臆造 ID 调 API。
 
 仅当前置条件全部满足后，才进入 Rule 2 及之后的步骤。
@@ -49,9 +53,9 @@ SUPERSET_PASSWORD=<password>
 
 每个业务域的数据源（表名、Dataset ID、Chart ID、字段名、看板链接）存放在同目录 `.local-config.md`。**执行任何查询前必须先读取该文件**，获取目标业务域的具体配置。若某业务域为 TODO：仅在前置凭据（Rule 1）已就绪时，方可通过 Superset API 探索 chart/dataset 并回填 `.local-config.md`；若凭据未就绪，只引导配置，不调 API。
 
-### Rule 3 — 认证三步不可省略
+### Rule 3 — 按原认证路线保持会话与 CSRF
 
-必须按顺序执行：JWT Token → CSRF Token（带 cookie jar）→ 后续请求携带全部凭证。缺少任何一步都会导致 403/CSRF 错误。
+统一 CLI 路线使用 owner 原 Cookie 和 `/api/v1/security/csrf_token/`，自动保留会话轮换并携带原 CSRF/Referer；用户名密码路线继续 JWT → CSRF → Cookie jar。两种方式都走原 API/权限，不能把 Authentik Access Token 直接发给 Superset。
 
 ### Rule 4 — 注意 Dataset 默认时间范围
 
@@ -70,7 +74,7 @@ SUPERSET_PASSWORD=<password>
 - 只允许 SELECT，禁止 DDL/DML
 - 大表查询必须加分区过滤（如日期分区）
 
-## Superset 认证（三步）
+## 原用户名/密码认证（三步）
 
 ```bash
 COOKIE_JAR="/tmp/superset_cookies.txt"

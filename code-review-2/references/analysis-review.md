@@ -26,7 +26,22 @@
 
 ### Step 2: 内容质量审查
 
+**跨仓库源码依赖**：代码/依赖/构建/测试/生成发布脚本/CI 变更时，按
+[跨仓源码依赖专项](cross-repository-source-dependency-review.md) 复核 Step 0.6b 的候选与消费链。
+固定 SHA、Nexus URL 或 Bazel 规则不自动豁免；级别取中央策略和可信当前时间。
+
+同一代码范围执行 [Git submodule 依赖专项](git-submodule-dependency-review.md)：
+独立核实固定 head gitlink 或支持的动态子模块链路；内容仅为接口、二进制或数据
+不豁免依赖机制。只出现声明文字不确认违规。同一项命中两个专项时合并报告两个标签。
+
+
 读懂变更内容后，按 `/architect` 定义的标准评判质量。Review 不定义标准，只执行评判。
+
+本次改动可能涉及 UI 文案或样式时，先按 [UI 硬编码门禁](ui-hardcoding-review.md)
+核对中央启用范围；默认未启用，未接入仓库和同仓无关改动跳过 U1/U2，不产生专项警告。
+只有范围内才检查展示文案与字体/大小（字号与固定尺寸）/间距/颜色及其真实来源；
+按中央 `rules.ui_hardcoding` 区分 warning、block、disabled：warning 报告问题，
+仅 block 的确认违规阻断，C1 等原规则独立判断。纯逻辑任务不启用本专项。
 
 **生产代码变更的硬性要求**：只要 diff 涉及功能代码，Step 2 必须先做实现风险审查，不能只查文档一致性、契约漂移或测试覆盖。
 公司安全合规规则以 [`../security-compliance-review/SKILL.md`](../../../security/security-compliance-review/SKILL.md) + [`../security-compliance-review/references/REFERENCE.md`](../../../security/security-compliance-review/references/REFERENCE.md) 为 SSOT；跨真实信任边界的代码漏洞机理与攻击类以 [`../codebase-vulnerability-analysis/SKILL.md`](../../../security/codebase-vulnerability-analysis/SKILL.md) 为 SSOT。
@@ -95,8 +110,8 @@
 
 产品固件的代码、依赖、构建、版本、发布配置变更即触发，哪怕没有安全关键词；固件线索或用户
 明确要求也触发。调用前读取 [固件安全路由](firmware-security-routing.md)，再按
-`firmware-security-compliance` 的 S1–S10 / RL-01–RL-15 SSOT 执行。缺少该 specialist 时继续常规
-安全审查，但产品基线标未完成；专项缺口、pre-existing、`/override` 和输出映射按路由规则处理。
+`firmware-security-compliance` 的 S1–S10 / RL-01–RL-15 SSOT 执行。缺少该 specialist 时继续本次相关范围的常规安全
+审查，并说明该范围未由专项核验；整机基线仅在明确请求或独立调用时标记未完成。专项缺口、pre-existing、`/override` 和输出映射按路由规则处理。
 
 ##### 项目内 review skill 专项（若 Step 0.5 发现）
 
@@ -161,10 +176,12 @@
 - 漏斗链路是否完整（入口 → 转化 → 结束/放弃）
 - 指标定义是否可量化、有告警阈值
 - 与 Tracker Manager 现有埋点是否有对照（避免重复）
+- **埋点行为证据**：启用了中央埋点评论的 MR，按[埋点行为与证据](local-tracking-evidence.md)说明新旧行为。没有本次采集证据时只作提示。
 - **埋点变更发布状态校验**：diff 修改 tracking 配置、版本或事件调用点时，按
   [`references/tracking-event-publish-review.md`](tracking-event-publish-review.md)
   提取 YAML 与代码两侧变更，要求所有事件在精确版本已发布；不得因只改代码而跳过。
 - **PRD 功能是否被埋点实现**（`[PRD-OBS-TRACK]`）：上一条用 `tracker-publish-check.js` 检查 diff 里已改点位是否 `releaseStatus=3`。本条从 MR 关联 issue 的 PRD 出发，核对 observability 是否覆盖这次要交付的功能，再核对代码调用点。步骤、跳过条件和审查日见 [`references/prd-observability-tracking-review.md`](prd-observability-tracking-review.md)。
+- **生产线 feature 埋点门禁**（`[RELEASE-TRACK]`）：feature MR 合入 `master`、`release/*` 或作为生产线的 `main` 时，关键链路每个事件要有 head 上的调用点 `file:line`，并有测试环境实际上报的验证证据，两项缺口都是确定性红线；测试环境看板缺口在审查日 2026-12-10（含）前只记 ⚠️ 建议改进、不得因此改「是否应通过」，2026-12-11 起为确定性红线。适用判定与证据规则见 [`references/release-feature-tracking-review.md`](release-feature-tracking-review.md)。 符合 `release-feature-tracking-review.md` §2.2.1 的 Engagement H5 支付事件接受模拟 E2E 证据，按事件范围判定，不要求实际支付取证。 中央策略 `internal_system_projects` 列出的内部系统（如 `data/troubleshooting`）不要求埋点和看板，整条门禁跳过，见 `release-feature-tracking-review.md` §1.0。
 - Prometheus 指标是否有对应的后端代码（至少标注实现计划）
 - **Observability 本地契约**（新增条）：每个 `observability.md` 中定义的 alert/dashboard PromQL 必须有对应的 `e2e/observability-local/verify.sh` 断言。未覆盖 = 🔴 不通过。参考 `prom-grafana-dev` skill。
 
@@ -221,6 +238,13 @@ diff 涉及 App UI 源文件且新增/修改行命中 UI 构件时，读取
 [`references/app-ui-a11y-testability-review.md`](app-ui-a11y-testability-review.md)，只审查净新增或修改的 UI 元素。
 T1 高置信缺稳定测试标识仍是确定性红线，T2 与阶段一 A1–A5 为警告；测试标识和屏幕阅读器标签是不同维度。
 
+#### 权限与隐私文案 — 条件专项
+
+diff 命中 Step 0「权限与隐私」分类时，读取
+[`references/permission-privacy-copy-review.md`](permission-privacy-copy-review.md)，只审查新增或修改的权限声明、
+运行时申请、权限/隐私文案、同意默认值和数据流。未披露的数据使用、数据共享类同意默认勾选经 Step 4 `confirmed`
+后才是红线；用途错配为 P1，死声明为 P2。占位符等资源结构问题仍归 i18n 专项。
+
 #### 代码中文字面量 — 条件专项
 
 源码变更命中 C1 范围时读取 [`references/code-chinese-literal-review.md`](code-chinese-literal-review.md)，只检查 diff
@@ -266,6 +290,7 @@ Observability (observability.md + 埋点/指标代码)
 | 代码 → 可观测 | 已实现功能可观测 | 核心流程有埋点设计；错误路径有日志 |
 | Issue → MR | `[ISSUE-ALIGN]` | Issue 的每条验收标准在 diff 中有 `file:line` 实现或标明非本 MR 职责；无与 Issue 矛盾的实现。级别按 [`issue-mr-alignment-review.md`](issue-mr-alignment-review.md) 的审查日 |
 | Issue PRD → observability → 埋点 | `[PRD-OBS-TRACK]` | 本 MR 要交付的 PRD 功能在 observability 里有决策问题或必要事件，且代码有 `file:line` 调用点。级别按 [`prd-observability-tracking-review.md`](prd-observability-tracking-review.md) 的审查日 |
+| 生产线 feature → 关键链路埋点 → 测试环境 | `[RELEASE-TRACK]` | 合入生产线分支的 feature：关键链路事件有 `file:line` 调用点、测试环境验证证据和测试环境看板。级别按 [`release-feature-tracking-review.md`](release-feature-tracking-review.md) 与中央策略 符合 `release-feature-tracking-review.md` §2.2.1 的 Engagement H5 支付事件接受模拟 E2E 证据，按事件范围判定，不要求实际支付取证。 |
 
 同一 MR 交付用户可见功能时，再核这条链。它不替换上面的 US 追溯，步骤以该参考为准：
 

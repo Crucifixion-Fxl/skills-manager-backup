@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "capability": "literal-redacted-source/v1",
+  "tool": "read_review_source",
+  "flag": "CODE_REVIEW_SOURCE_LITERAL_PROJECTION_ENABLED",
+  "operations": [
+    "gitlab-file",
+    "gitlab-search"
+  ]
+}

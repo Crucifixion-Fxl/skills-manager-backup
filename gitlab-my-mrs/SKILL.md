@@ -19,7 +19,7 @@ GitLab 提供全局 `/merge_requests` 端点，配 `scope=created_by_me&state=op
 
 ```bash
 # 全量拉取（自动翻页）
-glab api --paginate "merge_requests?state=opened&scope=created_by_me&per_page=100&order_by=updated_at&sort=desc" > /tmp/my-open-mrs.json
+glab api --hostname gitlab.addx.ai --paginate "merge_requests?state=opened&scope=created_by_me&per_page=100&order_by=updated_at&sort=desc" > /tmp/my-open-mrs.json
 ```
 
 返回是 JSON 数组。每条已包含扫描所需的全部信号，**不要**再逐条去 list 端点重查：
@@ -47,7 +47,7 @@ list 端点**不带** `head_pipeline`，如果用户明确要看 CI，**并行**
 # 仅在需要 pipeline 状态时执行
 jq -r '.[] | "\(.project_id) \(.iid)"' /tmp/my-open-mrs.json | \
   while read PID IID; do
-    (glab api "projects/${PID}/merge_requests/${IID}" | \
+    (glab api --hostname gitlab.addx.ai "projects/${PID}/merge_requests/${IID}" | \
        jq -r --arg key "${PID}/${IID}" \
          '"\($key)\t\(.head_pipeline.status // "none")\t\(.head_pipeline.web_url // "-")"') &
   done
@@ -176,7 +176,7 @@ glab mr close 184  # 3 周没动了，关了
 
 ```bash
 for repo in DEV/k8s DEV/argocd-apps ...; do
-  glab api "projects/$(url-encode $repo)/merge_requests?state=opened"
+  glab api --hostname gitlab.addx.ai "projects/$(url-encode $repo)/merge_requests?state=opened"
 done
 ```
 
@@ -186,7 +186,7 @@ done
 
 ## 注意事项
 
-- **翻页**：当前用户 open MR 通常 < 50 条，`per_page=100` 一页够用；超过时 `glab api --paginate` 自动处理。
+- **翻页**：当前用户 open MR 通常 < 50 条，`per_page=100` 一页够用；超过时 `glab api --hostname gitlab.addx.ai --paginate` 自动处理。
 - **时区**：API 返回 UTC，计算年龄时和本地 `date -u` 对齐。报告里写相对时间用户更容易读。
 - **Project 命名**：`references.full` 形如 `DEV/k8s!337` 是跨仓库稳定标识，比 `project_id` 对用户友好，报告里用这个。
 - **用户自 glab 推断**：`glab auth status` 的 "Logged in as XXX" 就是要扫的用户，不需要再问。如果 `glab` 未登录，直接报错让用户 `glab auth login`。

@@ -67,7 +67,9 @@ A4x 运维 AI 的"动作前必检"清单。**不是教学文档**，是 AI 在�
 **禁止**：
 
 - RDS / ElastiCache / OpenSearch 开 `PubliclyAccessible: true`
-- SG 入站规则 `0.0.0.0/0`（除非是面向 C 端服务的 ALB，仍要挂 WAF）
+- SG 入站规则 `0.0.0.0/0`，只有两种面向 C 端的公网入口除外：
+  - HTTP(S) 入口的 ALB，必须挂 WAF；
+  - 设备或客户端直连的非 HTTP L4 入口（NLB 前端 SG，或只挂在该入口专用节点上的 SG；WAF 不适用）：只开放该协议的服务端口，不加到共享 SG 或节点通用 SG 上，并在部署记录里写明端口、挂载对象和 operator 确认。
 - 把"调试方便"作为开公网理由——用 `kubectl port-forward` 或 VPN
 
 ---
@@ -76,17 +78,14 @@ A4x 运维 AI 的"动作前必检"清单。**不是教学文档**，是 AI 在�
 
 来源：Codex 全局 `AGENTS.md` §Network Safety Red Lines + k8s 事故复盘 / plans。
 
-### 2A. 新 workload 需要稳定出口 IP（白名单场景）
+### 2A. 工作负载的私网与稳定 NAT 出口
 
-1. **不要新建** `<workload>-egress` 专用 NodePool，**也不要**继续用 `sentry-egress` 这种窄化名——通用名 `nat-egress`
-2. 先在目标集群目录看现有 NAT 出口池（`clusters/<cluster>/karpenter/nat-egress.yaml`，或 `kubectl get nodepool`）。当前已有 `nat-egress.yaml` 的 EKS 集群很多，**不要靠记忆维护列表**，直接查：
-   ```bash
-   find ~/Project/A4x/k8s/clusters -path '*/karpenter/nat-egress.yaml' -printf '%P\n' | sort
-   ```
-   没有专用 NAT 池的新集群，新建时统一命名 `nat-egress`。
-3. 已有 `nat-egress` 时直接给 Pod 加 `nodeSelector` + 匹配 toleration；容量不够 bump 现有池 `spec.limits`，不新建
-4. 遇到窄化名做联动 MR 改成 `nat-egress`：k8s 仓 + 各消费者仓 + skills/docs，分开 MR、按顺序合并
-5. **必须验证**：Pod 内 `curl checkip.amazonaws.com`，与 `aws ec2 describe-nat-gateways` 的 PublicIp 交叉核对
+以 [应用接入 NodePool](../../delivery/cicd-developer/references/nodepool-placement.md) 为放置合同：**所有应用默认使用私有子网和稳定 NAT 出口**。计算池用途和网络出口分别判断，不把 `nat-egress` 当作所有业务的通用池，也不为单个工作负载新建 egress 池。
+
+1. 根据负载用途、镜像架构、Spot/on-demand 和恢复要求选择已有能力池；普通应用优先采用符合要求的 shared 池。存量迁移保留既有架构和容量类型，例外按放置合同处理。
+2. 同时核对 Git 声明和 live 的 NodePool → NodeClass、网络标签、taint、容量、子网及路由；池名、Ready 状态或某个节点在私网都不能证明后续供给始终走 NAT。仅经验证的私网供给可带 `network.addx.io/egress: private-nat`，不要给旧公网节点补标签。
+3. 目标池尚无合格私网供给时，记录独立平台前置条件；应用接入不得顺带创建或扩容池、去 taint、切换 NodeClass 或退回公网节点。平台变更先盘点现有消费者与节点替换影响，再按独立 GitOps 流程评审和执行。
+4. 网络验收须核对实际子网、路由、NAT 和目标访问限制，并从实际目标 Pod 有超时地执行 `curl -4 https://checkip.amazonaws.com`，与相应云账号和区域的 NAT 固定出口 IP 交叉核对；内网、peering 和 endpoint 流量按实际路由验证。
 
 ### 2B. NAT 路由配置
 
@@ -102,7 +101,7 @@ A4x 运维 AI 的"动作前必检"清单。**不是教学文档**，是 AI 在�
 
 ### 2D. 把工作负载迁到私有子网池前——peering 路由 parity 预检
 
-来源：2026-06-10/11 连环事故 **4 例**（302/740/002 ESO→Vault + cn-dev ESO→builder Vault + cn-dev repo-server→内部 Harbor OCI），全因「把消费者迁到私有子网池后，私有子网路由表缺到依赖所在 VPC 的 peering 路由」。详见 memory `private-subnet-peering-route-gap-vault-eso-incident`。
+来源：2026-06-10/11 连环事故 **4 例**（302/740/002 ESO→Vault + cn-dev ESO→builder Vault + cn-dev repo-server→内部 Harbor OCI），全因「把消费者迁到私有子网池后，私有子网路由表缺到依赖所在 VPC 的 peering 路由」。
 
 把任何 Pod 迁到**私有子网池**（`nat-egress` / `cicd-system` / `crossplane-providers` 等走 NAT 的池，或改 DRC/values `nodeSelector` 让它落私有节点）**之前**，核对它的跨 VPC 依赖在池的**每一张**私有子网 RT 里都有 peering 路由：
 
@@ -121,11 +120,13 @@ A4x 运维 AI 的"动作前必检"清单。**不是教学文档**，是 AI 在�
 
 ### §3 Git 与 MR
 
-来源：memory `feedback_no_direct_push` / `feedback_glab_cross_repo_id` / `use-worktree-for-shared-repos` / `engineering-skills-mr-doc-link-check` / `new-gitlab-repo-runner-gotchas`。
+来源：历史事故与评审反馈。
 
 ### 3A. 直推 master/main：禁止
 
 所有变更走 MR：建分支 → 推送 → 创建 MR → 用户审核合并。紧急修复也不豁免（曾因直推 master 删 ArgoCD Ingress 全集群挂）。
+
+唯一例外：[cloud-cost-optimization](../cloud-cost-optimization/SKILL.md) 把扫描产物写入 `DEV/finops-optimization` 的数据目录 `scans/` 与 `registry/findings.json` 时直接提交 master（纯数据产物）；同仓库的 `knowledge/` 和其他文件仍走 MR。
 
 ### 3B. glab 跨仓库 MR 操作
 
@@ -146,13 +147,13 @@ glab api --method PUT "projects/<project_id>/merge_requests/<iid>" --field "desc
 主 checkout 会被并发 AI 进程切走分支导致 commit 错乱。**必须**用 git worktree：
 
 ```bash
-cd ~/Project/A4x/k8s
+cd <k8s checkout>
 git fetch origin
-git worktree add ~/Project/A4x/k8s.<topic> -b <branch> origin/master
-cd ~/Project/A4x/k8s.<topic>     # 所有 edit/commit/push 都在这里
+git worktree add <k8s checkout>.<topic> -b <branch> origin/master
+cd <k8s checkout>.<topic>     # 所有 edit/commit/push 都在这里
 # 完成后
-cd ~/Project/A4x/k8s
-git worktree remove ~/Project/A4x/k8s.<topic>
+cd <k8s checkout>
+git worktree remove <k8s checkout>.<topic>
 git worktree prune
 ```
 
@@ -184,7 +185,7 @@ default:
 
 ### §4 GitOps 边界
 
-来源：memory `us-staging-ingress-not-gitops` / `apisix-apply-no-delete` + cicd-developer 的"CI 不部署"红线。
+来源：历史事故与评审反馈 + cicd-developer 的"CI 不部署"红线。
 
 ### 4A. CI 禁止部署动作
 
@@ -225,7 +226,7 @@ curl -X DELETE -H "X-API-KEY: $ADMIN_KEY" http://127.0.0.1:9180/apisix/admin/con
 
 ### §5 Namespace 与替换
 
-来源：memory `feedback-no-overwrite-existing`。
+来源：历史事故与评审反馈。
 
 部署新 Application / Helm release 前：
 
@@ -238,7 +239,7 @@ curl -X DELETE -H "X-API-KEY: $ADMIN_KEY" http://127.0.0.1:9180/apisix/admin/con
 
 ### §6 ESO 与 Vault 路径
 
-来源：memory `eso-shared-target-secret-antipattern` + cicd-developer 的"禁止多个 ExternalSecret 写同一个 target Secret"红线 + 路径选择决策树。
+来源：历史事故与评审反馈 + cicd-developer 的"禁止多个 ExternalSecret 写同一个 target Secret"红线 + 路径选择决策树。
 
 ### 6A. 多 ES 共享 target Secret = 反模式
 
@@ -272,13 +273,13 @@ kubectl -n <ns> get externalsecret \
 - 用 `secret/{env}/app/shared/*` 当共享区（违反 app 路径 == app 所有权）
 - 跨 pre/prod 用 Maintainer+ token 给 Developer 代跑（policy 灰区，要 prod 就申请权限）
 
-跨 app 共享第三方凭证 → 当平台组件放 `secret/cicd/<service>/<credential>`，找运维开针对子路径的只读 policy。
+跨 app 共享第三方凭证 → 当平台组件放 `secret/cicd/<service>/<credential>`，按 [vault-kv-manager](../../security/vault-kv-manager/SKILL.md) 申请针对该子路径的只读访问。
 
 ---
 
 ### §7 Rollouts 与 Analysis
 
-来源：memory `analysis-template-rate-window-and-failcond` / `argo-rollouts-background-analysis-canary-hash` / `canary-alb-argo-rollouts-full-pattern`。
+来源：历史事故与评审反馈。
 
 ### 7A. AnalysisTemplate 必查项
 
@@ -324,12 +325,12 @@ canary:
 
 ### §8 TKE Ingress
 
-来源：memory `tke-qcloud-ingress-tls-required`。
+来源：历史事故与评审反馈。
 
-当前 CN 的 prod、staging、tech-service 都是 TKE，但 controller / 证书契约不同，不能把旧 cn-main 模板复制到新账号：
+当前 CN 的 prod（老账号 cn-main 与新账号 cn-prod 两个集群）、staging、tech-service 都是 TKE，但 controller / 证书契约不同，不能把旧 cn-main 模板复制到新账号：
 
 1. 从目标 `argocd-apps` Application 的全部 sources、values 和 patches 确定实际 qcloud controller 配置。
-2. 使用目标账号的 CLB 和 SSL 证书；新账号 `100052802231` 的证书/CLB ID 不能沿用 prod 账号 `100014919455` 的值。
+2. 使用目标账号的 CLB 和 SSL 证书；新账号 `100052802231`（cn-prod、staging、tech-service）的证书/CLB ID 不能沿用老账号 `100014919455`（cn-main）的值。
 3. 旧 cn-main 的部分 Ingress 通过 `spec.tls.secretName` 指定证书；缺少其要求的 TLS 可导致 `E4040 CertError`。新 tech-service ArgoCD 已在 CLB 终结 TLS，使用 `ingress.cloud.tencent.com/certificate` 且 `tls: false`，不是一律必须写 `spec.tls`。
 4. 固定 CLB 注解可能是 `kubernetes.io/ingress.qcloud-loadbalance-id` 或 `kubernetes.io/ingress.existLbId`，以当前配置为准；`existLbId` 可能不可原地修改，切换需单独核对有界重建方案及授权。
 5. staging 证书引用以 `clusters/tencent-100052802231-cn-staging/cicd/bootstrap/ingress-certificate-references.yaml` 为准，不默认使用旧 `addx-live-2023-wgyxwfot`。实时验收 HTTPS、证书域名、CLB 安全组、后端和 readiness。
@@ -338,7 +339,7 @@ canary:
 
 ### §9 推断与决策纪律
 
-来源：memory `feedback-verify-before-asserting` / `feedback-check-prior-decisions` / `feedback-discovery-before-design` / `feedback-no-premature-wrap-up`。
+来源：历史事故与评审反馈。
 
 ### 9A. 验证再断言
 
@@ -355,12 +356,12 @@ canary:
 
 做"设计文档 vs 实现"对比扫描时，**任何"违反强约束"的项目，必须先反向搜既往拍板例外**：
 
-1. 见到"必须 / 禁止 / 强约束"用词 → 立即搜 memory（特别是带 **Why** 推理的 feedback / project 文件）+ 当前会话历史
+1. 见到"必须 / 禁止 / 强约束"用词 → 立即搜既往决策：相关 Issue / MR、仓库文档和当前会话历史
 2. 三档分类：
    - ✅ 一致
-   - ✅ 不一致但**已有拍板决策**（带 memory 引用）
+   - ✅ 不一致但**已有拍板决策**（带 Issue / MR / 文档出处）
    - ⚠️ 不一致**且无既往决策** ← 这才是真 deviation
-3. 明确的拍板决策必须**当场**写进 memory，不能等审计时才追认
+3. 明确的拍板决策必须**当场**写进对应 Issue / MR 或文档，不能等审计时才追认
 
 ### 9C. 设计前先摸底
 
@@ -381,7 +382,7 @@ TodoWrite 里只要有 `pending`，当前会话就没完。**不要**主动说"�
 
 - 这个 skill 是 **AI 自检拦截器**，不是给用户看的教程。每次触发动作前 AI 自己走完对应章节的 checklist 再执行
 - 检查项命中 ⚠️ 或拒绝条件 → 停手 + 把违规项和建议改造方案告诉用户，不要硬上
-- 章节随事故 / feedback 持续增补；新增条目必须有 memory 来源或事故引用，不写理论规则
+- 章节随事故 / feedback 持续增补；新增条目必须有事故或 Issue / MR 引用，不写理论规则
 
 ## Examples
 
@@ -407,7 +408,7 @@ AI：
 3. 跑通了就交付
 ```
 
-问题：违反 §2A——应该先 `kubectl get nodepool` 复用现有 `nat-egress`；违反 §2C——节点 IP 是动态的，重建即失效，必须用 NAT EIP。
+问题：违反 §2A——应按用途选择已有能力池并核验私网 NAT 供给；违反 §2C——节点 IP 是动态的，重建即失效，必须用 NAT EIP。
 
 ### Good
 
@@ -426,12 +427,12 @@ AI：
 ```
 
 ```
-用户：长任务，在 ~/Project/A4x/k8s 改一批 cluster overlay
+用户：长任务，在 <k8s checkout> 改一批 cluster overlay
 
 AI：
 1. 触发 §3C，因为有并发 AI 风险
-2. cd ~/Project/A4x/k8s && git fetch origin
-3. git worktree add ~/Project/A4x/k8s.cluster-overlay -b feat/xxx origin/master
+2. cd <k8s checkout> && git fetch origin
+3. git worktree add <k8s checkout>.cluster-overlay -b feat/xxx origin/master
 4. 全程在 worktree 内编辑 / commit / push
 5. 完成后 git worktree remove + prune
 ```
@@ -447,3 +448,10 @@ AI：
    glab api --method PUT "projects/$PROJECT_ID/merge_requests/333" --field "description=..."
 4. 不在 k8s cwd 跑 glab mr update 333
 ```
+
+## 平台服务协作
+
+- Buzz **devops** · `@运维需求处理`。先用相关 skill 自查、自助，做不了的运维、SRE 需求和问题带着证据来：仓库和权限、构建和流水线、镜像、ArgoCD、Vault 权限和密钥、Apollo，以及云资源、网络、DNS、证书、集群和节点、日志和监控平台、线上故障；Agent 自行处理或分发，做不了时转负责人季润丰、吕强、丁哲炜。
+- Buzz **运维值班告警群** · `@ops-oncall-desk`。运维告警、既有事故的协作分诊；紧急事故仍走既定值班和事故流程。
+
+按[平台服务转交流程](../../agent-harness/service-channel-setup/references/service-handoff.md)核对成员并由 AI 在已绑定的 Buzz Channel 提问或提需求。需要平台方动手时，交给已登记的本机 Buzz Agent，结果回原话题。

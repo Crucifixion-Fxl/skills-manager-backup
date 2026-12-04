@@ -11,7 +11,7 @@ An instance runner with the same tag was used by another project. Runner tags ar
 ## Checks
 
 1. Search GitLab projects for the runner tag if API access is available.
-2. Inspect runner pod labels:
+2. Inspect runner pod labels. Developers read them in the runner Application → resource tree → Pod → **Live Manifest**; the kubectl below is 运维执行 (`gitlab-runner` is not `staging-*`), request it through [Ops escalation](../../cicd-developer/references/ops-escalation.md):
 
 ```bash
 kubectl -n gitlab-runner get pods --show-labels | grep '<runner-or-cache-tag>'
@@ -21,7 +21,7 @@ kubectl -n gitlab-runner get pods --show-labels | grep '<runner-or-cache-tag>'
 
 ## Fix
 
-- For L1 public cache, decide whether shared writes are acceptable and clean the PVC if needed.
+- For L1 public cache, decide whether shared writes are acceptable; cleaning the PVC is 运维执行 through an Ops Todo.
 - For L2 content, stop using instance runner mode. Move to group/project locked runner and a new PVC.
 - Rotate or archive the PVC if contamination may affect correctness.
 

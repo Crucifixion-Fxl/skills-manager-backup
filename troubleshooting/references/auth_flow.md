@@ -1,13 +1,16 @@
 # Troubleshooting 平台认证流程
 
+新增首选交互入口：[CLI SSO](cli-sso.md)。已有 PAT/宿主 Token 继续优先，旧 get_token.mjs 的参数/缓存/输出不变；CLI 失败不静默回退旧流程。
+
 ## 凭据选择
 
-调用者统一通过 `TROUBLESHOOTING_TOKEN` 注入凭据，请求使用 `Authorization: Bearer <凭据>`。
+原 PAT/宿主凭据路径通过 `TROUBLESHOOTING_TOKEN` 注入；新增 CLI 路径在私有进程中直接消费平台 JWT，不导出到这个变量。两条路径都使用目标应用原有 Bearer 认证。
 
 | 凭据 | 获取方式 | 使用与期限 |
 |------|----------|------------|
 | 个人 PAT（`tmt_` 前缀） | 微应用平台的 API Access Token 页面 | 不透明随机凭据，直接调用 API；期限由创建时设置及服务端上限决定，不换取 JWT、没有 refresh token |
-| 交互登录 JWT | 飞书业务 OAuth；可用 `get_token.mjs` 辅助获取 | 短期登录凭据，既有契约为 24 小时，以服务端实际签发为准 |
+| CLI 交互 JWT | 原平台 OIDC callback/exchange，由统一 CLI 与本 owner 私有消费 | 平台原 JWT，缓存不超过 exp 或 15 分钟，不保存 refresh token |
+| 旧交互登录 JWT | 飞书业务 OAuth；显式选用 `get_token.mjs` | 既有契约为 24 小时，以服务端实际签发为准 |
 
 优先复用已注入的凭据。`tmt_` 前缀仅用于识别 PAT 路径，不能据此认定有效；不要对 PAT 做 JWT 解码或套用 JWT 过期时间。非 `tmt_` 也不自动等于 JWT，需由可信凭据来源确认类型。
 

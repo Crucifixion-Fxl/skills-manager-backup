@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # /// script
-# requires-python = ">=3.11"
+# requires-python = ">=3.10"
 # dependencies = ["pyyaml>=6.0"]
 # ///
 """校验 MR 模式并创建 gitlab-mr Driver 状态文件。"""
@@ -12,7 +12,7 @@ import hashlib
 import json
 import subprocess
 import sys
-from datetime import UTC, datetime
+from datetime import timezone, datetime
 from pathlib import Path
 from typing import Any
 
@@ -258,7 +258,7 @@ def build_state(args: argparse.Namespace) -> dict[str, object]:
             "head_sha": args.head_sha,
             "pipeline_id": 0,
             "unresolved_discussions": 0,
-            "checked_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "checked_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         },
         "no_change_streak": 0,
         "merge_integrity_waivers": [],

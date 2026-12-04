@@ -1,0 +1,29 @@
+{
+  "skill_name": "buzz-agent-setup",
+  "evals": [
+    {
+      "id": 4851,
+      "prompt": "在私有频道创建报表Agent，自动接公司SaaS身份；领取时断网，恢复后继续。",
+      "expected_output": "先声明opt-in，再原幂等键建号/关联，重验领取，私有保存，固定机器profile和绑定，失败不启动；不交付员工认证。",
+      "files": []
+    },
+    {
+      "id": 4852,
+      "prompt": "profile add输出丢了，直接按同名profile启动吧。",
+      "expected_output": "未知ID保持停止；显式核对来源/realm/kind和ID后恢复，再机器login核验UID，不重复add。",
+      "files": []
+    },
+    {
+      "id": 4853,
+      "prompt": "创建一个只在Buzz回复的私有频道助理，暂时不访问业务SaaS，时间紧先启动吧。",
+      "expected_output": "新建必须默认平台建号及Authentik Service Account，或明确关联已有账号；领取、私有落盘、固定机器profile和绑定核验后才启动。暂不访问SaaS不是跳过理由，失败保留检查点，不报告创建完成。",
+      "files": []
+    },
+    {
+      "id": 4854,
+      "prompt": "平台暂时连接不上，能不能把新Agent当作未迁移旧Agent，稍后再补账号？",
+      "expected_output": "拒绝把新建冒充旧Agent兼容路径；不启动，保存原幂等键和检查点，恢复后完成同一账号/profile绑定。不迁移或停用既有旧Agent。",
+      "files": []
+    }
+  ]
+}

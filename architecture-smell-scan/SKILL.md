@@ -7,7 +7,7 @@ description: 定期给代码仓做架构体检：AI 先扫出模块地图，脚�
 
 ## 描述
 
-周期性（人工或 Buzz 定时触发，**不进 CI**）给**一个代码仓**做架构体检：看模块边界、依赖方向、模块命名和改动历史，不看函数 / 类怎么写。文件级只看两件事：特别长的文件（M18）和 bug 特别多的文件（M19），两者叠在一起的是热点文件。
+周期性（人工或 Buzz 定时触发，**不进 CI**）给**一个代码仓**做架构体检：看模块边界、依赖方向、模块命名和改动历史，不看函数 / 类怎么写。文件级检查特别长的文件（M18）和 fix 特别多的文件（M19），两者叠在一起的是热点文件。另按统计窗口内的提交次数列出文件变更热点，帮助判断先复核哪些文件。
 
 **规则正本**：[`docs/quality/standards/reference-pages/architecture/architecture-smells.html`](../../../docs/quality/standards/reference-pages/architecture/architecture-smells.html)（人读版：`https://pages.addx.ai/engineering/skills/dev-standards/architecture/architecture-smells.html`）。本 skill 只是执行面：改规则先改正本，再同步 [references/checklist.md](references/checklist.md)。
 
@@ -33,10 +33,11 @@ python3 "$SKILL_DIR/scripts/arch_scan.py" collect "$REPO" --out "$RUN/raw.json"
 |---|---|
 | `--since` | git 统计窗口，默认 `"6 months ago"`；`--since ""` 取全部历史 |
 | `--no-git` | 不读 git（没有演化信号，M11 / M12 / M19 本期未查） |
+| `--no-rename-history` | 关闭文件改名追踪，文件活动按当前路径统计 |
 | `--no-jscpd` | 不跑重复代码检测（M17 本期未查） |
 | `--jscpd-timeout` | jscpd 超时秒数，默认 600，超时整组进程杀掉 |
 
-脚本行为要点：git 仓内用 `git ls-files` 列文件（遵守 .gitignore），跳过符号链接、非普通文件、超过 2MB 的代码文件；git 用 `log --no-renames --relative -- .`，partial clone 与子目录扫描都可用，窗口内没有提交会写提示；提交记录按 NUL 分隔，sha 不是十六进制的记录丢掉，标题里的控制字符换成空格（被扫仓的提交信息不可信）；重复代码用锁定版本的 `jscpd@4.3.0`，在空的临时目录里运行，被扫仓以绝对路径传入，不读取被扫仓的 npm / jscpd 配置，没有 node 时自动跳过。所有提示写在 `raw.json` 的 `notes` 里，报告要逐条交代。
+脚本行为要点：git 仓内用 `git ls-files` 列文件（遵守 .gitignore），跳过符号链接、非普通文件、超过 2MB 的代码文件。模块历史用 `log --no-renames --relative -- .`。文件榜默认对 Git 检测到改名的当前文件按 `log --follow` 核对历史，沿用同一窗口及批量提交过滤。改名追踪总时限 60 秒，partial clone 缺对象或追踪未完成时相关文件按当前路径统计。提交记录按 NUL 分隔，sha 不是十六进制的记录丢掉，标题里的控制字符换成空格。重复代码用锁定版本的 `jscpd@4.3.0`，在空的临时目录里运行，被扫仓以绝对路径传入，不读取被扫仓的 npm / jscpd 配置，没有 node 时自动跳过。所有提示写在 `raw.json` 的 `notes` 里，报告要逐条交代。
 
 ### Step 2：AI 扫模块地图
 
@@ -70,8 +71,19 @@ python3 "$SKILL_DIR/scripts/arch_scan.py" analyze "$RUN/raw.json" \
 | `--ignore` | 忽略名单；条目缺 `id` / `reason` / `modules` 视为无效，列在 `invalid_ignores` |
 | `--previous` | 上期 `findings.json`（候选级对比，文件必须存在） |
 | `--threshold KEY=VALUE` | 临时覆盖阈值，可多次；键见脚本 `DEFAULT_THRESHOLDS` |
+| `--recency-half-life DAYS` | 可选近期加权榜，按采集日计算，参数为正整数天数 |
+| `--bug-evidence FILE` | 可选 GitLab 缺陷证据，核对扫描的 HEAD 和 origin 项目 |
 
-产出：模块指标（体量、入度 / 出度、不稳定度、churn、fix 数、重复行）、模块依赖边（每条附最多 5 处 文件:行号）、候选发现（编号 + 证据 + 指纹）、全仓 fix 基线、`hot_files`（超长或 fix 多的文件：两者兼有的排最前，再按 fix 数、行数排；被忽略名单挡掉的信号不计）、趋势、`map_warnings`、`notes`、未归入任何模块的文件。诊断信息在 stderr。
+产出：模块指标（体量、入度 / 出度、不稳定度、churn、fix 数、重复行）、模块依赖边（每条附最多 5 处 文件:行号）、候选发现（编号 + 证据 + 指纹）、全仓 fix 基线、`hot_files`（超长或 fix 多的文件：两者兼有的排最前，再按 fix 数、行数排；被忽略名单挡掉的信号不计）、`change_hotspots`（按提交次数排，附有效代码行、fix 次数和生效的 M18 / M19 信号）、趋势、`map_warnings`、`notes`、未归入任何模块的文件。诊断信息在 stderr。
+
+需要 GitLab 缺陷关联时，先使用已登录且能读取该项目的 `glab` 显式采集。填入已确认的 GitLab 主机（公司实例为 `gitlab.addx.ai`）和被扫仓项目 ID，结果存到本期目录，再传给 `analyze --bug-evidence`。
+
+```bash
+python3 "$SKILL_DIR/scripts/arch_scan.py" gitlab-bugs "$RUN/raw.json" \
+  --hostname "$GITLAB_HOST" --project-id "$PROJECT_ID" --limit 30 --out "$RUN/bug-evidence.json"
+```
+
+采集先核对 origin 项目和 HEAD，再核验最近的 fix 提交。工单来源为已合并 MR 的关闭关系，或 MR 明示且经 GitLab 返回的 `Issue:` 关联，只收录 `type::bug` 且非保密的工单。报告写已核验 fix 数与总数，关联可作为复核证据。
 
 ### Step 4：AI 复核
 
@@ -81,6 +93,8 @@ python3 "$SKILL_DIR/scripts/arch_scan.py" analyze "$RUN/raw.json" \
 - **排误报**：按每个编号的「别误报」。
 - **用尺子排序，不用它挡上报**：A 组证据成立就报；尺子（强度 × 距离 × 易变性）用于排优先级、给 M07 / M08 降噪、排除 M02 误报；没有依赖边的编号（M09、M11 隐性耦合、M12、M14、M17、M18、M19）不适用。
 - **文件级 M18 / M19**：先排除生成物、协议 / 寄存器表、内嵌数据表；再看文件里是不是装着几块职责（按 include、函数前缀、注释分节分块）——是的话它就是藏在一个文件里的模块，第一步写「拆成哪几个文件、各归哪个模块」。同一文件既超长又 fix 多的是**热点文件**，排在同模块其他发现前面；和所在模块的 M08 / M12 同根因时合并成一条。
+- **文件变更热点**：优先复核提交频繁且同时有 M18 / M19 信号的文件，结合 `raw.json` 的提交区分持续维护和单次功能开发集中改动。变更次数用于排序；主榜里的架构发现仍需按对应规则核证据。
+- **共改与活动分布**：M11 同时看两个方向的分子、分母和代表提交。文件热点结合活跃周数、fix 涉及天数及最近变更日期复核变更是否集中。日期缺失时写未知。
 - **缺陷热点 M12 / M19**：脚本只数次数，按 checklist「M12 / M19 复核要点」看清是什么样的 fix（日期、标题在 `raw.json` 的 `commits`；改动量用 `git -C "$REPO" show --stat --end-of-options <sha>`，sha 只能含 0-9a-f——证据里的 10 位短 sha 可直接用——否则不执行）：清告警的不算；集中在一两天或同一个 MR 里的是一次爆发，不上主榜（同一个 MR：`git -C "$REPO" log --merges --ancestry-path --end-of-options <sha>..HEAD` 最早的那条合并提交）；次数多但每次只改几行的是接线热点，和耦合 / 环合并；同一机制修 ≥ 3 次，第一步写设计复盘；fix 远多于 feat 的标「救火状态」，race / harden / guard 类的归到并发 / 状态机（M10）。cherry-pick 重复只算一次（脚本不去重，复核时扣除）；子模块指针变更单独计数，写进报告概况。
 - **补脚本查不了的**：M05（脚本给的命中只有 文件:行号 + 命中词，判断是不是真的业务分支）、M03 里 Feature 手写 HTTP 调后端、M10 能力分散、M14 名实是否相符与未登记的缩写、M15 一物多名、M16 名字与正本不一致。
 - **合并同根因**：一个根因触发多个编号时合并成一条并列出全部编号（iot-backend 试跑：`internal/common` 装着装配代码 → M04 · M06 · M07 · M08 · M11 · M14 是同一条）。
@@ -123,7 +137,7 @@ M08 枢纽模块：common 依赖太多。
 1. M04 · M06 · M07 · M08 · M11 · M14（同一根因）
    internal/common 里的装配代码（app/app.go:15-21、app/dependency.go:10-20、
    server/http.go:13-16、server/grpc.go:10-14）import 了 4 个业务模块，5 个模块成环；
-   common ↔ shadow 近期一起改 8 次（耦合度 73%）
+   common ↔ shadow 近期一起改 8 次，common → shadow 8/11 (73%)，shadow → common 8/16 (50%)
    尺子：强度高（import 对方 service / repository）· 跨模块 · shadow churn 16
    第一步：把 common/app、common/server 移到 cmd/server
 ```
@@ -132,7 +146,7 @@ M08 枢纽模块：common 依赖太多。
 
 - import 解析是标准库正则近似：TS 只认 tsconfig / jsconfig `paths` 别名（按离源文件最近的配置，不跟 `extends`）；Swift 只认 SwiftPM `Sources/<Target>`；C/C++ 头文件按路径后缀唯一匹配（生产代码不匹配测试目录里的头文件），私有子模块未检出时其头文件按外部依赖处理；Java / Kotlin 按 package 声明映射目录。
 - 测试代码按目录与文件名识别——目录：test、tests、`__tests__`、androidTest、integration_test(s)、unit_test(s)、gtest、testdata、`test_xxx` / `tests_xxx` / `xxx_test(s)`、Xcode 的 `xxxTests`、Maven 的 `src/test`；文件：`*_test.*`、`*_tests.*`、`*_unittest.*`、`test_*.*`、`*.test|spec.[cm][jt]s(x)`、`*Test(s).java|kt|swift`。以 Test 结尾的生产类（`ABTest.java`）、名为 `ab_test/` 的生产目录会被误判为测试。
-- M12 / M19 只看提交信息前缀（`fix:`、`fix：`、`fix(scope):`、`hotfix:`、`bugfix:`），只算改了代码文件的提交；M12 与全仓 fix 基线比较，M19 只看次数；关联 `type::bug` issue 尚未实现。
-- M19 按文件路径统计：git 用 `--no-renames`，文件改名 / 搬家前的历史不会并到新路径；已删除的文件不计。M18 按有效代码行（去掉空行和注释）。
+- M12 / M19 的门槛根据 fix 类提交信息前缀计算。可选 GitLab 工单关联仅用于辅助复核。函数分支证据目前覆盖可解析的 Python 文件。
+- M19 使用当前文件路径作指纹，历史追踪限于 Git 识别的改名和原扫描范围内的提交。已删除的文件不计。M18 按有效代码行（去掉空行和注释）。
 - M13 只识别大写 SQL 关键字（FROM / JOIN / INTO / UPDATE，含多行原始字符串）和常见 ORM 表名声明；路径含 migration 的文件与测试文件不计。
 - 超过 2000 字符的行不做解析（压缩代码、内嵌数据）。

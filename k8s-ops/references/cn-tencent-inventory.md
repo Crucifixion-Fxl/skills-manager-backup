@@ -2,7 +2,7 @@
 
 ## 范围与证据版本
 
-用户于 **2026-09-28** 明确：AWS CN 集群已弃用，最新 CN 集群全部在腾讯云；prod 主账号为 `100014919455`，staging 和 tech-service 主账号为 `100052802231`。这是当前环境选择规则，不意味着所有历史 AWS 数据库、代理、存储或旧腾讯云依赖均已删除。
+用户于 **2026-09-28** 明确：AWS CN 集群已弃用，最新 CN 集群全部在腾讯云；prod 主账号为 `100014919455`，staging 和 tech-service 主账号为 `100052802231`。此后 AWS prod-cn 的存量服务迁入 `100052802231` 的独立 prod 集群 `cn-prod`（`cls-302bzai9`，catalog `cn-tke-prod`），所以 CN prod 现在有两个集群，事实以 [clusters.yaml](../../../delivery/cicd-developer/references/data/clusters.yaml) 为准。这是当前环境选择规则，不意味着所有历史 AWS 数据库、代理、存储或旧腾讯云依赖均已删除。
 
 首次 CN 集群迁移核对使用以下远端快照，没有使用本机 checkout 中未提交的修改：
 
@@ -21,14 +21,16 @@
 | 环境 | 腾讯云主账号 | Region | GitOps 目录（两仓同名，k8s 加 `clusters/`） | ArgoCD |
 |---|---|---|---|---|
 | CN prod / cn-main | `100014919455` | `ap-beijing` | `tencent-100014919455-cn-main` | `argocd-cn-k8s.addx.live` |
+| CN prod / cn-prod | `100052802231` | `ap-beijing` | `tencent-100052802231-cn-prod` | `argocd-cn-prod-tke.addx.live` |
 | CN staging | `100052802231` | `ap-beijing` | `tencent-100052802231-cn-staging` | `argocd-cn-staging.addx.live` |
 | CN tech-service | `100052802231` | `ap-beijing` | `tencent-100052802231-cn-tech-service` | `argocd-cn-tech-service-tke.addx.live`（2026-10-19 已核验） |
 
-`cn-main` 是 prod 集群的规范目录名；扫描时不要额外再加一个代表旧 AWS 的 `cn-prod`，导致重复计算或连接旧集群。业务的 `prod-cn` overlay / namespace 名可以继续存在。
+CN prod 是两个独立集群：`tencent-100014919455-cn-main` 和 `tencent-100052802231-cn-prod`，扫描时都要覆盖。短名 `cn-prod`（catalog 中 `deployment_status: retired` 的条目）指已退役的 AWS 集群 `aws-741924744516-cn-prod`，不要连接；新集群一律用完整目录名或 catalog `cn-tke-prod` 指代。业务的 `prod-cn` overlay / namespace 名可以继续存在。
 
 集群 ID 与 context：
 
 - prod：现有 k8s `cicd/argocd/values.yaml` / `DEPLOYMENT.md` 记录 TKE `cls-kr3pti7p`；常见本机别名 `tke-cn-k8s`，使用前仍须核验。
+- cn-prod：`100052802231 / ap-beijing / cls-302bzai9`，18 个业务 namespace，运行中；context 须本机核验后使用。
 - staging：`argocd-apps/docs/plans/2026-09-24-tencent-staging-ingress-account-mapping.md` 和 k8s `clusters/tencent-100052802231-cn-staging/harbor/node-resolution/README.md` 明确账号 `100052802231`、集群 `cls-riukakjb`、区域 `ap-beijing`。kubeconfig 用 `tccli tke DescribeClusterKubeconfig --ClusterId cls-riukakjb --IsExtranet true`；公网 API endpoint 从部分网络会间歇 `connection reset`，可改从办公网跳板执行。
 - 旧 staging（勿作目标）：`100014919455` / `cls-i860hdh9` / VPC `vpc-jxxz6aiq`（CIDR 与新 staging 相同，均为 `172.17.0.0/16`，不能按 IP 段判断归属）。
 - tech-service：2026-10-19 已用 STS/TKE 与 Node providerID 核验 `100052802231 / ap-beijing / cls-o0gwzdpz`，本机 context 为 `cn-tencent-tech-service`。其他机器仍需独立核对，不能仅按别名推断身份。
@@ -39,7 +41,7 @@
 ## CN tech-service 入口已核验（2026-10-19）
 
 目录准入已更新为 allowed / verified，完整证据和未开放能力见
-[准入回执](../../../delivery/cicd-developer/references/cn-tech-service-admission-2026-10-19.md)。
+[准入说明](../../../delivery/cicd-developer/references/cn-tencent-migration.md)。
 该回执覆盖真实集群身份、live root/source、平台入口、实例 Runner 4942 和有限 AppProject；
 不代表 ResourceSpace 已部署，也不代表共享 MySQL Composition 或 COS OIDC/CSI 就绪。
 

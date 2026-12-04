@@ -1,0 +1,17 @@
+schemaVersion: 1
+kind: scenario
+host: node-lab
+applicationId: 182
+action: 打开播放页，120 毫秒后初始化就绪，播放器连续通知两次
+expectations:
+  - event: {type: SELF_DEFINE, trackerType: BASE, spm: [kbtv_video_first_frame], eventName: kbtv_video_first_frame}
+    meaning: 初始化就绪
+    count: 1
+    fields: {playback_attempt_id: visit-1, initialize_elapsed_ms: 120}
+    displayFields:
+      initialize_elapsed_ms: {label: 初始化耗时, unit: 毫秒}
+      playback_attempt_id: {label: 卡片访问编号}
+  - event: {type: SELF_DEFINE, trackerType: BASE, spm: [kbtv_video_leave], eventName: kbtv_video_leave}
+    meaning: 离开播放页
+    count: 0
+    fields: {playback_attempt_id: visit-1, visible_elapsed_ms: 950}

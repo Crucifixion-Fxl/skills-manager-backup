@@ -1,0 +1,30 @@
+schemaVersion: 1
+kind: change
+issue: "182"
+host: node-lab
+applicationId: 182
+baseDigest: c5481e77061e46cb7b825b7e9be6aa456822877b626d8eddb6969f322dd0d1cb
+operations:
+  - event:
+      type: SELF_DEFINE
+      trackerType: BASE
+      spm: &a1
+        - kbtv_video_first_frame
+      eventName: kbtv_video_first_frame
+    field: $event
+    before:
+      exists: false
+    after:
+      type: SELF_DEFINE
+      trackerType: BASE
+      spm: *a1
+      eventName: kbtv_video_first_frame
+      point: kbtv_video_first_frame
+      name: Playback initialization ready
+      parameters:
+        - name: playback_attempt_id
+          valueType: string
+          isRequired: true
+        - name: initialize_elapsed_ms
+          valueType: integer
+          isRequired: true

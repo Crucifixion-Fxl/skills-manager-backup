@@ -77,3 +77,10 @@ Marketing CMS Skill 明确要求内部业务 token，因此调用 feishu-auth。
 ```text
 发送飞书消息失败后，改用 feishu-auth token 或旧 lark MCP 重试。
 ```
+
+## 平台服务协作
+
+- 规划入口 `internal-apps` / `@internal-apps-desk`，专业分流 `auth`。待正式绑定及验收。
+- 规划入口 `internal-apps` / `@internal-apps-desk`，专业分流 `lark`。待正式绑定及验收。
+
+按[平台服务转交流程](../../agent-harness/service-channel-setup/references/service-handoff.md)核对成员并由 AI 在已绑定的 Buzz Channel 提问或提需求。需要平台方动手时，交给已登记的本机 Buzz Agent，结果回原话题。
